@@ -126,6 +126,11 @@ This is not proof that the live Supabase project has no policies. It means the r
 4. Verify private bucket settings, allowed MIME types, size limits, signed URL expiry and revocation.
 5. Do not claim this gate passed without live negative tests.
 
+**Status Update (`T-044` — `BLOCKED` on Live Authenticated HTTP Storage Verification):**
+- Read-only live staging inspection prior to `00016` confirmed bucket `candidate-photos` existed (`public = false`, `file_size_limit = 5242880`, `allowed_mime_types = ['image/jpeg', 'image/png', 'image/webp']`, `storage.buckets` and `storage.objects` `rowsecurity = true`), **but `pg_policies WHERE schemaname = 'storage'` was empty (`[]` — zero Storage RLS policies)**.
+- Partial remediation committed and deployed to staging DB: declarative `[storage.buckets.candidate-photos]` in `supabase/config.toml`, `backend/migrations/00016_reproducible_storage_and_photo_policies.sql` (`candidate_photos_objects_select/insert/update_deny/delete` + `public.can_access_candidate_photo_object()` + hardened `public.profile_photos` policies), fail-closed `frontend/src/lib/photos.ts`, live PostgreSQL role-switched RLS tests, and live `anon` Storage HTTP denial checks.
+- **Release Gate `GMB-STOR-01` remains OPEN (`NOT PASSED`):** Authenticated HTTP Storage lifecycle verification (real owner/customer/matchmaker/admin upload, cross-customer HTTP read denial, `createSignedUrl` expiry wait, MIME/size HTTP enforcement, and live `.remove()` purge) could not execute because the configured staging `SUPABASE_SECRET_KEY` is rejected by Supabase Auth Admin (`401 Invalid API key`) and Storage (`Invalid Compact JWS`), and staging currently has `0` `auth.users`. Owner must supply a valid staging `SUPABASE_SERVICE_ROLE_KEY` and/or synthetic Auth test identities before `T-044` can pass.
+
 ### GMB-PROF-01 — Internal notes update uses the wrong database column
 
 **Severity:** P1  

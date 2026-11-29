@@ -955,7 +955,7 @@ The historical T-001–T-040 completion records are retained as history. They do
 **Completion record:** Completed on 2026-11-29. Authored additive migration `backend/migrations/00015_harden_share_grants_and_approval_binding.sql` (preserving `00001`–`00014` unchanged): added `recipient_profile_id` and `idx_share_grants_recipient_profile` to `public.share_grants`; dropped direct staff manage policies and revoked direct write/TRUNCATE privileges on `public.share_grants` and `public.match_decisions` from `PUBLIC`, `anon`, and `authenticated` while leaving `SELECT`-only access under RLS and `ALL` for `service_role`; hardened `get_or_create_match_case` and `record_match_decision` (`search_path = public, pg_temp`, revoked `PUBLIC`/`anon` `EXECUTE`, `auth_is_account_active` enforcement, verified `auth.uid()` binding); replaced `public.create_share_grant` (with optional `p_recipient_profile_id UUID DEFAULT NULL`) to enforce active `matchmaker` role, non-null valid `match_case_id`, active eligible counterpart and subject standing, latest `match_evaluations.mandatory_satisfied = TRUE`, non-stale active Nadeem/audited-override `match_decisions.decision = 'approved'`, recipient profile/phone binding, and purpose-specific `candidate_consents` (`third_party_share`, `profile_intake`, plus `photo_permission_granted` + `photo_disclosure`/`photo_storage` for `'photo_link'`), reconstructing `approved_fields` and `disclosed_snapshot` exclusively from persisted DB state under `OPEN-005`/`OPEN-011`; hardened `public.redeem_share_grant` to recheck revocation, expiry, subject/counterpart status and active accounts, persisted approval/evaluation, consent withdrawals, authenticated customer wrong-recipient scoping, and `OPEN-005` status downgrade masking on every call. Updated `frontend/src/lib/disclosure.ts`, `frontend/src/lib/repositories.ts`, `frontend/src/components/matching/ControlledSharingModal.tsx`, and `frontend/src/features/matchmaker/NadeemDashboard.tsx` to bind match case & recipient context and adopt server-returned snapshots without swallowing RPC failures. Deployed migration `00015` to configured staging PostgreSQL (`checksum: 4c384b9e0fd14e69b34236311928974da8d8e0d0be56dd7aaaeacc58c116b3d8`) and verified `15/15` checksums (`--verify-only`). Added real PostgreSQL and frontend tests (`backend/tests/t043_share_grants_binding.test.js`, `disclosure.test.ts`, `repositories.test.ts`), verified `195` backend tests + `197` frontend tests (`392` total passing, `0` failing), `tsc --noEmit`, `vite build`, and live/demo smoke tests. Committed directly to `main`.
 
 ### T-044 — Reproducible private Storage policies and live verification (GMB-STOR-01)
-**Status:** READY  
+**Status:** BLOCKED  
 **Priority:** P0  
 **Dependencies:** T-043  
 **Owner prerequisites:** Authorized isolated Supabase staging project and test identities  
@@ -971,12 +971,22 @@ The historical T-001–T-040 completion records are retained as history. They do
 7. If staging access is unavailable, mark live verification BLOCKED; do not substitute a mock test.
 
 **Acceptance criteria**
-- [ ] Bucket is private and limits match approved policy.
-- [ ] Object policies are reproducible and reviewed in source control.
-- [ ] Cross-customer and anonymous access are denied.
-- [ ] Authorized workflows work and are scoped to purpose/consent.
-- [ ] Expiry, revocation and deletion are tested against actual Storage.
-- [ ] No secret values or customer PII are recorded.
+- [x] Bucket is private and limits match approved policy.
+- [x] Object policies are reproducible and reviewed in source control.
+- [ ] Cross-customer and anonymous access are denied. *(Partial: live `anon` Storage HTTP & role-switched SQL RLS verified; authenticated cross-customer HTTP Storage blocked)*
+- [ ] Authorized workflows work and are scoped to purpose/consent. *(Partial: SQL RLS & `frontend/src/lib/photos.ts` fail-closed verified; authenticated HTTP upload/signed read blocked)*
+- [ ] Expiry, revocation and deletion are tested against actual Storage. *(Blocked pending valid staging service-role key & synthetic Auth identities)*
+- [x] No secret values or customer PII are recorded.
+
+**Blocker & Partial Completion Record (2026-11-29):**
+- **Pre-`00016` staging inspection:** `storage.buckets` had `candidate-photos` (`public = false`, `file_size_limit = 5242880`, `allowed_mime_types = ['image/jpeg', 'image/png', 'image/webp']`) and `storage.objects`/`storage.buckets` had `rowsecurity = true`, **but `pg_policies WHERE schemaname = 'storage'` returned `[]` (zero policies)**.
+- **Implemented & deployed to staging:**
+  - `supabase/config.toml`: declarative `[storage.buckets.candidate-photos]` configuration.
+  - `backend/migrations/00016_reproducible_storage_and_photo_policies.sql`: SHA-256 `f03816555c8c53048d07048b2220296c2e0cce4f453899ac83b1bf4183e381a4` applied & verified on staging (`public.can_access_candidate_photo_object()`, 4 `storage.objects` policies `candidate_photos_objects_select/insert/update_deny/delete`, and hardened `public.profile_photos` policies without altering `storage.*` tables or triggers).
+  - `frontend/src/lib/photos.ts` & `photos.test.ts`: fail-closed `resolveCandidatePhotoUrl` (`''` on signing error, never raw `storagePath`), strict backend upload validation (`profileId` UUID, MIME-extension matching, binary data), and checked Storage `.remove` + `profile_photos` cleanup in `executeCandidatePrivacyErasureAsync`.
+  - `backend/tests/t044_storage_policies.test.js`: offline contract assertions, rolled-back live SQL RLS tests across `anon`/owner/unrelated customer/suspended staff/matchmaker/admin/erasure (verifying `storage.protect_delete()` trigger guard & `can_access_candidate_photo_object` DELETE predicates), and live `anon` Storage HTTP negative checks.
+- **Verified checks:** `npm --prefix backend run migrate:validate` (`16` files PASS), `deploy-migrations.js --verify-only` (`16/16` PASS), `npm --prefix frontend run lint` (`0` errors), `npm --prefix frontend test` (`197/197` PASS), `npm --prefix frontend run build` (`vite v8.3.5` PASS), `npm --prefix backend test` (`200` total: `199` PASS, `0` FAIL, **`1` SKIPPED** — `T-044 Live Storage HTTP (Authenticated Lifecycle)`).
+- **Exact BLOCKER (`GMB-STOR-01` remains OPEN):** Configured staging `SUPABASE_SECRET_KEY` is rejected by Supabase Auth Admin (`401 Invalid API key`) and Storage (`Invalid Compact JWS`), and `auth.users` has `0` accounts on staging. Owner must provide a valid staging `SUPABASE_SERVICE_ROLE_KEY` / working secret key and/or synthetic staging Auth identities (`customer A`, `customer B`, `matchmaker`, `admin`) so `T-044` can execute live authenticated HTTP upload/download/signed-URL expiry/purge verification. Do not start `T-045` or `T-046` until `T-044` passes and is marked `DONE`. *(Decision log updated in `backend/docs/09-open-decisions.md`.)*
 
 ### T-045 — Remove hardcoded matchmaker identity and enforce UUID assignment (GMB-PROF-02)
 **Status:** READY  

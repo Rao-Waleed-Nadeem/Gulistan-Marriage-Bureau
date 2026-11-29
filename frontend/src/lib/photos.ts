@@ -415,11 +415,13 @@ export async function resolveCandidatePhotoUrl(
         }
       }
     } catch {
-      // Return safe fallback on failure
+      return '';
     }
+    // Never leak raw private Storage paths when running in live backend mode (GMB-STOR-01)
+    return '';
   }
 
-  // In demo mode or if path resolution is simulated
+  // In demo mode only
   return trimmed;
 }
 
@@ -480,10 +482,47 @@ export async function uploadCandidatePhoto(
     };
   }
 
-  const extension = file.name.split('.').pop() || 'jpg';
-  const storagePath = generateIsolatedStoragePath(profileId, extension);
+  const extension = (file.name.split('.').pop() || '').toLowerCase();
+  const mimeExpectedExt: Record<string, string[]> = {
+    'image/jpeg': ['jpg', 'jpeg'],
+    'image/png': ['png'],
+    'image/webp': ['webp'],
+  };
+  const safeExt =
+    mimeExpectedExt[file.type.toLowerCase()]?.includes(extension)
+      ? extension
+      : mimeExpectedExt[file.type.toLowerCase()]?.[0] || 'jpg';
 
   const config = getClientConfig();
+  if (config.mode === 'backend') {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profileId);
+    if (!isUuid) {
+      return {
+        success: false,
+        photo: null,
+        error: {
+          code: 'INVALID_PROFILE_ID',
+          messageEn: 'Backend photo upload requires a canonical UUID profile identifier.',
+          messageUrdu: 'تصویر اپ لوڈ کرنے کے لیے پروفائل کی درست شناخت ضروری ہے۔',
+        },
+      };
+    }
+
+    if (!file.data) {
+      return {
+        success: false,
+        photo: null,
+        error: {
+          code: 'MISSING_FILE_DATA',
+          messageEn: 'Binary file content is required for private Storage upload.',
+          messageUrdu: 'تصویر اپ لوڈ کرنے کے لیے اصل فائل ڈیٹا درکار ہے۔',
+        },
+      };
+    }
+  }
+
+  const storagePath = generateIsolatedStoragePath(profileId, safeExt);
+
   if (config.mode === 'backend' && file.data) {
     const supabase = getSupabaseClient();
     if (supabase) {
@@ -710,7 +749,37 @@ export async function executeCandidatePrivacyErasureAsync(
 
       if (data?.storage_paths_to_purge && Array.isArray(data.storage_paths_to_purge) && data.storage_paths_to_purge.length > 0) {
         const cleanPaths = data.storage_paths_to_purge.map((p: string) => p.replace(/^candidate-photos\//, ''));
-        await supabase.storage.from('candidate-photos').remove(cleanPaths);
+        const { error: removeError } = await supabase.storage.from('candidate-photos').remove(cleanPaths);
+        if (removeError) {
+          return {
+            success: false,
+            purgedPhotoId: null,
+            grantsRevokedCount: data?.grants_revoked_count ?? 0,
+            error: {
+              code: 'STORAGE_PURGE_FAILED',
+              messageEn: `Physical storage object removal failed: ${removeError.message}`,
+              messageUrdu: 'اسٹوریج سے تصویر حذف کرنے میں ناکامی ہوئی۔',
+            },
+          };
+        }
+
+        const { error: deleteRowError } = await supabase
+          .from('profile_photos')
+          .delete()
+          .eq('profile_id', profileId);
+
+        if (deleteRowError) {
+          return {
+            success: false,
+            purgedPhotoId: null,
+            grantsRevokedCount: data?.grants_revoked_count ?? 0,
+            error: {
+              code: 'PHOTO_METADATA_DELETE_FAILED',
+              messageEn: `Storage objects purged but metadata cleanup failed: ${deleteRowError.message}`,
+              messageUrdu: 'تصویر حذف ہو گئی لیکن ریکارڈ صاف کرنے میں خرابی آئی۔',
+            },
+          };
+        }
       }
 
       return {

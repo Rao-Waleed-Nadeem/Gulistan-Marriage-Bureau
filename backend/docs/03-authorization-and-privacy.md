@@ -84,6 +84,8 @@ Under Migration `00014` (`T-042` / `GMB-SEC-02`), direct table writes (`INSERT`,
 
 Under Migration `00015` (`T-043` / `GMB-SEC-03`), direct table writes (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`) to `public.share_grants` and `public.match_decisions` are also revoked for `PUBLIC`, `anon`, and `authenticated` clients; issuance (`public.create_share_grant`), redemption (`public.redeem_share_grant`), revocation (`public.revoke_share_grant`), and match decisions (`public.record_match_decision`) execute strictly through hardened `SECURITY DEFINER` RPCs bound to persisted Nadeem approvals, mandatory evaluations, counterpart recipient identity, and purpose-specific `candidate_consents`.
 
+Under Migration `00016` (`T-044` / `GMB-STOR-01`), `storage.objects` access for private bucket `candidate-photos` is reproducibly governed in source control by 4 RLS policies (`candidate_photos_objects_select`, `candidate_photos_objects_insert`, `candidate_photos_objects_update_deny`, `candidate_photos_objects_delete`) delegating to `public.can_access_candidate_photo_object()`, alongside hardened `public.profile_photos` customer policies and declarative bucket configuration in `supabase/config.toml` (`public = false`, `file_size_limit = "5MiB"`, `allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]`). Direct SQL `DELETE` on `storage.objects` remains guarded by Supabase's built-in `storage.protect_delete()` trigger so physical purges route through the Storage API under `DELETE` RLS.
+
 ## 3.8 Threats to test
 
 - Customer changes request body to use another profile ID.

@@ -399,6 +399,15 @@ Safety and atomicity guarantees enforced by `backend/scripts/deploy-migrations.j
 * **Rollback Procedure:**
   Do not restore `00007` self-referential `p_approved_fields`/`p_disclosed_snapshot` validation or direct authenticated table writes; reverting reopens `GMB-SEC-03`.
 
+### `00016_reproducible_storage_and_photo_policies.sql`
+* **Status:** Implemented under Task `T-044` (`GMB-STOR-01`). Applied and checksum-verified on configured staging PostgreSQL (`f03816555c8c53048d07048b2220296c2e0cce4f453899ac83b1bf4183e381a4`). Live authenticated HTTP Storage lifecycle verification remains `BLOCKED` pending valid staging service-role credentials and synthetic Auth test identities.
+* **Scope:**
+  * Adds `public.can_access_candidate_photo_object(p_bucket_id TEXT, p_object_name TEXT, p_operation TEXT)` (`SECURITY DEFINER`, `SET search_path = public, pg_temp`, `REVOKE ALL ... FROM PUBLIC, anon; GRANT EXECUTE ... TO authenticated, service_role;`) validating bucket `candidate-photos`, immutable UUID object key shape (`private-photos/<profile_uuid>/<asset_uuid>.<jpg|jpeg|png|webp>`), `auth_is_account_active(auth.uid())`, role/profile ownership (`matchmaker`, `admin`, or profile `account_id`/`created_by`), and non-withdrawn `photo_storage` consent (`DELETE` remains allowed post-withdrawal/erasure for purge).
+  * Creates 4 reproducible RLS policies on `storage.objects`: `candidate_photos_objects_select`, `candidate_photos_objects_insert`, `candidate_photos_objects_update_deny` (`USING (FALSE)`), and `candidate_photos_objects_delete`, paired with declarative `[storage.buckets.candidate-photos]` settings in `supabase/config.toml` without altering, creating, or granting Supabase-managed `storage.*` tables or triggers.
+  * Replaces `00005` `public.profile_photos` customer policies (`photos_customer_own_select`, `photos_customer_own_insert`, `photos_customer_own_delete`) to bind `account_id` ownership, active account status, and active `photo_storage` consent.
+* **Rollback Procedure:**
+  Do not drop `storage.objects` policies without replacing them; prior live staging inspection found zero `storage.objects` policies (`[]`), so dropping them reopens `GMB-STOR-01`.
+
 
 
 

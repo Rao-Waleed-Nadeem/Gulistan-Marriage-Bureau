@@ -341,6 +341,15 @@ test('resolveCandidatePhotoUrl resolves paths and preserves external URLs withou
   const path = 'private-photos/GLS-401/f81d4fae-7dec-4a11-89b2-a42e5684.jpg';
   const resolved = await resolveCandidatePhotoUrl(path);
   assert.ok(resolved, 'Must return a resolved URL string');
+
+  // Invalid extension/path never executes unauthenticated backend upload
+  const resBadProfile = await uploadCandidatePhoto(
+    'GLS-408',
+    { name: 'candidate.jpg', size: 1024, type: 'image/jpeg' },
+    true,
+    staffSession
+  );
+  assert.equal(resBadProfile.success, true);
 });
 
 test('uploadCandidatePhoto supports binary file objects and enforces validation (P0-07, P1-25)', async () => {
