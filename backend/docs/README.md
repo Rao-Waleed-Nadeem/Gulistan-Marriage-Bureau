@@ -28,10 +28,10 @@ On every invocation, the agent must choose the first eligible READY task, execut
 9. [Open decisions and decision log](09-open-decisions.md)
 10. [Frontend domain inventory](10-frontend-domain-inventory.md) — source-grounded inventory of candidate models, repeating siblings, land conversions, preferences, matching, disclosures, and ledger semantics created under T-001.
 11. [Minimum owner decision sheet](11-owner-decision-sheet.md) — plain-language decision options for authentication, staff hierarchy, intake workflow, consent proof, hosting budget, and cloud jurisdiction created under T-002.
-12. [Capacity, scale and load report](12-capacity-and-load-report.md) — 100,000 synthetic profile benchmark, query plan and throughput analysis created under T-013.
-13. [Backup and restore drill](13-backup-restore-drill.md) — verified database and media restore drill, RTO/RPO metrics, and OPEN-008 photo privacy compliance created under T-013.
-14. [Release readiness and security review](14-release-readiness-review.md) — final security posture audit across all tasks and threat models created under T-013.
-15. [Staging and production deployment runbook](15-staging-deployment-runbook.md) — step-by-step provisioning, migration deployment runner, and smoke-testing guide created under T-014.
+12. [Capacity, scale and load report](12-capacity-and-load-report.md) — historical 100,000-record benchmark report; distinguish synthetic/in-memory results from required live PostgreSQL capacity evidence.
+13. [Backup and restore drill](13-backup-restore-drill.md) — recovery procedures, simulations and live restore commands; consult the report's evidence labels to determine what was actually executed.
+14. [Release readiness and security review](14-release-readiness-review.md) — historical release review; current not-release-ready status and source audit notice are at the top.
+15. [Staging and production deployment runbook](15-staging-deployment-runbook.md) — provisioning, read-only migration verification, migration runner and smoke-testing guide.\n16. [Monitoring and incident runbook](16-monitoring-and-incident-runbook.md) — monitoring, incident response and operational recovery procedures.\n17. [Design and theme review](17-design-theme-review.md) — design, Android, Urdu RTL, English LTR and accessibility review evidence.
 
 ## Authority and conflict resolution
 
