@@ -377,6 +377,18 @@ Safety and atomicity guarantees enforced by `backend/scripts/deploy-migrations.j
 * **Rollback Procedure:**
   Restore prior `00012` / `00009` function definitions and helper grants inside a reviewed transaction only with explicit owner authorization; reverting reopens `GMB-SEC-01`.
 
+### `00014_harden_audit_events_and_rpc.sql`
+* **Status:** Implemented under Task `T-042` (`GMB-SEC-02`). Applied and checksum-verified on configured staging PostgreSQL (`8973176eca54770eb5292819e9f92a0b3c74636981e3e425319d79a6716ecd76`).
+* **Scope:**
+  * Drops `audit_events_insert` RLS policy and revokes `INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER` privileges from `authenticated` (as well as `PUBLIC, anon`) on `public.audit_events`, leaving only `SELECT` for `authenticated` governed by `audit_events_staff_select` and `ALL` for `service_role`.
+  * Hardens `public.record_audit_event(VARCHAR, VARCHAR, VARCHAR, TEXT)` (`SECURITY DEFINER`, `SET search_path = public, pg_temp`, `REVOKE ALL ... FROM PUBLIC, anon; GRANT EXECUTE ... TO authenticated, service_role;`):
+    - Derives `actor_id` and `actor_role` strictly from `auth.uid()`, `auth.role()`, and ordered `public.user_roles` precedence (`admin` > `matchmaker` > `customer`), failing closed on unauthenticated, inactive/suspended, or roleless accounts (`42501`).
+    - Validates `action`, `target_type`, `target_id` formats (`22023`) and sanitizes control characters / excessive length in `details`.
+    - Restricts `customer` callers strictly to self-registration events (`NEW_PROFILE_SAVED`, `CUSTOMER_PROFILE_SUBMITTED`) on their own owned profiles (`42501`), and prevents `matchmaker` callers from recording admin-only governance actions.
+* **Rollback Procedure:**
+  Do not restore direct `authenticated` `INSERT` on `public.audit_events` without an anti-forgery `WITH CHECK`; restoring prior `00005` policy reopens `GMB-SEC-02`.
+
+
 
 
 

@@ -80,6 +80,8 @@ Audit security-meaningful events: login/account security events where available,
 
 Audit events should include actor, action code, target ID/type, UTC timestamp, outcome and correlation ID. Do not put full profile JSON, phone numbers, photo URLs, share tokens, credentials, message bodies or sensitive free text into logs. Logs are not the place to store the business record itself.
 
+Under Migration `00014` (`T-042` / `GMB-SEC-02`), direct table writes (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`) to `public.audit_events` by `PUBLIC`, `anon`, and `authenticated` clients are revoked (`authenticated` holds `SELECT`-only privilege governed by `audit_events_staff_select`). Client audit entries must invoke trusted RPC `public.record_audit_event()`, which derives `actor_id` and `actor_role` from `auth.uid()` and `public.user_roles` and enforces action/target role allowlists.
+
 ## 3.8 Threats to test
 
 - Customer changes request body to use another profile ID.

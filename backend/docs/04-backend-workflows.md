@@ -233,4 +233,12 @@ Implemented under Task `T-039` and Migration `00012_search_indexes_and_server_pa
   - A bounded paginated page of 20 candidate summaries requires only ~3.99 KB (a 99.991% payload reduction).
   - Browser memory and heap usage remain bounded under 250 MB across 100k candidate registries.
 
+## 4.13 Trusted Audit Event Logging & Append-Only Protection (T-042)
+
+Implemented under Task `T-042` and Migration `00014_harden_audit_events_and_rpc.sql`, verified by `backend/tests/t042_audit_forgery.test.js` and `frontend/src/lib/repositories.test.ts`:
+- **No Direct Client Writes:** Direct `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, and `TRIGGER` privileges on `public.audit_events` are revoked from `PUBLIC`, `anon`, and `authenticated`; only `SELECT` remains for `authenticated` via staff policy `audit_events_staff_select` (while `service_role` and `postgres`-owned `SECURITY DEFINER` RPCs retain internal audit writes).
+- **Server-Derived Identity & Role:** `public.record_audit_event(p_action, p_target_type, p_target_id, p_details)` (`SECURITY DEFINER SET search_path = public, pg_temp`, `EXECUTE` granted only to `authenticated, service_role`) binds `actor_id` and `actor_role` strictly from verified session context and deterministic `user_roles` lookup, failing closed (`42501`) on unauthenticated, inactive/suspended, or roleless accounts.
+- **Input & Scope Enforcement:** Validates `p_action`, `p_target_type`, and `p_target_id` formats (`22023`), sanitizes `p_details`, restricts `customer` callers strictly to self-registration events targeting owned profiles (`42501`), and prevents `matchmaker` callers from recording admin-only governance actions.
+- **Repository Boundary:** `AuditRepositoryImpl.record` in `frontend/src/lib/repositories.ts` derives actor/role metadata strictly from the active `AuthSession`, invokes `supabase.rpc('record_audit_event', ...)` without direct `.from('audit_events').insert(...)`, and avoids logging candidate legal full names in client intake audit details (`App.tsx`).
+
 

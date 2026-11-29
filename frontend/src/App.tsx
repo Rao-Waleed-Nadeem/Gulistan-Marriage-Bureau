@@ -291,13 +291,14 @@ export default function App() {
     } : newProfile;
 
     try {
-      await createProfile(enrichedProfile);
+      const created = await createProfile(enrichedProfile);
+      const persistedRef = created.referenceCode || created.id;
       await recordAuditLog({
-        actor: currentRole === 'nadeem' ? 'nadeem@gulistan.pk' : 'web_registration@gulistan.pk',
-        role: currentRole === 'nadeem' ? 'Nadeem (Lead Matchmaker)' : 'Self Registered Customer',
+        actor: session.user?.email || session.user?.id || '',
+        role: session.role,
         action: 'NEW_PROFILE_SAVED',
-        targetId: newProfile.id,
-        details: `Registered profile for ${newProfile.fullName} (${newProfile.age} yrs, ${newProfile.occupation}) with ${newProfile.siblings.length} sibling records.`,
+        targetId: persistedRef,
+        details: `Registered profile ${persistedRef} (${newProfile.siblings.length} sibling records).`,
       });
 
       if (currentRole === 'nadeem') {
@@ -308,8 +309,8 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       alert(
         language === 'ur'
-          ? `پروفائل ${newProfile.id} کامیابی کے ساتھ محفوظ ہو گیا ہے!`
-          : `Profile ${newProfile.id} successfully registered!`
+          ? `پروفائل ${persistedRef} کامیابی کے ساتھ محفوظ ہو گیا ہے!`
+          : `Profile ${persistedRef} successfully registered!`
       );
     } catch (err: any) {
       console.error('[Gulistan] Failed to save profile:', err);
@@ -337,8 +338,8 @@ export default function App() {
     try {
       const recorded = await recordTransactionRepo(newTx);
       await recordAuditLog({
-        actor: 'nadeem@gulistan.pk',
-        role: 'Nadeem (Lead Matchmaker)',
+        actor: session.user?.email || session.user?.id || '',
+        role: session.role,
         action: 'FINANCIAL_TRANSACTION_RECORDED',
         targetId: recorded.id,
         details: `Recorded ${recorded.type} of ₨ ${recorded.amount.toLocaleString()} for ${recorded.matchmakerName}.`,
@@ -362,8 +363,8 @@ export default function App() {
     try {
       await updateProfileStatusRepo(id, newStatus);
       await recordAuditLog({
-        actor: session.user?.email || (currentRole === 'admin' ? 'admin@gulistan.pk' : 'nadeem@gulistan.pk'),
-        role: currentRole === 'admin' ? 'System Administrator' : 'Nadeem (Lead Matchmaker)',
+        actor: session.user?.email || session.user?.id || '',
+        role: session.role,
         action: 'STATUS_UPDATED',
         targetId: id,
         details: `Profile status transitioned from ${target.status} to ${newStatus}.`,

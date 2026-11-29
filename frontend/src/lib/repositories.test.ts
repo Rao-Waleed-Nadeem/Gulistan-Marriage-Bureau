@@ -848,7 +848,7 @@ test('SettingsRepository: enforces admin role security and manages regional land
   assert.equal(reloaded.regionalConventions.sqFtPerMarla, 272);
 });
 
-test('AuditRepository: enforces staff role security, records events, and queries trails', async () => {
+test('AuditRepository: enforces staff role security, rejects role/action forgery, and records events', async () => {
   resetRepositoriesForTesting();
 
   // 1. Unauthorized customer cannot view audit trail
@@ -859,17 +859,81 @@ test('AuditRepository: enforces staff role security, records events, and queries
     /Unauthorized/
   );
 
-  // 2. Staff can query audit trail
+  // 2. Unauthenticated caller cannot record audit events
+  await assert.rejects(
+    async () => {
+      await auditRepository.record(
+        {
+          actor: 'admin@gulistan.pk',
+          role: 'admin',
+          action: 'FINANCIAL_TRANSACTION_RECORDED',
+          targetId: 'FIN-1',
+          details: 'Forged unauthenticated write',
+        },
+        null
+      );
+    },
+    /UNAUTHORIZED/
+  );
+
+  // 3. Customer cannot forge privileged operational actions or spoof admin role
+  await assert.rejects(
+    async () => {
+      await auditRepository.record(
+        {
+          actor: 'admin@gulistan.pk',
+          role: 'admin',
+          action: 'FINANCIAL_TRANSACTION_RECORDED',
+          targetId: 'FIN-1',
+          details: 'Forged customer privileged action',
+        },
+        customerSession
+      );
+    },
+    /UNAUTHORIZED/
+  );
+
+  // Even for self-registration action, actor and role are derived strictly from session (forged role ignored)
+  const customerLog = await auditRepository.record(
+    {
+      actor: 'fake-admin@evil.invalid',
+      role: 'admin',
+      action: 'NEW_PROFILE_SAVED',
+      targetId: 'GLS-999999',
+      details: 'Customer self registration summary',
+    },
+    customerSession
+  );
+  assert.equal(customerLog.role, 'customer', 'Caller-supplied actor_role must be ignored');
+  assert.equal(customerLog.actor, customerSession.user!.email, 'Caller-supplied actor must be ignored');
+
+  // Matchmaker cannot record admin-only governance actions
+  await assert.rejects(
+    async () => {
+      await auditRepository.record(
+        {
+          actor: 'admin@gulistan.pk',
+          role: 'admin',
+          action: 'MIGRATION_BATCH_ROLLED_BACK',
+          targetId: 'MIG-01',
+          details: 'Staff attempting admin rollback log',
+        },
+        staffSession
+      );
+    },
+    /UNAUTHORIZED/
+  );
+
+  // 4. Staff can query audit trail and record authorized operational events
   const logs = await auditRepository.findAll(staffSession);
   assert.ok(Array.isArray(logs));
   assert.ok(logs.length > 0);
 
-  // 3. Record new audit event
   const initialCount = logs.length;
   const newLog = await auditRepository.record(
     {
-      actor: 'nadeem@gulistan.pk',
-      role: 'Nadeem (Lead Matchmaker)',
+      actor: 'spoofed-admin@gulistan.pk',
+      role: 'admin',
       action: 'TEST_AUDIT_ACTION',
       targetId: 'GLS-401',
       details: 'Audit verification test event.',
@@ -878,8 +942,10 @@ test('AuditRepository: enforces staff role security, records events, and queries
   );
   assert.ok(newLog.id.startsWith('AUD-'));
   assert.equal(newLog.action, 'TEST_AUDIT_ACTION');
+  assert.equal(newLog.role, 'matchmaker', 'Staff role must be derived strictly from session role');
+  assert.equal(newLog.actor, staffSession.user!.email);
 
-  // 4. Trail contains the recorded event
+  // 5. Trail contains the recorded event
   const updatedLogs = await auditRepository.findAll(staffSession);
   assert.equal(updatedLogs.length, initialCount + 1);
   assert.equal(updatedLogs[0].action, 'TEST_AUDIT_ACTION');

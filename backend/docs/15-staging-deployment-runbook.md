@@ -90,6 +90,7 @@ The runner enforces the following production safety guarantees:
    - `00011_durable_migration_batches_and_reconciliation.sql` (Durable migration batches, explicit consent, rollback & raw content purge).
    - `00012_search_indexes_and_server_pagination.sql` (Composite search indexes, keyset pagination index & bounded search RPC).
    - `00013_restrict_search_and_customer_disclosure.sql` (Staff-only restriction on `search_profiles_paginated`, security helper `search_path`/grant hardening, and persisted consent/approval projection on `get_customer_recommendations`).
+   - `00014_harden_audit_events_and_rpc.sql` (Revocation of direct `authenticated` write/TRUNCATE access on `audit_events` and hardened trusted `record_audit_event` RPC).
 5. Records migration versions, filenames, SHA-256 checksums, and execution times (ms).
 6. Rolls back transactions and fails closed on any SQL or connection error.
 

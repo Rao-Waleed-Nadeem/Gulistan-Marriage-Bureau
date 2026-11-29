@@ -1,5 +1,14 @@
 # Project Changelog
 
+## 2026-11-29 — T-042 (GMB-SEC-02): Prevent audit-event actor-role forgery
+
+- Added additive migration `backend/migrations/00014_harden_audit_events_and_rpc.sql` (without altering `00001`–`00013`):
+  - Dropped `audit_events_insert` policy and revoked direct `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, and `TRIGGER` privileges on `public.audit_events` from `PUBLIC`, `anon`, and `authenticated`, preserving append-only staff `SELECT` (`audit_events_staff_select`) and `service_role` / `postgres`-owned `SECURITY DEFINER` RPC audit writes.
+  - Hardened `public.record_audit_event(VARCHAR, VARCHAR, VARCHAR, TEXT)` (`SECURITY DEFINER`, `SET search_path = public, pg_temp`, `EXECUTE` restricted to `authenticated, service_role`) to derive `actor_id` and deterministic `actor_role` strictly from `auth.uid()`, `auth.role()`, and `public.user_roles`, fail closed (`42501`) on unauthenticated, inactive/suspended, or roleless accounts, validate action/target formats (`22023`), restrict customers strictly to owned self-registration audit events, and restrict admin governance actions to `admin`/`service_role`.
+- Updated `AuditRepositoryImpl.record` in `frontend/src/lib/repositories.ts` to derive actor and role strictly from verified `AuthSession` and route backend audit writes exclusively through `supabase.rpc('record_audit_event', ...)`; updated `frontend/src/App.tsx` to record persisted profile references without candidate legal `fullName` in audit `details`.
+- Deployed migration `00014` cleanly to configured staging PostgreSQL (`checksum: 8973176eca54770eb5292819e9f92a0b3c74636981e3e425319d79a6716ecd76`, read-only verify `14/14` matching).
+- Added live PostgreSQL role-switched forgery tests (`backend/tests/t042_audit_forgery.test.js`) and frontend forgery tests (`repositories.test.ts`), verified with `191` backend tests + `197` frontend tests (`388` total passing, `0` failing), `tsc --noEmit` (`0` errors), `vite build` clean, and live/demo smoke tests passing.
+
 ## 2026-11-29 — T-041 (GMB-SEC-01): Restrict profile search to authorized disclosure
 
 - Added additive migration `backend/migrations/00013_restrict_search_and_customer_disclosure.sql` (without altering `00001`–`00012`):

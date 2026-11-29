@@ -84,6 +84,11 @@ The trusted `record_audit_event()` RPC derives the role from `user_roles`, but t
 4. Add real PostgreSQL negative tests proving a customer cannot forge admin/staff actor roles, actor IDs or trusted actions.
 5. Verify staff audit events still work and the audit trail remains append-only.
 
+**Remediation Update (`T-042` / 2026-11-29):**
+- **Status:** Remediated at PostgreSQL and repository layers (`backend/migrations/00014_harden_audit_events_and_rpc.sql`, `frontend/src/lib/repositories.ts`, `frontend/src/App.tsx`).
+- **Evidence:**
+  - `Verified against live staging`: Migration `00014` applied atomically (`checksum: 8973176eca54770eb5292819e9f92a0b3c74636981e3e425319d79a6716ecd76`) and verified read-only across `00001`–`00014`; live `information_schema.role_table_grants` confirmed only `SELECT` remains for `authenticated` on `public.audit_events` (`audit_events_insert` dropped); live `pg_proc` confirmed `record_audit_event` pins `search_path=public, pg_temp` without `PUBLIC`/`anon` `EXECUTE`; rolled-back PostgreSQL tests (`backend/tests/t042_audit_forgery.test.js`) verified direct `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE` denials, role/action forgery blocks across `anon`, `customer A`, `customer B`, orphan user, `suspended staff`, and `matchmaker`, trusted server-bound `record_audit_event` writes for `customer`, `matchmaker`, `admin`, and `service_role`, continued internal `SECURITY DEFINER` RPC audit writes (`update_profile_preferences`), and live PostgREST `anon` gateway denial. Overall repository release verdict remains `NOT RELEASE-READY` while `T-043`–`T-046` remain open.
+
 ### GMB-SEC-03 — Share-grant RPC does not prove persisted Nadeem approval
 
 **Severity:** P0  

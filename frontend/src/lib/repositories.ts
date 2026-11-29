@@ -3102,11 +3102,25 @@ class SettingsRepositoryImpl implements ISettingsRepository {
 }
 
 class AuditRepositoryImpl implements IAuditRepository {
+  private deriveTargetType(targetId: string, action: string): string {
+    if (action === 'NEW_PROFILE_SAVED' || action === 'CUSTOMER_PROFILE_SUBMITTED' || action === 'STATUS_UPDATED') {
+      return 'profile';
+    }
+    if (targetId.startsWith('GLS-')) return 'profile';
+    if (targetId.startsWith('FIN-')) return 'financial_transaction';
+    if (targetId.startsWith('MC-')) return 'match_case';
+    if (targetId.startsWith('MIG-')) return 'migration_batch';
+    if (targetId === 'regional_conventions') return 'settings';
+    const prefix = targetId.split('-')[0]?.toLowerCase().replace(/[^a-z0-9_.:-]/g, '');
+    return prefix && prefix.length >= 2 ? prefix.slice(0, 50) : 'entity';
+  }
+
   async findAll(session: AuthSession | null, limit: number = 100): Promise<AuditLogItem[]> {
-    if (!session || !session.isAuthenticated || (session.role !== 'admin' && session.role !== 'nadeem')) {
+    if (!session || !session.isAuthenticated || !canAccessRole(session, 'nadeem')) {
       throw new Error('Unauthorized: Audit logs can only be inspected by authorized administrative or matchmaker staff.');
     }
 
+    const boundedLimit = Math.min(Math.max(Math.floor(limit || 100), 1), 500);
     const config = getClientConfig();
     const supabase = getSupabaseClient();
     if (config.mode === 'backend' && supabase) {
@@ -3114,7 +3128,7 @@ class AuditRepositoryImpl implements IAuditRepository {
         .from('audit_events')
         .select('*')
         .order('created_at', { ascending: false })
-        .limit(limit);
+        .limit(boundedLimit);
 
       if (error) {
         console.error('[Gulistan] Failed to query audit_events:', error.message);
@@ -3132,45 +3146,120 @@ class AuditRepositoryImpl implements IAuditRepository {
       }));
     }
 
-    return [...demoAuditLogsStore].slice(0, limit);
+    return [...demoAuditLogsStore].slice(0, boundedLimit);
   }
 
   async record(
     logData: Omit<AuditLogItem, 'id' | 'timestamp'>,
     session: AuthSession | null
   ): Promise<AuditLogItem> {
+    if (!session || !session.isAuthenticated || !session.user?.id || !canAccessRole(session, 'customer')) {
+      throw new Error('UNAUTHORIZED: Active authenticated session required to record audit events.');
+    }
+
+    const normalizedAction = (logData.action || '').trim().toUpperCase();
+    if (!/^[A-Z0-9_.:-]{2,100}$/.test(normalizedAction)) {
+      throw new Error('VALIDATION_ERROR: Invalid audit action format.');
+    }
+
+    const cleanTargetId = (logData.targetId || '').trim();
+    if (!cleanTargetId || cleanTargetId.length > 100 || /[\x00-\x1F\x7F]/.test(cleanTargetId)) {
+      throw new Error('VALIDATION_ERROR: Valid audit targetId is required.');
+    }
+
+    const targetType = this.deriveTargetType(cleanTargetId, normalizedAction);
+    const sanitizedDetails = (logData.details || '')
+      .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '')
+      .trim()
+      .slice(0, 1000);
+
+    // Never trust caller-supplied logData.actor or logData.role; derive strictly from verified session
+    const dbActorRole: 'admin' | 'matchmaker' | 'customer' =
+      session.user.role === 'admin'
+        ? 'admin'
+        : session.user.role === 'nadeem'
+        ? 'matchmaker'
+        : 'customer';
+    const actorEmail = session.user.email || session.user.id;
+
+    if (dbActorRole === 'customer') {
+      if (!['NEW_PROFILE_SAVED', 'CUSTOMER_PROFILE_SUBMITTED'].includes(normalizedAction) || targetType !== 'profile') {
+        throw new Error(`UNAUTHORIZED: Customer role cannot record privileged or operational audit action ${normalizedAction}.`);
+      }
+    } else if (dbActorRole === 'matchmaker') {
+      if (
+        normalizedAction === 'REGIONAL_CONVENTIONS_UPDATED' ||
+        normalizedAction === 'MIGRATION_BATCH_ROLLED_BACK' ||
+        normalizedAction === 'MATCH_APPROVAL_ADMIN_OVERRIDE' ||
+        normalizedAction.startsWith('ROLE_') ||
+        normalizedAction.startsWith('ADMIN_')
+      ) {
+        throw new Error(`UNAUTHORIZED: Administrative audit action ${normalizedAction} requires admin role.`);
+      }
+    }
+
     const config = getClientConfig();
     const supabase = getSupabaseClient();
     const now = new Date().toISOString();
-    const id = `AUD-${Date.now()}-${generateCryptoUUID().slice(0, 6)}`;
-    const actorEmail = session?.user?.email || logData.actor || 'system@gulistan.pk';
-    const actorRole = session?.role || logData.role || 'system';
+    let eventId = `AUD-${Date.now()}-${generateCryptoUUID().slice(0, 6)}`;
 
-    const item: AuditLogItem = {
-      id,
-      timestamp: now.replace('T', ' ').slice(0, 19),
-      actor: actorEmail,
-      role: actorRole,
-      action: logData.action,
-      targetId: logData.targetId,
-      details: logData.details,
-    };
+    if (config.mode === 'backend') {
+      if (!supabase) throw new Error('BACKEND_NOT_CONFIGURED');
 
-    if (config.mode === 'backend' && supabase) {
-      const { error } = await supabase.from('audit_events').insert({
-        actor_id: session?.user?.id || null,
-        actor_role: actorRole,
-        action: logData.action,
-        target_type: logData.targetId.split('-')[0] || 'entity',
-        target_id: logData.targetId,
-        details: logData.details,
-        created_at: now,
+      // Route strictly through trusted server RPC record_audit_event (no direct table INSERT)
+      const { data: rpcEventId, error } = await supabase.rpc('record_audit_event', {
+        p_action: normalizedAction,
+        p_target_type: targetType,
+        p_target_id: cleanTargetId,
+        p_details: sanitizedDetails || null,
       });
 
       if (error) {
-        console.error('[Gulistan] Failed to insert audit_events:', error.message);
+        console.error('[Gulistan] record_audit_event RPC failed:', error.message);
+        throw new Error(error.message);
+      }
+
+      if (typeof rpcEventId === 'string' && rpcEventId) {
+        eventId = rpcEventId;
+      }
+
+      return {
+        id: eventId,
+        timestamp: now.replace('T', ' ').slice(0, 19),
+        actor: session.user.id,
+        role: dbActorRole,
+        action: normalizedAction,
+        targetId: cleanTargetId,
+        details: sanitizedDetails,
+      };
+    }
+
+    // Demo mode parity check: if customer targets an existing unowned profile, reject cleanly
+    if (dbActorRole === 'customer') {
+      const targetProfile = demoProfilesStore.find(
+        (p) => p.referenceCode === cleanTargetId || p.id === cleanTargetId || p.databaseId === cleanTargetId
+      );
+      if (targetProfile) {
+        const ownsTarget =
+          targetProfile.accountId === session.user.id ||
+          targetProfile.createdBy === session.user.id ||
+          targetProfile.databaseId === session.user.id ||
+          targetProfile.id === session.user.id;
+        if (!ownsTarget) {
+          throw new Error('UNAUTHORIZED: Customer audit target must reference an owned profile.');
+        }
       }
     }
+
+    const item: AuditLogItem = {
+      id: eventId,
+      timestamp: now.replace('T', ' ').slice(0, 19),
+      actor: actorEmail,
+      role: dbActorRole,
+      action: normalizedAction,
+      targetId: cleanTargetId,
+      details: sanitizedDetails,
+    };
 
     demoAuditLogsStore = [item, ...demoAuditLogsStore];
     return item;
