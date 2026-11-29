@@ -17,7 +17,7 @@ Before changing anything, read these files completely:
 7. `backend/docs/refactor/02-IMPLEMENTATION-BLUEPRINT.md`
 8. `backend/docs/refactor/03-ACCEPTANCE-AND-RELEASE-GATES.md`
 9. `backend/docs/refactor/04-OWNER-ACTIONS-AND-ENVIRONMENT.md`
-10. The relevant SRS, Project Bible, owner decision records, backend specification, migration, source files, callers and tests for the selected task.
+10. `BIBLE/STATIC-RULES.md` — permanent product, privacy, security and agent rules.\n11. `SRS-Gulistan-Marriage-Buearu.txt`, `Overview-of-Project.txt`, and `Project-Roadmap.txt` — approved requirements, context and roadmap.\n12. `Missing-or-Incorrect-Requirements.txt` if present in the repository; if unavailable, report that fact and use the current source audit plus approved SRS/decision records without inventing its contents.\n13. The relevant owner decision records, backend specification, migration, source files, callers and tests for the selected task.
 
 Inspect the current remote `main` HEAD, local branch, Git status, staged/unstaged/untracked changes, and recent commit history. Never assume a prior report or chat summary represents the current checkout.
 
