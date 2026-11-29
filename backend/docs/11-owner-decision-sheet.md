@@ -5,6 +5,8 @@
 **Dependencies:** [`T-001` (Frontend Domain Inventory)](10-frontend-domain-inventory.md)  
 **Target Audience:** Project Owner & Non-Technical Stakeholders  
 
+> **Current-decision notice (2026-11-29):** This is the historical T-002 options document. Its Decision 3 Option A (closed concierge intake) is NOT the current policy. The owner-approved current model is BOTH assisted staff intake AND self-service registration. Self-service records must enter `pending_review` and cannot bypass Nadeem's verification/approval. See `backend/docs/09-open-decisions.md` OPEN-003 and `BIBLE/DECISION-REGISTER.md` GMB-DEC-004. Do not follow the old Option A recommendation.
+
 ---
 
 ## Instructions for the Project Owner
