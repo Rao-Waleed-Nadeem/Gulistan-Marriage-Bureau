@@ -1,5 +1,16 @@
 # Project Changelog
 
+## 2026-11-29 — T-043 (GMB-SEC-03): Bind share grants to persisted Nadeem approval
+
+- Added additive migration `backend/migrations/00015_harden_share_grants_and_approval_binding.sql` (without altering `00001`–`00014`):
+  - Added `recipient_profile_id` and `idx_share_grants_recipient_profile` on `public.share_grants`, dropped direct staff manage policies on `public.share_grants` and `public.match_decisions`, and revoked direct `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, and `TRIGGER` privileges from `PUBLIC`, `anon`, and `authenticated`, leaving `SELECT`-only privilege governed by RLS (`ALL` retained for `service_role`).
+  - Hardened `public.get_or_create_match_case` and `public.record_match_decision` (`SET search_path = public, pg_temp`, revoked `PUBLIC`/`anon` `EXECUTE`, `auth_is_account_active` check, verified `auth.uid()` actor binding).
+  - Replaced `public.create_share_grant` (accepting optional `p_recipient_profile_id`) to require active `matchmaker` role, non-null valid `match_case_id`, active eligible counterpart/subject profiles, latest `match_evaluations.mandatory_satisfied = TRUE`, non-stale active Nadeem/audited-override `match_decisions.decision = 'approved'`, persisted recipient profile/phone binding, and purpose-specific `candidate_consents` (`third_party_share`, `profile_intake`, plus `photo_permission_granted` + `photo_disclosure`/`photo_storage` for `'photo_link'`), reconstructing `approved_fields` and `disclosed_snapshot` strictly from persisted database columns under `OPEN-005`/`OPEN-011`.
+  - Hardened `public.redeem_share_grant` to recheck revocation, expiry, subject/counterpart standing and active accounts, persisted approval/evaluation, consent withdrawals, authenticated customer wrong-recipient blocks, and `OPEN-005` downgrade masking on every call.
+- Updated `frontend/src/lib/disclosure.ts`, `frontend/src/lib/repositories.ts`, `frontend/src/components/matching/ControlledSharingModal.tsx`, and `frontend/src/features/matchmaker/NadeemDashboard.tsx` to enforce match-case/recipient binding, surface backend RPC rejections, and use server-returned disclosure snapshots.
+- Deployed migration `00015` cleanly to configured staging PostgreSQL (`checksum: 4c384b9e0fd14e69b34236311928974da8d8e0d0be56dd7aaaeacc58c116b3d8`, read-only verify `15/15` matching).
+- Added live PostgreSQL role-switched tests (`backend/tests/t043_share_grants_binding.test.js`) and frontend tests (`disclosure.test.ts`, `repositories.test.ts`), verified with `195` backend tests + `197` frontend tests (`392` total passing, `0` failing), `tsc --noEmit` (`0` errors), `vite build` clean, and live/demo smoke tests passing.
+
 ## 2026-11-29 — T-042 (GMB-SEC-02): Prevent audit-event actor-role forgery
 
 - Added additive migration `backend/migrations/00014_harden_audit_events_and_rpc.sql` (without altering `00001`–`00013`):

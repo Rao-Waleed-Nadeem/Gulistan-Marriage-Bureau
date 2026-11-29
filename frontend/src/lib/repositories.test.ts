@@ -1021,6 +1021,15 @@ test('ShareGrantRepository: persists share grant, redeems via token, and revokes
   // 4. Post-revoke redemption fails closed
   const postRevoke = await shareGrantRepository.redeemGrant(mockSnapshot.token);
   assert.equal(postRevoke.valid, false);
+
+  // 5. Negative check (GMB-SEC-03): customer or unauthenticated caller cannot issue share grant
+  const custCreate = await shareGrantRepository.createGrant(mockSnapshot, customerSession);
+  assert.equal(custCreate.success, false);
+  assert.match(custCreate.error || '', /UNAUTHORIZED/);
+
+  const unauthCreate = await shareGrantRepository.createGrant(mockSnapshot, null);
+  assert.equal(unauthCreate.success, false);
+  assert.match(unauthCreate.error || '', /UNAUTHORIZED/);
 });
 
 test('MatchRepository: enforces canonical pairs, evaluation prerequisites, Nadeem decisions, and restored DTO (P0-06, P1-20..P1-24)', async () => {

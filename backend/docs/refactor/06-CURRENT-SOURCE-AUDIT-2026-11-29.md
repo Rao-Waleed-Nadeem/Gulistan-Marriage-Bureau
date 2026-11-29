@@ -105,6 +105,11 @@ The key check is circular: the same caller supplies both the purported approval 
 4. Recheck current profile status and relevant consent at issuance and redemption.
 5. Add negative tests for unapproved pairs, stale decisions, wrong recipients, withdrawn consent and injected fields.
 
+**Remediation Update (`T-043` / 2026-11-29):**
+- **Status:** Remediated at PostgreSQL, repository, and UI modal boundaries (`backend/migrations/00015_harden_share_grants_and_approval_binding.sql`, `frontend/src/lib/disclosure.ts`, `frontend/src/lib/repositories.ts`, `frontend/src/components/matching/ControlledSharingModal.tsx`, `frontend/src/features/matchmaker/NadeemDashboard.tsx`).
+- **Evidence:**
+  - `Verified against live staging`: Migration `00015` applied atomically (`checksum: 4c384b9e0fd14e69b34236311928974da8d8e0d0be56dd7aaaeacc58c116b3d8`); live `information_schema.role_table_grants` confirmed `authenticated` holds `SELECT`-only privilege on `public.share_grants` and `public.match_decisions` (direct `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE` and staff manage policies dropped); `pg_proc` confirmed hardened `search_path=public, pg_temp` and revoked `PUBLIC`/`anon` `EXECUTE` ACLs on `create_share_grant`, `revoke_share_grant`, `record_match_decision`, and `get_or_create_match_case`; rolled-back live PostgreSQL tests (`backend/tests/t043_share_grants_binding.test.js`) verified unapproved/ineligible/stale/forged-decider blocks, recipient & phone binding, withdrawn `third_party_share`/`profile_intake`/`photo_disclosure` consent denials, field-injection rejection, server-derived `disclosed_snapshot` under `OPEN-005`/`OPEN-011`, and live redemption rechecks across `anon`, `customer A`, unrelated `customer C`, `matchmaker`, suspended matchmaker, `admin`, and PostgREST `anon` gateway. Overall repository release verdict remains `NOT RELEASE-READY` while `T-044`–`T-046` remain open.
+
 ### GMB-STOR-01 — Private Storage policies are not reproducibly established by repository migrations
 
 **Severity:** P0 release gate; live state **not verified**  

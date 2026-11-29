@@ -704,9 +704,9 @@ test('Validation: detects duplicate migration versions and rejects in getMigrati
   }
 });
 
-test('Validation: handles existing BEGIN/COMMIT wrappers across all 14 real migrations without nested TX', () => {
+test('Validation: handles existing BEGIN/COMMIT wrappers across all 15 real migrations without nested TX', () => {
   const plan = getMigrationPlan([]);
-  assert.equal(plan.length, 14, 'All 14 repository migrations must pass strict validation cleanly');
+  assert.equal(plan.length, 15, 'All 15 repository migrations must pass strict validation cleanly');
 
   for (const item of plan) {
     assert.ok(item.fullPath.endsWith('.sql'));

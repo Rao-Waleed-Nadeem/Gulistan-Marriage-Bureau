@@ -76,6 +76,7 @@ export interface DisclosureRequestOptions {
   includeContactNumber?: boolean;
   includePhotoLink?: boolean;
   matchCaseId?: string; // P1-27: bound match case
+  recipientProfileId?: string; // GMB-SEC-03: persisted counterpart profile ID
   recipientType?: 'customer' | 'matchmaker' | 'family';
   recipientPhone?: string;
   customNote?: string;
@@ -111,6 +112,7 @@ export interface AuthorizedDisclosedData {
 export interface AuthorizedDisclosureSnapshot {
   candidateId: string;
   matchCaseId?: string; // P1-27
+  recipientProfileId?: string; // GMB-SEC-03: persisted counterpart recipient profile ID
   profileStatus: ProfileStatus;
   grantId: string;
   token?: string; // High-entropy bearer token for recipient delivery (never logged/stored raw)
@@ -396,7 +398,8 @@ export function authorizeDisclosure(
 
   const snapshot: AuthorizedDisclosureSnapshot = {
     candidateId: profile.id,
-    matchCaseId: (requested as any).matchCaseId,
+    matchCaseId: (requested as DisclosureRequestOptions).matchCaseId,
+    recipientProfileId: (requested as DisclosureRequestOptions).recipientProfileId,
     profileStatus: profile.status,
     grantId,
     token,
@@ -627,52 +630,108 @@ export function revokeShareGrant(tokenOrHashOrGrantId: string): boolean {
 }
 
 /**
- * Persists an authorized share grant to Supabase Database (P0-08, P1-27).
- * Uses create_share_grant RPC to ensure transactional integrity and audit logging.
+ * Persists an authorized share grant to Supabase Database (P0-08, P1-27, GMB-SEC-03).
+ * Uses create_share_grant RPC so match case, Nadeem decision, consent, recipient
+ * identity, and server-derived disclosure snapshot are enforced in PostgreSQL.
  */
 export async function persistShareGrantAsync(
   snapshot: AuthorizedDisclosureSnapshot,
   session: AuthSession | null,
-  recipientContext?: { recipientType?: string; recipientPhone?: string }
-): Promise<{ success: boolean; grantId: string; error?: string }> {
+  recipientContext?: { recipientType?: string; recipientPhone?: string; recipientProfileId?: string }
+): Promise<{ success: boolean; grantId: string; snapshot?: AuthorizedDisclosureSnapshot; error?: string }> {
+  if (!canAccessRole(session, 'nadeem')) {
+    return {
+      success: false,
+      grantId: snapshot.grantId,
+      error: 'UNAUTHORIZED: Only authorized bureau matchmakers can persist share grants.',
+    };
+  }
+
   const config = getClientConfig();
   if (config.mode === 'backend') {
     const supabase = getSupabaseClient();
-    if (supabase) {
-      const { data, error } = await supabase.rpc('create_share_grant', {
-        p_profile_id: snapshot.candidateId,
-        p_match_case_id: snapshot.matchCaseId || null,
-        p_token_hash: snapshot.tokenHash,
-        p_recipient_type: recipientContext?.recipientType || 'customer',
-        p_recipient_phone: recipientContext?.recipientPhone || null,
-        p_approved_fields: snapshot.authorizedFields,
-        p_disclosed_snapshot: snapshot.disclosedData,
-        p_expires_at: snapshot.expiresAt,
-      });
-
-      if (error) {
-        return { success: false, grantId: snapshot.grantId, error: error.message };
-      }
-
-      return { success: true, grantId: data?.grant_id || snapshot.grantId };
+    if (!supabase) {
+      return {
+        success: false,
+        grantId: snapshot.grantId,
+        error: 'BACKEND_NOT_CONFIGURED: Live database client unavailable.',
+      };
     }
+
+    if (!snapshot.matchCaseId) {
+      return {
+        success: false,
+        grantId: snapshot.grantId,
+        error: 'MATCH_CASE_REQUIRED: Share grant issuance requires a persisted Nadeem-approved match case.',
+      };
+    }
+
+    // Never transmit raw photo URLs or client-fabricated photo metadata in snapshot JSONB
+    const { photoGrantUrl: _omittedPhotoGrantUrl, ...sanitizedSnapshotPayload } = snapshot.disclosedData;
+    const targetProfileId = snapshot.candidateId;
+    const recipientProfileId = recipientContext?.recipientProfileId || snapshot.recipientProfileId || null;
+
+    const { data, error } = await supabase.rpc('create_share_grant', {
+      p_profile_id: targetProfileId,
+      p_match_case_id: snapshot.matchCaseId,
+      p_token_hash: snapshot.tokenHash,
+      p_recipient_type: recipientContext?.recipientType || 'customer',
+      p_recipient_phone: recipientContext?.recipientPhone || null,
+      p_approved_fields: snapshot.authorizedFields,
+      p_disclosed_snapshot: sanitizedSnapshotPayload,
+      p_expires_at: snapshot.expiresAt,
+      p_recipient_profile_id: recipientProfileId,
+    });
+
+    if (error) {
+      return { success: false, grantId: snapshot.grantId, error: error.message };
+    }
+
+    const serverSnapshot: AuthorizedDisclosureSnapshot = {
+      ...snapshot,
+      grantId: data?.grant_id || snapshot.grantId,
+      matchCaseId: data?.match_case_id || snapshot.matchCaseId,
+      recipientProfileId: data?.recipient_profile_id || snapshot.recipientProfileId,
+      authorizedFields: Array.isArray(data?.approved_fields) ? data.approved_fields : snapshot.authorizedFields,
+      disclosedData: data?.disclosed_snapshot || sanitizedSnapshotPayload,
+      expiresAt: data?.expires_at || snapshot.expiresAt,
+      expiresAtMs: data?.expires_at ? new Date(data.expires_at).getTime() : snapshot.expiresAtMs,
+    };
+
+    return {
+      success: true,
+      grantId: serverSnapshot.grantId,
+      snapshot: serverSnapshot,
+    };
   }
 
   // Demo / local memory
-  activeShareGrantsByToken.set(snapshot.token || snapshot.tokenHash, snapshot);
-  activeShareGrantsByHash.set(snapshot.tokenHash, snapshot);
-  return { success: true, grantId: snapshot.grantId };
+  const nextSnapshot: AuthorizedDisclosureSnapshot = {
+    ...snapshot,
+    recipientProfileId: recipientContext?.recipientProfileId || snapshot.recipientProfileId,
+  };
+  activeShareGrantsByToken.set(nextSnapshot.token || nextSnapshot.tokenHash, nextSnapshot);
+  activeShareGrantsByHash.set(nextSnapshot.tokenHash, nextSnapshot);
+  return { success: true, grantId: nextSnapshot.grantId, snapshot: nextSnapshot };
 }
 
 /**
- * Redeems an issued share grant by raw bearer token or tokenHash via server RPC (P0-08).
- * Re-validates expiry, revocation, and candidate consent at redemption time.
+ * Redeems an issued share grant by raw bearer token or tokenHash via server RPC (P0-08, GMB-SEC-03).
+ * Re-validates expiry, revocation, Nadeem approval, match case standing, and consent at redemption time.
  */
 export async function redeemShareGrantAsync(
   tokenOrHash: string
 ): Promise<{
   valid: boolean;
-  reason?: 'missing' | 'expired' | 'revoked' | 'profile_not_shareable';
+  reason?:
+    | 'missing'
+    | 'expired'
+    | 'revoked'
+    | 'profile_not_shareable'
+    | 'consent_withdrawn'
+    | 'match_not_approved'
+    | 'wrong_recipient'
+    | 'recipient_ineligible';
   snapshot?: AuthorizedDisclosureSnapshot;
   referenceCode?: string;
 }> {
@@ -698,6 +757,7 @@ export async function redeemShareGrantAsync(
         snapshot: {
           candidateId: data.profile_id,
           matchCaseId: data.match_case_id,
+          recipientProfileId: data.recipient_profile_id || undefined,
           profileStatus: 'active',
           grantId: data.grant_id,
           tokenHash: hash,
@@ -731,6 +791,10 @@ export async function revokeShareGrantAsync(
 ): Promise<{ success: boolean; error?: string }> {
   const config = getClientConfig();
   if (config.mode === 'backend') {
+    if (!session || !session.isAuthenticated) {
+      return { success: false, error: 'UNAUTHENTICATED: Authentication required to revoke share grants.' };
+    }
+
     const supabase = getSupabaseClient();
     if (supabase) {
       const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tokenOrHashOrGrantId);

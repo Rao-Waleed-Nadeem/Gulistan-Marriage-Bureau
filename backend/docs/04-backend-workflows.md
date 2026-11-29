@@ -87,13 +87,12 @@ A UI button click or local state update is not a durable decision.
 
 ## 4.6 Controlled sharing
 
-1. Staff selects candidate, recipient context and exact disclosure fields.
-2. Server validates the actor, both profile states, relevant consent, and permitted field set.
-3. Server creates a snapshot containing only approved fields and a share grant with expiry/revocation state.
-4. The UI previews the exact message before opening WhatsApp.
-5. WhatsApp opens with prepared text only; opening it is not proof of delivery.
-6. Access to a protected link is checked on every request; revoked/expired grants are denied.
-7. Audit records capture the event and safe metadata, not the full message body or raw token.
+1. Staff selects candidate, recipient context and requested disclosure fields (`ControlledSharingModal.tsx` passes counterpart recipient context and persisted `matchCaseId`).
+2. Server RPC `public.create_share_grant` verifies active `matchmaker` role, non-null approved `match_case_id`, both subject and counterpart standing/accounts, latest `match_evaluations.mandatory_satisfied = TRUE`, non-stale active Nadeem/audited-override `match_decisions.decision = 'approved'`, recipient profile/phone binding, and purpose-specific `candidate_consents` (`third_party_share`, `profile_intake`, plus `photo_disclosure` when `'photo_link'` is requested).
+3. Server reconstructs `approved_fields` and `disclosed_snapshot` strictly from persisted database records under `OPEN-005`/`OPEN-011`, ignoring client-supplied attribute values, stores `recipient_profile_id` and SHA-256 `token_hash` (with zero raw `storage_path` or raw URL in `disclosed_snapshot`), and records a minimized `share_grant_issued` audit event.
+4. The UI previews/copies the server-authorized message only after `create_share_grant` succeeds; WhatsApp opens with prepared text only (not delivery proof).
+5. Redemption (`public.redeem_share_grant`) rechecks revocation, expiry, subject and counterpart status/consent, match decision/evaluation standing, authenticated customer wrong-recipient scoping, and `OPEN-005` status downgrade masking on every request.
+6. Audit records capture the event and safe metadata, not the full message body, recipient phone, or raw token.
 
 Do not build a public URL that simply embeds a profile ID and fetches all fields. See [matching and sharing](05-matching-and-sharing.md).
 

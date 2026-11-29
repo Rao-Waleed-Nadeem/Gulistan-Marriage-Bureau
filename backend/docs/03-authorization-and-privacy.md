@@ -82,6 +82,8 @@ Audit events should include actor, action code, target ID/type, UTC timestamp, o
 
 Under Migration `00014` (`T-042` / `GMB-SEC-02`), direct table writes (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`) to `public.audit_events` by `PUBLIC`, `anon`, and `authenticated` clients are revoked (`authenticated` holds `SELECT`-only privilege governed by `audit_events_staff_select`). Client audit entries must invoke trusted RPC `public.record_audit_event()`, which derives `actor_id` and `actor_role` from `auth.uid()` and `public.user_roles` and enforces action/target role allowlists.
 
+Under Migration `00015` (`T-043` / `GMB-SEC-03`), direct table writes (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`) to `public.share_grants` and `public.match_decisions` are also revoked for `PUBLIC`, `anon`, and `authenticated` clients; issuance (`public.create_share_grant`), redemption (`public.redeem_share_grant`), revocation (`public.revoke_share_grant`), and match decisions (`public.record_match_decision`) execute strictly through hardened `SECURITY DEFINER` RPCs bound to persisted Nadeem approvals, mandatory evaluations, counterpart recipient identity, and purpose-specific `candidate_consents`.
+
 ## 3.8 Threats to test
 
 - Customer changes request body to use another profile ID.

@@ -144,9 +144,9 @@
     "semantic_hash": "6a57fad239c2f81c8fb92e56af4d9e8d"
   },
   "backend/tests/tooling.test.js": {
-    "mtime": 1795966352.7861085,
-    "seen": 1795966619.2194104,
-    "ast_hash": "5f08c74cd0cdc964dea12854ea73a58e",
+    "mtime": 1795967131.101135,
+    "seen": 1795967435.9904196,
+    "ast_hash": "04f330eb7dc09d6a9390d9ef92df08bf",
     "semantic_hash": ""
   },
   "frontend/metadata.json": {
@@ -168,9 +168,9 @@
     "semantic_hash": "197cb9a653ccaf341e2a7aa9eae46a79"
   },
   "frontend/src/App.tsx": {
-    "mtime": 1795966005.6796024,
-    "seen": 1795966619.2194104,
-    "ast_hash": "a7a41fd68fe36f2e0710aef8a92253a7",
+    "mtime": 1795967071.4567106,
+    "seen": 1795967435.9909356,
+    "ast_hash": "0eb5f4d2b9bdfe65e73f41d4b7b89512",
     "semantic_hash": ""
   },
   "frontend/src/components/auth/AuthModal.tsx": {
@@ -408,15 +408,15 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/repositories.test.ts": {
-    "mtime": 1795966110.7792144,
-    "seen": 1795966619.2350512,
-    "ast_hash": "6453de50475ebb695b4ae952db544c1f",
+    "mtime": 1795967133.9471178,
+    "seen": 1795967436.0137706,
+    "ast_hash": "9ce0712466bc0a31801c5ef4b4fbf0cf",
     "semantic_hash": ""
   },
   "frontend/src/lib/repositories.ts": {
-    "mtime": 1795965989.4351413,
-    "seen": 1795966619.2350512,
-    "ast_hash": "9f5f48ad30bc5bcd6c9ca1234d37134e",
+    "mtime": 1795967058.8171618,
+    "seen": 1795967436.0137706,
+    "ast_hash": "8d3b643b9a7cf295ad5d6af35c8ae4d3",
     "semantic_hash": ""
   },
   "frontend/src/lib/supabaseClient.ts": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "BIBLE/CHANGELOG.md": {
-    "mtime": 1795966592.1046991,
-    "seen": 1795966619.2370584,
-    "ast_hash": "a2c3c244b0b7c272dc0fe57aa5fc392f",
+    "mtime": 1795967410.2106886,
+    "seen": 1795967436.0194502,
+    "ast_hash": "07b06e71f2c070a63f7a28f52729316f",
     "semantic_hash": ""
   },
   "BIBLE/DECISION-REGISTER.md": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "backend/AGENT_TASK_QUEUE.md": {
-    "mtime": 1795966588.497661,
-    "seen": 1795966619.2390656,
-    "ast_hash": "fe139fcb17d3371783e0e2170e603d0e",
+    "mtime": 1795967406.9030654,
+    "seen": 1795967436.0230196,
+    "ast_hash": "7def33c6753063fba9f9e611edde2fe0",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -582,15 +582,15 @@
     "semantic_hash": ""
   },
   "backend/docs/03-authorization-and-privacy.md": {
-    "mtime": 1792841477.0443077,
-    "seen": 1794580988.7395577,
-    "ast_hash": "45cd1f6a036b0e2c7302487c13b2cff2",
-    "semantic_hash": "45cd1f6a036b0e2c7302487c13b2cff2"
+    "mtime": 1795967394.060094,
+    "seen": 1795967436.0239558,
+    "ast_hash": "ab0891db27e8842162767519d1cca431",
+    "semantic_hash": ""
   },
   "backend/docs/04-backend-workflows.md": {
-    "mtime": 1795966575.822366,
-    "seen": 1795966619.240573,
-    "ast_hash": "9f6b3548e164fbf2c835dc766b23ea48",
+    "mtime": 1795967397.2301135,
+    "seen": 1795967436.0239558,
+    "ast_hash": "b6abb102f87f29bc3a5824ac19ae6a14",
     "semantic_hash": ""
   },
   "backend/docs/05-matching-and-sharing.md": {
@@ -654,9 +654,9 @@
     "semantic_hash": ""
   },
   "backend/docs/15-staging-deployment-runbook.md": {
-    "mtime": 1795966582.4996543,
-    "seen": 1795966619.2425833,
-    "ast_hash": "4b9cc4c8b3ed3fb1d0f63dbfbd158ac7",
+    "mtime": 1795967400.3664196,
+    "seen": 1795967436.0303967,
+    "ast_hash": "7165a9a1c52c86ace972ae7ef6c0b249",
     "semantic_hash": ""
   },
   "backend/docs/README.md": {
@@ -696,9 +696,9 @@
     "semantic_hash": ""
   },
   "backend/migrations/README.md": {
-    "mtime": 1795966567.2763925,
-    "seen": 1795966619.2500358,
-    "ast_hash": "0e9ccb4cf5514ce658670d06907ff4a5",
+    "mtime": 1795967391.4862714,
+    "seen": 1795967436.0344386,
+    "ast_hash": "4957448cc426064e8286743ab67b8050",
     "semantic_hash": ""
   },
   "frontend/README.md": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "backend/tests/deploy_migrations.test.js": {
-    "mtime": 1795966349.7937627,
-    "seen": 1795966619.2153792,
-    "ast_hash": "69003369fab0495ddf0fe43a88197408",
+    "mtime": 1795967128.1641462,
+    "seen": 1795967435.9829175,
+    "ast_hash": "2e48496cd34c4e6691d65390cd882bb9",
     "semantic_hash": ""
   },
   "package.json": {
@@ -996,9 +996,15 @@
     "semantic_hash": ""
   },
   "backend/docs/refactor/06-CURRENT-SOURCE-AUDIT-2026-11-29.md": {
-    "mtime": 1795966585.4045029,
-    "seen": 1795966619.2500358,
-    "ast_hash": "0337b63f0e72227f7ebdb31a4b642076",
+    "mtime": 1795967403.5064878,
+    "seen": 1795967436.0344386,
+    "ast_hash": "10695113051caa9de8d9c3a0221263e2",
+    "semantic_hash": ""
+  },
+  "backend/tests/t042_audit_forgery.test.js": {
+    "mtime": 1795967303.5092373,
+    "seen": 1795967435.9904196,
+    "ast_hash": "ce01c30a381aedd683f261d28e8c8b97",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

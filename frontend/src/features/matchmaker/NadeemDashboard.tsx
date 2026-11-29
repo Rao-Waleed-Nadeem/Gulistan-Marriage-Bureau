@@ -106,7 +106,11 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   } | null>(null);
 
   // Controlled Sharing Modal state
-  const [selectedProfileForSharing, setSelectedProfileForSharing] = useState<ProfileRecord | null>(null);
+  const [selectedProfileForSharing, setSelectedProfileForSharing] = useState<{
+    candidate: ProfileRecord;
+    recipientProfile?: ProfileRecord;
+    matchCaseId?: string;
+  } | null>(null);
 
   // Full Profile Detail Modal state
   const [selectedProfileForDetails, setSelectedProfileForDetails] = useState<ProfileRecord | null>(null);
@@ -173,54 +177,70 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   if (activeMatchReview) {
     return (
-      <MatchReview
-        primaryProfile={activeMatchReview.primary}
-        candidateProfile={activeMatchReview.candidate}
-        recommendation={activeMatchReview.rec}
-        language={language}
-        onApprove={async (evalParam) => {
-          try {
-            const currentSession = getCurrentSession();
-            const mc = await matchRepository.getOrCreateMatchCase(
-              activeMatchReview.primary.id,
-              activeMatchReview.candidate.id,
-              currentSession
-            );
-            if (evalParam) {
-              await matchRepository.saveEvaluation(mc.id, evalParam, currentSession);
+      <>
+        <MatchReview
+          primaryProfile={activeMatchReview.primary}
+          candidateProfile={activeMatchReview.candidate}
+          recommendation={activeMatchReview.rec}
+          language={language}
+          onApprove={async (evalParam) => {
+            try {
+              const currentSession = getCurrentSession();
+              const mc = await matchRepository.getOrCreateMatchCase(
+                activeMatchReview.primary.id,
+                activeMatchReview.candidate.id,
+                currentSession
+              );
+              if (evalParam) {
+                await matchRepository.saveEvaluation(mc.id, evalParam, currentSession);
+              }
+              await matchRepository.recordDecision(mc.id, 'approved', 'MUTUAL_ALIGNMENT', currentSession);
+              alert(isRTL ? 'تجویز منظور کر لی گئی!' : 'Proposal Approved by Nadeem!');
+              setActiveMatchReview(null);
+            } catch (err: any) {
+              console.error('[Gulistan] Match approval error:', err);
+              alert(err?.message || (isRTL ? 'منظوری ریکارڈ نہ ہو سکی' : 'Failed to record approval'));
             }
-            await matchRepository.recordDecision(mc.id, 'approved', 'MUTUAL_ALIGNMENT', currentSession);
-            alert(isRTL ? 'تجویز منظور کر لی گئی!' : 'Proposal Approved by Nadeem!');
-            setActiveMatchReview(null);
-          } catch (err: any) {
-            console.error('[Gulistan] Match approval error:', err);
-            alert(err?.message || (isRTL ? 'منظوری ریکارڈ نہ ہو سکی' : 'Failed to record approval'));
-          }
-        }}
-        onReject={async (evalParam) => {
-          try {
-            const currentSession = getCurrentSession();
-            const mc = await matchRepository.getOrCreateMatchCase(
-              activeMatchReview.primary.id,
-              activeMatchReview.candidate.id,
-              currentSession
-            );
-            if (evalParam) {
-              await matchRepository.saveEvaluation(mc.id, evalParam, currentSession);
+          }}
+          onReject={async (evalParam) => {
+            try {
+              const currentSession = getCurrentSession();
+              const mc = await matchRepository.getOrCreateMatchCase(
+                activeMatchReview.primary.id,
+                activeMatchReview.candidate.id,
+                currentSession
+              );
+              if (evalParam) {
+                await matchRepository.saveEvaluation(mc.id, evalParam, currentSession);
+              }
+              await matchRepository.recordDecision(mc.id, 'rejected', 'MUTUAL_MISALIGNMENT', currentSession);
+              alert(isRTL ? 'تجویز مسترد کر دی گئی۔' : 'Proposal declined.');
+              setActiveMatchReview(null);
+            } catch (err: any) {
+              console.error('[Gulistan] Match rejection error:', err);
+              alert(err?.message || (isRTL ? 'مستردگی ریکارڈ نہ ہو سکی' : 'Failed to record decline'));
             }
-            await matchRepository.recordDecision(mc.id, 'rejected', 'MUTUAL_MISALIGNMENT', currentSession);
-            alert(isRTL ? 'تجویز مسترد کر دی گئی۔' : 'Proposal declined.');
-            setActiveMatchReview(null);
-          } catch (err: any) {
-            console.error('[Gulistan] Match rejection error:', err);
-            alert(err?.message || (isRTL ? 'مستردگی ریکارڈ نہ ہو سکی' : 'Failed to record decline'));
-          }
-        }}
-        onOpenControlledShare={() => {
-          setSelectedProfileForSharing(activeMatchReview.candidate);
-        }}
-        onBack={() => setActiveMatchReview(null)}
-      />
+          }}
+          onOpenControlledShare={() => {
+            setSelectedProfileForSharing({
+              candidate: activeMatchReview.candidate,
+              recipientProfile: activeMatchReview.primary,
+              matchCaseId: activeMatchReview.rec?.id,
+            });
+          }}
+          onBack={() => setActiveMatchReview(null)}
+        />
+        {selectedProfileForSharing && (
+          <ControlledSharingModal
+            isOpen={true}
+            candidate={selectedProfileForSharing.candidate}
+            recipientProfile={selectedProfileForSharing.recipientProfile}
+            matchCaseId={selectedProfileForSharing.matchCaseId}
+            language={language}
+            onClose={() => setSelectedProfileForSharing(null)}
+          />
+        )}
+      </>
     );
   }
 
@@ -408,7 +428,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                       language={language}
                       showInternalNotes={true}
                       onFindMatch={() => handleLaunchMatchReview(prof)}
-                      onShareWhatsApp={() => setSelectedProfileForSharing(prof)}
+                      onShareWhatsApp={() => setSelectedProfileForSharing({ candidate: prof })}
                       onViewDetails={() => setSelectedProfileForDetails(prof)}
                     />
                   ))
@@ -428,7 +448,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
           recommendations={recommendations}
           language={language}
           onLaunchMatchReview={handleLaunchMatchReview}
-          onShareWhatsApp={(prof) => setSelectedProfileForSharing(prof)}
+          onShareWhatsApp={(prof) => setSelectedProfileForSharing({ candidate: prof })}
           onViewDetails={(prof) => setSelectedProfileForDetails(prof)}
           onBackToDashboard={() => setActiveTab('overview')}
         />
@@ -563,7 +583,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                   language={language}
                   showInternalNotes={true}
                   onFindMatch={() => handleLaunchMatchReview(prof)}
-                  onShareWhatsApp={() => setSelectedProfileForSharing(prof)}
+                  onShareWhatsApp={() => setSelectedProfileForSharing({ candidate: prof })}
                   onViewDetails={() => setSelectedProfileForDetails(prof)}
                 />
               ))
@@ -738,7 +758,9 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
       {selectedProfileForSharing && (
         <ControlledSharingModal
           isOpen={true}
-          candidate={selectedProfileForSharing}
+          candidate={selectedProfileForSharing.candidate}
+          recipientProfile={selectedProfileForSharing.recipientProfile}
+          matchCaseId={selectedProfileForSharing.matchCaseId}
           language={language}
           onClose={() => setSelectedProfileForSharing(null)}
         />
@@ -752,7 +774,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
           language={language}
           onClose={() => setSelectedProfileForDetails(null)}
           onFindMatch={(prof) => handleLaunchMatchReview(prof)}
-          onShareWhatsApp={(prof) => setSelectedProfileForSharing(prof)}
+          onShareWhatsApp={(prof) => setSelectedProfileForSharing({ candidate: prof })}
           showInternalNotes={true}
         />
       )}

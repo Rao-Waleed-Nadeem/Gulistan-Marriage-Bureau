@@ -5,13 +5,15 @@ import { DisclosureOptions } from '../../utils/whatsapp';
 import { authorizeDisclosure, generateAuthorizedWhatsAppDraft } from '../../lib/disclosure';
 import { getCurrentSession } from '../../lib/auth';
 import { getClientConfig } from '../../lib/config';
-import { shareGrantRepository } from '../../lib/repositories';
+import { matchRepository, shareGrantRepository } from '../../lib/repositories';
 import { X, Share2, Copy, Check, ShieldCheck, AlertCircle } from 'lucide-react';
 
 interface ControlledSharingModalProps {
   isOpen: boolean;
   onClose: () => void;
   candidate: ProfileRecord;
+  recipientProfile?: ProfileRecord;
+  matchCaseId?: string;
   language: Language;
   onConfirmShare?: (options: DisclosureOptions) => void;
 }
@@ -20,6 +22,8 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
   isOpen,
   onClose,
   candidate,
+  recipientProfile,
+  matchCaseId,
   language,
   onConfirmShare,
 }) => {
@@ -44,6 +48,8 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
 
   const [messageLang, setMessageLang] = useState<'ur' | 'en'>(language === 'ur' ? 'ur' : 'en');
   const [copied, setCopied] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [isPersisting, setIsPersisting] = useState(false);
 
   if (!isOpen) return null;
 
@@ -63,7 +69,24 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
         isAuthenticated: true,
       });
 
-  const disclosureResult = staffSession ? authorizeDisclosure(candidate, options, staffSession) : { success: false, error: { code: 'UNAUTHORIZED', messageEn: 'Authentication as matchmaker is required.', messageUrdu: 'میچ میکر کی تصدیق شدہ لاگ ان درکار ہے۔' } };
+  const disclosureCandidate: ProfileRecord = {
+    ...candidate,
+    id: isLiveBackend ? (candidate.databaseId || candidate.id) : candidate.id,
+  };
+
+  const disclosureResult = staffSession
+    ? authorizeDisclosure(
+        disclosureCandidate,
+        {
+          ...options,
+          matchCaseId,
+          recipientProfileId: recipientProfile ? (recipientProfile.databaseId || recipientProfile.id) : undefined,
+          recipientType: recipientProfile ? 'customer' : undefined,
+          recipientPhone: recipientProfile?.contactPhone,
+        },
+        staffSession
+      )
+    : { success: false, error: { code: 'UNAUTHORIZED', messageEn: 'Authentication as matchmaker is required.', messageUrdu: 'میچ میکر کی تصدیق شدہ لاگ ان درکار ہے۔' } };
   const draft = disclosureResult.snapshot
     ? generateAuthorizedWhatsAppDraft(disclosureResult.snapshot, messageLang)
     : null;
@@ -76,6 +99,76 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
     navigator.clipboard.writeText(previewMessage);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleConfirmAndPersistShare = async () => {
+    if (!previewMessage || !disclosureResult.snapshot) return;
+    setShareError(null);
+    setIsPersisting(true);
+
+    try {
+      let resolvedMatchCaseId = matchCaseId || disclosureResult.snapshot.matchCaseId;
+      const recipientProfileUuid = recipientProfile?.databaseId || recipientProfile?.id;
+      const candidateProfileUuid = candidate.databaseId || candidate.id;
+
+      if (isLiveBackend && !resolvedMatchCaseId && recipientProfileUuid) {
+        const mc = await matchRepository.findMatchCase(recipientProfileUuid, candidateProfileUuid, staffSession);
+        if (mc?.id) {
+          resolvedMatchCaseId = mc.id;
+        }
+      }
+
+      const snapshotToPersist = {
+        ...disclosureResult.snapshot,
+        candidateId: isLiveBackend ? candidateProfileUuid : disclosureResult.snapshot.candidateId,
+        matchCaseId: resolvedMatchCaseId,
+        recipientProfileId: recipientProfileUuid,
+      };
+
+      const grantResult = await shareGrantRepository.createGrant(
+        snapshotToPersist,
+        staffSession,
+        recipientProfile
+          ? {
+              recipientType: 'customer',
+              recipientPhone: recipientProfile.contactPhone,
+              recipientProfileId: recipientProfileUuid,
+            }
+          : undefined
+      );
+
+      if (!grantResult.success) {
+        const errMsg =
+          grantResult.error ||
+          (language === 'ur'
+            ? 'شیئر گرانٹ محفوظ نہ ہو سکی: منظور شدہ میچ کیس اور رضامندی ضروری ہے۔'
+            : 'Failed to issue share grant: persisted Nadeem approval and consent are required.');
+        setShareError(errMsg);
+        return;
+      }
+
+      const finalDraft = grantResult.snapshot
+        ? generateAuthorizedWhatsAppDraft(grantResult.snapshot, messageLang)
+        : draft;
+
+      if (finalDraft?.messageText) {
+        navigator.clipboard.writeText(finalDraft.messageText);
+        setCopied(true);
+      }
+
+      if (onConfirmShare) onConfirmShare(options);
+      alert(
+        language === 'ur'
+          ? 'محفوظ پیش منظر: پیغام کلپ بورڈ پر کاپی ہو گیا۔ بااختیار شیئر گرانٹ ریکارڈ کر لی گئی ہے۔'
+          : 'Share Grant Issued: Server-authorized message copied to clipboard.'
+      );
+      onClose();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to create share grant.';
+      setShareError(msg);
+    } finally {
+      setIsPersisting(false);
+    }
   };
 
   const handleToggle = (key: keyof DisclosureOptions) => {
@@ -246,11 +339,18 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
               </div>
             </div>
 
+            {shareError && (
+              <div className="mb-2 p-2.5 rounded-xl bg-rose-500/15 border border-rose-300/60 text-[11px] text-rose-900 flex items-center gap-1.5">
+                <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
+                <span>{shareError}</span>
+              </div>
+            )}
+
             {/* Simulated WhatsApp Action */}
             <div className="mt-4 flex items-center justify-between gap-3 pt-3 border-t border-[#E7E2D8]">
               <button
                 onClick={handleCopy}
-                disabled={!previewMessage}
+                disabled={!previewMessage || isPersisting}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 backdrop-blur-md px-4 py-2 text-xs font-medium text-[#252E2C] hover:border-[#182848] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-[#486878]" />}
@@ -258,25 +358,12 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
               </button>
 
               <button
-                onClick={() => {
-                  if (!previewMessage) return;
-                  if (disclosureResult.snapshot) {
-                    shareGrantRepository.createGrant(disclosureResult.snapshot, staffSession).catch(() => {});
-                  }
-                  if (onConfirmShare) onConfirmShare(options);
-                  handleCopy();
-                  alert(
-                    language === 'ur'
-                      ? 'محفوظ پیش منظر: پیغام کلپ بورڈ پر کاپی ہو گیا۔ ڈیمو میں حقیقی واٹس ایپ کے ذریعے پرائیویٹ ڈیٹا براہِ راست لیک نہیں ہوتا۔'
-                      : 'Simulated Sharing: Message copied to clipboard. In production, this launches WhatsApp with your exact disclosed fields.'
-                  );
-                  onClose();
-                }}
-                disabled={!previewMessage}
+                onClick={handleConfirmAndPersistShare}
+                disabled={!previewMessage || isPersisting}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#182848] px-5 py-2 text-xs font-semibold text-[#F7F3EA] shadow hover:bg-[#283848] transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Share2 className="w-4 h-4 text-[#B69A62]" />
-                <span>{language === 'ur' ? 'واٹس ایپ پر شیئر کریں (ڈیمو)' : 'Prepare for WhatsApp'}</span>
+                <span>{language === 'ur' ? 'واٹس ایپ پر شیئر کریں' : 'Prepare for WhatsApp'}</span>
               </button>
             </div>
           </div>

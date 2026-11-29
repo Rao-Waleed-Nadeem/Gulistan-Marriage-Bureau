@@ -143,5 +143,13 @@ Implemented in `backend/migrations/00008_match_cases_and_decisions_enhancements.
   - `getCaseHistory()` reconstructs the latest `MatchEvaluation` DTO with `humanDecisionStatus` derived from persisted `match_cases.status` and `match_decisions`.
   - `verifyPreShareEligibility()` validates disclosure preconditions directly against persisted match case and decision records.
 
+## 5.13 Persisted Nadeem Approval & Server-Derived Share Grant Binding (T-043)
+
+Implemented in `backend/migrations/00015_harden_share_grants_and_approval_binding.sql`, `frontend/src/lib/disclosure.ts`, `frontend/src/components/matching/ControlledSharingModal.tsx`, and `frontend/src/features/matchmaker/NadeemDashboard.tsx`:
+- **No Self-Approval / No Direct Writes:** Direct authenticated writes and `TRUNCATE` privileges are revoked on `public.share_grants` and `public.match_decisions`. `create_share_grant` ignores caller-supplied attribute strings and reconstructs `approved_fields` and `disclosed_snapshot` strictly from persisted PostgreSQL records under `OPEN-005` and `OPEN-011`.
+- **Persisted Match Case, Evaluation & Active Nadeem Approval:** Issuing a share grant requires a non-null `match_case_id`, active eligible counterpart and subject profiles, latest `match_evaluations.mandatory_satisfied = TRUE`, and a non-stale `match_decisions.decision = 'approved'` recorded by an active `matchmaker` or audited `admin_override`.
+- **Purpose-Specific Consent & Recipient Binding:** Requires granted/certified `third_party_share` and non-withdrawn `profile_intake` consent (plus `photo_permission_granted = TRUE`, certified `photo_disclosure`, and non-withdrawn `photo_storage` when `'photo_link'` is requested), and binds `recipient_profile_id` and recipient contact to the approved match pair.
+- **Dynamic Redemption Rechecks:** `redeem_share_grant` rechecks revocation, expiry, subject/counterpart status and active accounts, persisted approval/evaluation, consent withdrawals, authenticated customer wrong-recipient access, and `OPEN-005` status downgrade masking on every call.
+
 
 

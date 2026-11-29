@@ -420,13 +420,19 @@ test('persistShareGrantAsync, redeemShareGrantAsync, and revokeShareGrantAsync h
   assert.ok(result.snapshot);
   assert.equal(result.snapshot.matchCaseId, 'mc-98765', 'Must preserve bound matchCaseId (P1-27)');
 
-  // Persist grant
+  // Persist grant (customer & unauthenticated calls rejected)
+  const deniedCreate = await persistShareGrantAsync(result.snapshot, customerSession);
+  assert.equal(deniedCreate.success, false);
+  assert.match(deniedCreate.error || '', /UNAUTHORIZED/);
+
   const persistRes = await persistShareGrantAsync(result.snapshot, staffSession, {
     recipientType: 'customer',
     recipientPhone: '+92 300 9988776',
+    recipientProfileId: 'GLS-PRIMARY-01',
   });
   assert.equal(persistRes.success, true);
   assert.ok(persistRes.grantId);
+  assert.equal(persistRes.snapshot?.recipientProfileId, 'GLS-PRIMARY-01');
 
   // Redeem grant by bearer token
   const redeemRes = await redeemShareGrantAsync(result.snapshot.token!);

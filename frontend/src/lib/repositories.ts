@@ -287,8 +287,8 @@ export interface IShareGrantRepository {
   createGrant(
     snapshot: AuthorizedDisclosureSnapshot,
     session: AuthSession | null,
-    recipientContext?: { recipientType?: string; recipientPhone?: string }
-  ): Promise<{ success: boolean; grantId: string; error?: string }>;
+    recipientContext?: { recipientType?: string; recipientPhone?: string; recipientProfileId?: string }
+  ): Promise<{ success: boolean; grantId: string; snapshot?: AuthorizedDisclosureSnapshot; error?: string }>;
   redeemGrant(tokenOrHash: string): Promise<{
     valid: boolean;
     reason?: string;
@@ -3386,8 +3386,8 @@ export class ShareGrantRepositoryImpl implements IShareGrantRepository {
   async createGrant(
     snapshot: AuthorizedDisclosureSnapshot,
     session: AuthSession | null,
-    recipientContext?: { recipientType?: string; recipientPhone?: string }
-  ): Promise<{ success: boolean; grantId: string; error?: string }> {
+    recipientContext?: { recipientType?: string; recipientPhone?: string; recipientProfileId?: string }
+  ): Promise<{ success: boolean; grantId: string; snapshot?: AuthorizedDisclosureSnapshot; error?: string }> {
     return persistShareGrantAsync(snapshot, session, recipientContext);
   }
 

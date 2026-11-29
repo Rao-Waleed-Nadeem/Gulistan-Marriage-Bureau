@@ -388,6 +388,17 @@ Safety and atomicity guarantees enforced by `backend/scripts/deploy-migrations.j
 * **Rollback Procedure:**
   Do not restore direct `authenticated` `INSERT` on `public.audit_events` without an anti-forgery `WITH CHECK`; restoring prior `00005` policy reopens `GMB-SEC-02`.
 
+### `00015_harden_share_grants_and_approval_binding.sql`
+* **Status:** Implemented under Task `T-043` (`GMB-SEC-03`). Applied and checksum-verified on configured staging PostgreSQL (`4c384b9e0fd14e69b34236311928974da8d8e0d0be56dd7aaaeacc58c116b3d8`).
+* **Scope:**
+  * Adds `recipient_profile_id UUID NULL REFERENCES public.profiles(id)` and index `idx_share_grants_recipient_profile` on `public.share_grants`.
+  * Drops `share_grants_staff_manage` and `decisions_matchmaker_manage`, revokes direct write/TRUNCATE privileges from `PUBLIC`, `anon`, and `authenticated` on `public.share_grants` and `public.match_decisions`, leaving `SELECT`-only privilege for `authenticated` under RLS and full access for `service_role`.
+  * Hardens `public.get_or_create_match_case` and `public.record_match_decision` (`search_path = public, pg_temp`, `REVOKE ALL ... FROM PUBLIC, anon`, `auth_is_account_active` check, verified `auth.uid()` actor binding).
+  * Replaces `public.create_share_grant` (with optional `p_recipient_profile_id UUID DEFAULT NULL`) to require an active `matchmaker` role, non-null valid `match_case_id`, active eligible counterpart and subject profiles, latest `match_evaluations.mandatory_satisfied = TRUE`, non-stale `match_decisions.decision = 'approved'` by active Nadeem or audited admin override, recipient profile/phone binding, and persisted `candidate_consents` (`third_party_share`, `profile_intake`, and `photo_disclosure`/`photo_storage` when `'photo_link'` is requested), while reconstructing `approved_fields` and `disclosed_snapshot` strictly from persisted database columns under `OPEN-005`/`OPEN-011`.
+  * Hardens `public.redeem_share_grant` to recheck revocation, expiry, subject/counterpart status and active accounts, persisted evaluation and Nadeem approval, purpose-specific consent state, authenticated wrong-recipient denial, and `OPEN-005` status downgrade masking on every redemption.
+* **Rollback Procedure:**
+  Do not restore `00007` self-referential `p_approved_fields`/`p_disclosed_snapshot` validation or direct authenticated table writes; reverting reopens `GMB-SEC-03`.
+
 
 
 
