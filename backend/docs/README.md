@@ -54,12 +54,12 @@ Never silently resolve a business ambiguity by inventing a policy. Record it in 
 - Matching, finance, units and WhatsApp formatting helpers exist under `frontend/src/utils/`.
 - The current role switcher is a prototype persona switcher, not authentication or authorization.
 - The 300-frame scroll animation currently lives under `frontend/public/frames/`; do not remove or rework it as part of backend tasks.
-- No production backend implementation or authoritative database migrations were found in the inspected repository tree.
-- Supabase remains a proposal pending provider/account/region/plan and recovery validation.
+- The repository contains 12 sequential SQL migrations, backend tooling, repositories and security functions. Their presence does not prove that a particular live environment has applied them or that live authorization works.
+- Supabase is the documented architecture baseline; verify environment configuration, migration history, RLS and Storage against the intended project before claiming live integration.
 
-## Refactoring programme (2026-11-13)
+## Current source audit and refactoring programme (2026-11-29)
 
-The source-grounded comprehensive audit and implementation programme is maintained in [backend/docs/refactor/README.md](refactor/README.md). Read its audit, blueprint, acceptance gates, owner actions and universal Antigravity prompt before beginning the new remediation work. This programme supplements the existing numbered documentation and preserves its structure.
+The current source findings and ordered remediation programme are maintained in [backend/docs/refactor/README.md](refactor/README.md). Start with [the current-source audit](refactor/06-CURRENT-SOURCE-AUDIT-2026-11-29.md). The only reusable Antigravity prompt is the repository-root `agent-prompt.md`; task status and dependencies are maintained in `backend/AGENT_TASK_QUEUE.md`.
 
 ## Core rule
 
