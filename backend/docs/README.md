@@ -1,6 +1,6 @@
 # Gulistan Marriage Bureau — Documentation Bible
 
-**Status:** Working engineering baseline for backend implementation  
+**Status:** Working engineering baseline; current source audit identifies remediation work. 
 **Repository:** `Rao-Waleed-Nadeem/Gulistan-Marriage-Bureau`  
 **Baseline date:** 2026-10-23
 
