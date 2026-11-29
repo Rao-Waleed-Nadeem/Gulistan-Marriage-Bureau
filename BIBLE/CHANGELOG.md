@@ -1,5 +1,18 @@
 # Project Changelog
 
+## 2026-11-29 — Repository audit and Antigravity workflow consolidation
+
+- Inspected GitHub repository `Rao-Waleed-Nadeem/Gulistan-Marriage-Bureau` at baseline commit `010479be7a284bb829072f9274d1bf4b9eb623b2`.
+- Added `backend/docs/refactor/06-CURRENT-SOURCE-AUDIT-2026-11-29.md` documenting confirmed source-level security defects, profile persistence defects, evidence limits and remediation order.
+- Added queue tasks T-041 through T-046 for profile search disclosure, audit-event role forgery, persisted Nadeem approval, Storage policy verification, matchmaker UUID assignment and internal-notes persistence.
+- Replaced the stale root `agent-prompt.md` with one reusable Antigravity execution protocol: inspect current repository, select one eligible task, verify, update documentation, commit to `main`, verify remote SHA and stop.
+- Deprecated `BIBLE/ANTIGRAVITY-MASTER-IMPLEMENTATION-PROMPT.md` and removed the duplicate `backend/docs/refactor/UNIVERSAL-AGENT-PROMPT.md`; the root `agent-prompt.md` is the sole current reusable prompt.
+- Updated backend documentation indexes and overviews to distinguish repository implementation from live provider verification and to reflect the owner-approved assisted AND self-service intake model.
+- Added a current not-release-ready notice to the historical release review; historical evidence was preserved rather than rewritten.
+- No application source code, database migration or production data was changed during this documentation/audit pass.
+- No tests, build, live migration, Supabase RLS test, Storage operation or production deployment was run during this pass.
+
+## 2026-11-13
 ## 2026-11-13
 
 - Transferred C-01 fail-closed authentication remediation and associated project records directly to GitHub `main`.
