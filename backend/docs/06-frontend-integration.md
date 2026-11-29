@@ -29,6 +29,12 @@ Create a small `src/lib/supabaseClient.ts` for browser-safe client initializatio
 
 Keep DTOs separate from database rows where field names or nested relationships differ. Validate external/backend responses before using them in sensitive flows. Do not expose service-role credentials through Vite variables.
 
+### Caller Authorization Boundaries (`T-041` / `GMB-SEC-01`)
+- `ProfileRepositoryImpl.findPaginated`, `ProfileRepositoryImpl.findAll`, and `fetchProfiles` fail closed (`UNAUTHORIZED`) for unauthenticated (`public`) and `customer` sessions; only authorized bureau staff (`nadeem`, `admin`) may search the candidate registry.
+- `useProfiles` skips registry queries for unauthenticated sessions, uses staff paginated search (`search_profiles_paginated`) for staff sessions, and loads strictly `profileRepository.findOwnProfile(session)` for customer sessions.
+- `ProfileRepositoryImpl.findById` rejects unauthenticated calls and restricts customer reads to owned profiles.
+- `App.tsx` never falls back to `profiles[0]` or `INITIAL_RECOMMENDATIONS` for customers, and `CustomerPortal.tsx` renders only verified recipient projections returned by `matchRepository.getApprovedRecommendationsForCustomer` (`get_customer_recommendations`).
+
 ## 6.4 Suggested migration sequence
 
 1. [DONE - T-005] Add backend client/config and a connection health check without changing existing user flows (`src/lib/config.ts`, `src/lib/supabaseClient.ts`).

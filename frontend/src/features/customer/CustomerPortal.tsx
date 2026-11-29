@@ -25,7 +25,7 @@ import {
 interface CustomerPortalProps {
   currentProfile?: ProfileRecord | null;
   recommendations: MatchRecommendation[];
-  candidateProfiles: ProfileRecord[];
+  candidateProfiles?: ProfileRecord[];
   language: Language;
   activeTab?: 'recommendations' | 'my-profile' | 'preferences' | 'privacy';
   onTabChange?: (tab: 'recommendations' | 'my-profile' | 'preferences' | 'privacy') => void;
@@ -36,7 +36,6 @@ interface CustomerPortalProps {
 export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   currentProfile,
   recommendations,
-  candidateProfiles,
   language,
   activeTab: activeTabProp,
   onTabChange,
@@ -329,12 +328,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {userRecs.map((rec) => {
-                const otherId = rec.requestingProfileId === currentProfile.id ? rec.candidateProfileId : rec.requestingProfileId;
-                const candidate =
-                  (rec.candidateProfile as ProfileRecord) ||
-                  candidateProfiles.find((p) => p.id === otherId || p.referenceCode === otherId) ||
-                  candidateProfiles[0];
-
+                // Strictly render server/repository recipient-approved projection; never fall back to registry list
+                const candidate = rec.candidateProfile as ProfileRecord | undefined;
                 if (!candidate) return null;
 
                 return (
@@ -380,13 +375,13 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     Education: <strong>{selectedCandidate.education}</strong>
                   </p>
                   <p className="text-[#68716D] leading-relaxed">
-                    Profession: <strong>{selectedCandidate.occupation} ({selectedCandidate.jobTitle})</strong>
+                    Profession: <strong>{selectedCandidate.occupation}{selectedCandidate.jobTitle ? ` (${selectedCandidate.jobTitle})` : ''}</strong>
                   </p>
                   <p className="text-[#68716D] leading-relaxed">
-                    Location: <strong>{selectedCandidate.currentCity} ({selectedCandidate.residenceArea})</strong>
+                    Location: <strong>{selectedCandidate.currentCity}{selectedCandidate.residenceArea && selectedCandidate.residenceArea !== selectedCandidate.currentCity ? ` (${selectedCandidate.residenceArea})` : ''}</strong>
                   </p>
                   <p className="text-[#68716D] leading-relaxed">
-                    Family: <strong>{selectedCandidate.familyBackgroundNotes}</strong>
+                    Family: <strong>{selectedCandidate.familyBackgroundNotes || (language === 'ur' ? 'مناسب تعارف کے بعد فراہم کی جائے گی' : 'Disclosed upon authorized introduction')}</strong>
                   </p>
                   <div className="rounded-2xl border border-amber-200/40 bg-amber-500/10 backdrop-blur-md p-4 text-amber-950">
                     <span className="font-bold block mb-1">Introduction Step:</span>

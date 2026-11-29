@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { ProfileRecord, ProfileStatus, PaginationCursor } from '../types';
-import { AuthSession } from '../lib/auth';
+import { AuthSession, canAccessRole } from '../lib/auth';
 import { profileRepository, ProfileFilters } from '../lib/repositories';
 
 export interface UseProfilesResult {
@@ -35,19 +35,39 @@ export function useProfiles(
   const pageSize = filters?.limit ?? 20;
 
   const fetchProfiles = useCallback(async () => {
+    if (!session?.isAuthenticated || !session.user) {
+      setProfiles([]);
+      setTotalCount(0);
+      setHasMore(false);
+      setNextCursor(undefined);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
-      const paginatedFilters: ProfileFilters = {
-        ...filters,
-        limit: pageSize,
-        offset: (page - 1) * pageSize,
-      };
-      const result = await profileRepository.findPaginated(session, paginatedFilters);
-      setProfiles(result.items);
-      setTotalCount(result.totalCount);
-      setHasMore(result.hasMore);
-      setNextCursor(result.nextCursor);
+      const isStaff = canAccessRole(session, 'nadeem') || canAccessRole(session, 'admin');
+      if (isStaff) {
+        const paginatedFilters: ProfileFilters = {
+          ...filters,
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+        };
+        const result = await profileRepository.findPaginated(session, paginatedFilters);
+        setProfiles(result.items);
+        setTotalCount(result.totalCount);
+        setHasMore(result.hasMore);
+        setNextCursor(result.nextCursor);
+      } else {
+        // Customers strictly load only their own profile; registry search is prohibited
+        const own = await profileRepository.findOwnProfile(session);
+        setProfiles(own ? [own] : []);
+        setTotalCount(own ? 1 : 0);
+        setHasMore(false);
+        setNextCursor(undefined);
+      }
     } catch (err: any) {
       console.error('[Gulistan] useProfiles fetch failed:', err);
       setError(err?.message || 'Failed to load candidate profiles.');

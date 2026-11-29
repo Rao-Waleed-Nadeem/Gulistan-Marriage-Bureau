@@ -207,7 +207,16 @@ test('createProfile enforces staff role authorization and adds to demo repositor
   assert.equal(staffRes.data?.fullName, 'Tariq Mehmood');
   assert.equal(staffRes.data?.status, 'pending_review');
 
-  // Verify fetchProfiles returns the newly created profile
+  // Unauthorized callers (public and customer) are denied registry listing (T-041 / GMB-SEC-01)
+  const publicList = await fetchProfiles(null);
+  assert.equal(publicList.success, false);
+  assert.equal(publicList.data.length, 0);
+
+  const customerList = await fetchProfiles(customerSession);
+  assert.equal(customerList.success, false);
+  assert.equal(customerList.data.length, 0);
+
+  // Verify fetchProfiles returns the newly created profile for staff
   const list = await fetchProfiles(staffSession);
   assert.equal(list.success, true);
   assert.ok(list.data.some((p) => p.fullName === 'Tariq Mehmood'));

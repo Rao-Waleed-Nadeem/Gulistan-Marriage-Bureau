@@ -1,5 +1,16 @@
 # Project Changelog
 
+## 2026-11-29 — T-041 (GMB-SEC-01): Restrict profile search to authorized disclosure
+
+- Added additive migration `backend/migrations/00013_restrict_search_and_customer_disclosure.sql` (without altering `00001`–`00012`):
+  - Pinned `search_path = public, pg_temp` and revoked `PUBLIC` / `anon` `EXECUTE` grants on `auth_has_role`, `auth_is_account_active`, and `auth_is_staff`.
+  - Restricted `public.search_profiles_paginated` strictly to active authorized bureau staff (`matchmaker`, `admin`, `service_role`), failing closed (`42501`) for customers and unauthenticated callers while removing the non-staff enumeration branch.
+  - Hardened `public.get_customer_recommendations(UUID)` to bind recipient ownership, active profile status, persisted `match_evaluations` (`mandatory_satisfied = TRUE`), persisted `match_decisions` (`decision = 'approved'`), and persisted granted non-withdrawn `candidate_consents` (`third_party_share`, `profile_intake`), returning strictly the approved minimal projection with zero raw Storage paths, phones, emails, legal names, income, internal notes, pre-introduction `residence_area`, or counterpart internal UUIDs.
+- Hardened every frontend caller and fallback path in `repositories.ts` (`findPaginated`, `findAll`, `findById`, `findOwnProfile`, `getApprovedRecommendationsForCustomer`), `profiles.ts` (`fetchProfiles`), `useProfiles.ts`, `App.tsx`, `CustomerPortal.tsx`, and `ProfileCard.tsx`.
+- Added role-switched PostgreSQL and gateway integration tests (`backend/tests/t041_search_disclosure.test.js`) and updated frontend security tests (`pagination.test.ts`, `repositories.test.ts`, `profiles.test.ts`).
+- Deployed migration `00013` cleanly to configured staging Supabase PostgreSQL (`checksum: ed561e2a673e8629fec7fd4dc63a2b414eb5887d90a7069919a0868b2b780f43`, read-only checksum verify 13/13 matching).
+- Verified with `187` backend tests (including live rolled-back PostgreSQL role tests across `anon`, `customer A`, `customer B`, `matchmaker`, `admin`, suspended staff, `service_role`, and live PostgREST `anon` endpoint), `197` frontend tests (`384` total passing), `tsc --noEmit` (`0` errors), and `vite build` clean. Overall audit verdict remains `NOT RELEASE-READY` while `T-042`–`T-046` remain open.
+
 ## 2026-11-29 — Repository audit and Antigravity workflow consolidation
 
 - Inspected GitHub repository `Rao-Waleed-Nadeem/Gulistan-Marriage-Bureau` at baseline commit `010479be7a284bb829072f9274d1bf4b9eb623b2`.

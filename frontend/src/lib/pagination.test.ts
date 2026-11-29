@@ -122,20 +122,59 @@ test('findPaginated: applies multi-attribute demographic search filters (gender,
   }
 });
 
-test('findPaginated: customer role only discovers active / introduction_authorized candidates and sanitizes PII', async () => {
+test('findPaginated & findAll: fail closed for unauthenticated and customer roles (T-041 / GMB-SEC-01)', async () => {
   resetRepositoriesForTesting();
 
-  const customerView = await profileRepository.findPaginated(customerSession);
+  const publicSession: AuthSession = {
+    user: null,
+    role: 'public',
+    token: null,
+    expiresAt: null,
+    isAuthenticated: false,
+  };
 
-  // Verify no non-active profiles visible
-  for (const item of customerView.items) {
-    assert.ok(
-      item.status === 'active' || item.status === 'introduction_authorized',
-      `Customer cannot discover candidate in status ${item.status}`
-    );
-    // Contact phone must be protected/scrubbed
-    assert.match(item.contactPhone, /Protected/, 'Direct phone number must be protected from third parties');
-  }
+  // Unauthenticated public callers cannot invoke registry search or full listing
+  await assert.rejects(
+    () => profileRepository.findPaginated(null),
+    /UNAUTHORIZED/
+  );
+  await assert.rejects(
+    () => profileRepository.findPaginated(publicSession),
+    /UNAUTHORIZED/
+  );
+  await assert.rejects(
+    () => profileRepository.findAll(customerSession),
+    /UNAUTHORIZED/
+  );
+
+  // Authenticated customer callers cannot enumerate active candidate registry
+  await assert.rejects(
+    () => profileRepository.findPaginated(customerSession),
+    /UNAUTHORIZED/
+  );
+
+  // Authenticated customer may strictly fetch only their own owned profile via findOwnProfile
+  const unlinkedOwn = await profileRepository.findOwnProfile(customerSession);
+  assert.equal(unlinkedOwn, null, 'Customer without owned profile must never receive fallback candidate profiles');
+
+  const fatimaOwnerSession: AuthSession = {
+    user: {
+      id: 'GLS-401',
+      email: 'fatima@gulistan.pk',
+      displayName: 'Dr. Fatima Tariq',
+      role: 'customer',
+      preferredLanguage: 'en',
+    },
+    role: 'customer',
+    token: 'fatima-token',
+    expiresAt: Date.now() + 3600000,
+    isAuthenticated: true,
+  };
+
+  const ownedProfile = await profileRepository.findOwnProfile(fatimaOwnerSession);
+  assert.ok(ownedProfile, 'Profile owner must retrieve own profile');
+  assert.equal(ownedProfile.id, 'GLS-401');
+  assert.equal(ownedProfile.internalNotes, undefined, 'Staff internal notes must remain withheld from profile owner');
 });
 
 test('bounded payload size: single page payload is bounded (<25KB) compared to unbounded multi-megabyte registry (P1-19)', async () => {

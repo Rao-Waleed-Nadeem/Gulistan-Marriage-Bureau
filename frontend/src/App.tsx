@@ -117,34 +117,45 @@ export default function App() {
     recordAuditLog,
   } = useAuditLogs(session);
 
-  // Resolve explicit customer profile ownership per P0-15 and P1-15
+  // Resolve explicit customer profile ownership per P0-15, P1-15, and GMB-SEC-01 (zero profiles[0] fallback)
   const customerProfile = useMemo(() => {
-    if (!profiles || profiles.length === 0) return null;
-    if (session?.user?.id) {
-      const owned = profiles.find(
-        (p) =>
-          (p.accountId && p.accountId === session.user?.id) ||
-          (p.createdBy && p.createdBy === session.user?.id) ||
-          (p.databaseId && p.databaseId === session.user?.id) ||
-          (p.contactEmail && session.user?.email && p.contactEmail.toLowerCase() === session.user.email.toLowerCase())
-      );
-      if (owned) return owned;
+    if (!session?.isAuthenticated || !session.user?.id || !profiles || profiles.length === 0) {
+      return null;
     }
-    return profiles[0] || null;
+    const owned = profiles.find(
+      (p) =>
+        (p.accountId && p.accountId === session.user?.id) ||
+        (p.createdBy && p.createdBy === session.user?.id) ||
+        (p.databaseId && p.databaseId === session.user?.id) ||
+        (p.id && p.id === session.user?.id) ||
+        (p.contactEmail && session.user?.email && p.contactEmail.toLowerCase() === session.user.email.toLowerCase())
+    );
+    return owned || null;
   }, [profiles, session]);
 
-  const [recommendations, setRecommendations] = useState<MatchRecommendation[]>(() =>
-    isDemo ? INITIAL_RECOMMENDATIONS : []
-  );
+  const [recommendations, setRecommendations] = useState<MatchRecommendation[]>([]);
 
-  // Load authorized customer recommendations reactively (P1-16)
+  // Load authorized recommendations strictly per role & recipient ownership (GMB-SEC-01)
   useEffect(() => {
     let isCancelled = false;
     async function loadCustomerRecommendations() {
-      if (!customerProfile) {
-        if (!isDemo) setRecommendations([]);
+      if (!session?.isAuthenticated || !session.user) {
+        setRecommendations([]);
         return;
       }
+
+      if (canAccessRole(session, 'nadeem')) {
+        if (!isCancelled) {
+          setRecommendations(isDemo ? INITIAL_RECOMMENDATIONS : []);
+        }
+        return;
+      }
+
+      if (!customerProfile) {
+        if (!isCancelled) setRecommendations([]);
+        return;
+      }
+
       try {
         const targetId = customerProfile.databaseId || customerProfile.id;
         const recs = await matchRepository.getApprovedRecommendationsForCustomer(targetId, session);
@@ -153,8 +164,8 @@ export default function App() {
         }
       } catch (err) {
         console.error('[Gulistan] Failed to load customer recommendations:', err);
-        if (!isCancelled && isDemo) {
-          setRecommendations(INITIAL_RECOMMENDATIONS);
+        if (!isCancelled) {
+          setRecommendations([]);
         }
       }
     }
@@ -541,7 +552,7 @@ export default function App() {
               <CustomerPortal
                 currentProfile={customerProfile}
                 recommendations={recommendations}
-                candidateProfiles={profiles}
+                candidateProfiles={[]}
                 language={language}
                 session={session}
                 activeTab={

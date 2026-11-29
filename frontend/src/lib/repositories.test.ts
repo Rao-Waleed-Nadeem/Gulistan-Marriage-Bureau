@@ -74,16 +74,45 @@ test('ProfileRepository: findAll returns candidate profiles and supports filters
   assert.ok(pending.every((p) => p.status === 'pending_review'), 'Status filter must only return pending');
 });
 
-test('ProfileRepository: findById retrieves and sanitizes profile according to role', async () => {
+test('ProfileRepository: findById enforces staff/ownership scoping and rejects unauthenticated/third-party access (T-041)', async () => {
   resetRepositoriesForTesting();
   const profile = await profileRepository.findById('GLS-401', staffSession);
   assert.ok(profile, 'Profile GLS-401 must exist');
   assert.ok(profile.contactPhone, 'Staff can view full contact phone');
 
-  // Customer view (third-party): contact details must be scrubbed
-  const customerView = await profileRepository.findById('GLS-401', customerSession);
-  assert.ok(customerView, 'Customer can view profile');
-  assert.match(customerView.contactPhone, /Protected/);
+  // Unauthenticated caller fails closed
+  await assert.rejects(
+    () => profileRepository.findById('GLS-401', null),
+    /UNAUTHORIZED/
+  );
+
+  // Unrelated third-party customer cannot read another candidate profile directly
+  const thirdPartyView = await profileRepository.findById('GLS-401', customerSession);
+  assert.equal(thirdPartyView, null, 'Third-party customer must not read unowned candidate profiles');
+
+  // Unrelated customer cannot call findAll
+  await assert.rejects(
+    () => profileRepository.findAll(customerSession),
+    /UNAUTHORIZED/
+  );
+
+  // Actual profile owner can retrieve own profile without internal bureau notes
+  const ownerSession: AuthSession = {
+    user: {
+      id: 'GLS-401',
+      email: 'tariq.mehmood@example.com',
+      displayName: 'Tariq Mehmood',
+      role: 'customer',
+      preferredLanguage: 'en',
+    },
+    role: 'customer',
+    token: 'owner-gls401-token',
+    expiresAt: Date.now() + 3600000,
+    isAuthenticated: true,
+  };
+  const ownerView = await profileRepository.findById('GLS-401', ownerSession);
+  assert.ok(ownerView, 'Owner can retrieve own profile');
+  assert.equal(ownerView.internalNotes, undefined, 'Internal notes remain hidden from customer owner');
 });
 
 test('ProfileRepository: create enforces validation and role authorization', async () => {
@@ -1038,16 +1067,27 @@ test('Customer Portal & CRM: preferences save, customer recommendations, and dur
   assert.equal(updatedPrefs.ageMax, 33);
   assert.equal(updatedPrefs.caste, 'Syed or Qureshi');
 
-  // 2. Finding P1-16: matchRepository.getApprovedRecommendationsForCustomer
+  // Cross-recipient access to another customer's recommendations must fail closed (T-041 / GMB-SEC-01)
+  await assert.rejects(
+    () => matchRepository.getApprovedRecommendationsForCustomer(customerProfileId, otherCustomerSession),
+    /UNAUTHORIZED/
+  );
+
+  // 2. Finding P1-16 & GMB-SEC-01: matchRepository.getApprovedRecommendationsForCustomer
   const recs = await matchRepository.getApprovedRecommendationsForCustomer(customerProfileId, fatimaOwnerSession);
   assert.ok(Array.isArray(recs));
   assert.ok(recs.length > 0, 'Must return approved recommendations for Fatima');
   const firstRec = recs[0];
   assert.equal(firstRec.status, 'approved_by_nadeem');
   assert.ok(firstRec.candidateProfile, 'Must include sanitized candidate profile');
-  // Candidate contact details must remain private (P1-16)
+  // Candidate contact details, photo paths, and private fields must remain protected (P1-16 / GMB-SEC-01)
   assert.equal((firstRec.candidateProfile as any).contactPhone, '[Protected Phone - Introduction Required]');
   assert.equal((firstRec.candidateProfile as any).contactEmail, undefined);
+  assert.equal((firstRec.candidateProfile as any).photoUrl, '');
+  assert.equal((firstRec.candidateProfile as any).photoPermissionGranted, false);
+  assert.equal((firstRec.candidateProfile as any).photoStoragePath, undefined);
+  assert.equal((firstRec.candidateProfile as any).familyBackgroundNotes, undefined);
+  assert.deepEqual((firstRec.candidateProfile as any).siblings, []);
 
   // 3. Finding P1-30 & P1-31: crmRepository.create requires valid contact details and rejects fabricated defaults
   await assert.rejects(

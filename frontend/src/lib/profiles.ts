@@ -842,6 +842,18 @@ export async function fetchProfiles(
   session: AuthSession | null,
   filters?: { status?: string; gender?: string; city?: string }
 ): Promise<{ success: boolean; data: ProfileRecord[]; error?: { messageEn: string; messageUrdu: string } }> {
+  if (!canAccessRole(session, 'nadeem')) {
+    return {
+      success: false,
+      data: [],
+      error: {
+        code: 'UNAUTHORIZED',
+        messageEn: 'Candidate registry listing is restricted to authorized bureau staff.',
+        messageUrdu: 'امیدواروں کی فہرست تک رسائی صرف مجاز بیورو اسٹاف تک محدود ہے۔',
+      } as any,
+    };
+  }
+
   const viewerRole: Role = session?.isAuthenticated && session.user ? session.user.role : 'public';
 
   const clientConfig = getClientConfig();

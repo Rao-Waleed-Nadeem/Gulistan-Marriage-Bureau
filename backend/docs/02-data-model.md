@@ -118,7 +118,7 @@ To support 100,000+ candidates without full table scans or unbounded memory load
 - Atomic server RPC `search_profiles_paginated`:
   - Parameterized search filtering with hard page ceiling (`LEAST(p_limit, 100)`).
   - Emits `{ items, total_count, limit, offset, has_more, next_cursor }`.
-  - Enforces least-privilege role redactions (pseudonyms for non-staff; hidden income).
+  - Restricted strictly to active authorized staff (`matchmaker`, `admin`, `service_role`) under Migration 00013 (`GMB-SEC-01`); customers and anonymous callers fail closed (`42501`) and use recipient-scoped `get_customer_recommendations` instead.
 
 
 Do not add every possible index without measuring write/storage cost. Test representative queries against at least 100,000 synthetic profiles.

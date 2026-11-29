@@ -67,7 +67,12 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
       label: language === 'ur' ? 'خفیہ / محدود' : 'Restricted',
       bg: 'bg-rose-50 text-rose-800 border-rose-200',
     },
-  }[profile.status];
+  }[profile.status] ?? {
+    label: language === 'ur' ? 'بیورو میں فعال' : 'Active in Bureau',
+    bg: 'bg-[#182848]/10 text-[#182848] border-[#182848]/30',
+  };
+
+  const siblingsList = profile.siblings || [];
 
   return (
     <div className="glass-card overflow-hidden transition-all duration-300 hover:shadow-2xl hover:border-[#B69A62]/60 group">
@@ -103,7 +108,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
           {/* Avatar / Portrait Frame with Architectural Arch - Prominent & Consistent */}
           <div className="relative shrink-0 mx-auto sm:mx-0">
             <div className="relative h-40 w-32 sm:h-48 sm:w-36 overflow-hidden rounded-t-full rounded-b-2xl border-2 border-[#B69A62]/40 bg-[#182848]/10 shadow-md">
-              {profile.photoPermissionGranted ? (
+              {profile.photoPermissionGranted && profile.photoUrl ? (
                 <img
                   src={profile.photoUrl}
                   alt={profile.displayName}
@@ -157,7 +162,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               </div>
               <div className="flex items-center gap-2 truncate">
                 <MapPin className="w-4 h-4 text-[#486878] shrink-0" />
-                <span className="truncate">{profile.currentCity} ({profile.residenceArea})</span>
+                <span className="truncate">{profile.currentCity}{profile.residenceArea && profile.residenceArea !== profile.currentCity ? ` (${profile.residenceArea})` : ''}</span>
               </div>
               {profile.property && landConversion ? (
                 <div className="flex items-center gap-2 truncate">
@@ -180,8 +185,8 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               <Users className="w-4 h-4 text-[#182848] shrink-0" />
               <span>
                 {language === 'ur'
-                  ? `${profile.siblings.length} بہن بھائی (${profile.siblings.filter(s => s.relation === 'brother').length} بھائی، ${profile.siblings.filter(s => s.relation === 'sister').length} بہنیں)`
-                  : `${profile.siblings.length} Siblings (${profile.siblings.filter(s => s.relation === 'brother').length} Brothers, ${profile.siblings.filter(s => s.relation === 'sister').length} Sisters)`}
+                  ? `${siblingsList.length} بہن بھائی (${siblingsList.filter(s => s.relation === 'brother').length} بھائی، ${siblingsList.filter(s => s.relation === 'sister').length} بہنیں)`
+                  : `${siblingsList.length} Siblings (${siblingsList.filter(s => s.relation === 'brother').length} Brothers, ${siblingsList.filter(s => s.relation === 'sister').length} Sisters)`}
               </span>
             </div>
           </div>
@@ -210,7 +215,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                   {language === 'ur' ? 'بہن بھائیوں کے کوائف:' : 'Detailed Sibling Records:'}
                 </span>
                 <div className="space-y-1.5">
-                  {profile.siblings.map((sib) => (
+                  {siblingsList.map((sib) => (
                     <div key={sib.id} className="flex items-start justify-between bg-[#F7F3EA]/70 p-2 rounded-lg text-[11px]">
                       <div>
                         <span className="font-semibold capitalize text-[#182848]">{sib.relation}</span>

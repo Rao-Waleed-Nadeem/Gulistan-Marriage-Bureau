@@ -99,6 +99,7 @@ export interface ProfileFilters {
 
 export interface IProfileRepository {
   findById(id: string, session: AuthSession | null): Promise<ProfileRecord | null>;
+  findOwnProfile(session: AuthSession | null): Promise<ProfileRecord | null>;
   findAll(session: AuthSession | null, filters?: ProfileFilters): Promise<ProfileRecord[]>;
   findPaginated(
     session: AuthSession | null,
@@ -443,8 +444,13 @@ export function resetRepositoriesForTesting(): void {
 
 class ProfileRepositoryImpl implements IProfileRepository {
   async findById(id: string, session: AuthSession | null): Promise<ProfileRecord | null> {
+    if (!session || !session.isAuthenticated || !session.user) {
+      throw new Error('UNAUTHORIZED: Authentication required to read candidate profiles.');
+    }
+
     const config = getClientConfig();
-    const viewerRole: Role = session?.isAuthenticated && session.user ? session.user.role : 'public';
+    const viewerRole: Role = session.user.role;
+    const isStaff = canAccessRole(session, 'nadeem') || canAccessRole(session, 'admin');
 
     if (config.mode === 'backend') {
       const client = getSupabaseClient();
@@ -480,30 +486,87 @@ class ProfileRepositoryImpl implements IProfileRepository {
       };
 
       const dto = profileRowToDTO(row, nested);
-      const isOwner = session?.user?.id && (
+      const isOwner = Boolean(
         session.user.id === dto.accountId ||
         session.user.id === dto.createdBy ||
         session.user.id === dto.databaseId ||
         session.user.id === dto.id ||
         (dto.contactEmail && session.user.email?.toLowerCase() === dto.contactEmail.toLowerCase())
       );
-      return sanitizeProfileForRole(dto, viewerRole, !!isOwner);
+      if (!isStaff && !isOwner) return null;
+      return sanitizeProfileForRole(dto, viewerRole, isOwner);
     }
 
-    // Demo Mode: resolve by reference code or UUID
+    // Demo Mode: resolve by reference code or UUID, enforcing staff or owner scoping
     const found = demoProfilesStore.find(
       (p) => p.id === id || (p.referenceCode && p.referenceCode === id) || (p.databaseId && p.databaseId === id)
     );
     if (!found) return null;
 
-    const isOwner = session?.user?.id && (
+    const isOwner = Boolean(
       session.user.id === found.accountId ||
       session.user.id === found.createdBy ||
       session.user.id === found.databaseId ||
       session.user.id === found.id ||
       (found.contactEmail && session.user.email?.toLowerCase() === found.contactEmail.toLowerCase())
     );
-    return sanitizeProfileForRole(found, viewerRole, !!isOwner);
+    if (!isStaff && !isOwner) return null;
+    return sanitizeProfileForRole(found, viewerRole, isOwner);
+  }
+
+  async findOwnProfile(session: AuthSession | null): Promise<ProfileRecord | null> {
+    if (!session || !session.isAuthenticated || !session.user?.id) {
+      throw new Error('UNAUTHORIZED: Authentication required to access your profile.');
+    }
+
+    const config = getClientConfig();
+    const viewerRole: Role = session.user.role;
+    const userId = session.user.id;
+
+    if (config.mode === 'backend') {
+      const client = getSupabaseClient();
+      if (!client) throw new Error('BACKEND_NOT_CONFIGURED');
+
+      const { data, error } = await client
+        .from('profiles')
+        .select(`
+          *,
+          profile_preferences (*),
+          profile_siblings (*),
+          profile_property_details (*),
+          profile_photos (*)
+        `)
+        .or(`account_id.eq.${userId},created_by.eq.${userId}`)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw new Error(`DATABASE_ERROR: ${error.message}`);
+      if (!data) return null;
+
+      const row = data as unknown as ProfileRow;
+      const rawPath = data.profile_photos?.[0]?.storage_path || '';
+      const photoUrl = rawPath ? await resolveCandidatePhotoUrl(rawPath) : '';
+      const dto = profileRowToDTO(row, {
+        preferences: data.profile_preferences?.[0] || undefined,
+        siblings: data.profile_siblings || [],
+        property: data.profile_property_details?.[0] || undefined,
+        photoUrl,
+      });
+
+      return sanitizeProfileForRole(dto, viewerRole, true);
+    }
+
+    // Demo Mode: strict ownership match only (no arbitrary profiles[0] fallback)
+    const owned = demoProfilesStore.find(
+      (p) =>
+        p.accountId === userId ||
+        p.createdBy === userId ||
+        p.databaseId === userId ||
+        p.id === userId ||
+        (p.contactEmail && session.user?.email && p.contactEmail.toLowerCase() === session.user.email.toLowerCase())
+    );
+    return owned ? sanitizeProfileForRole(owned, viewerRole, true) : null;
   }
 
   async findPaginated(
@@ -514,6 +577,10 @@ class ProfileRepositoryImpl implements IProfileRepository {
     const viewerRole: Role = session?.isAuthenticated && session.user ? session.user.role : 'public';
     const isStaff = canAccessRole(session, 'nadeem') || canAccessRole(session, 'admin');
 
+    if (!isStaff) {
+      throw new Error('UNAUTHORIZED: Candidate registry search is restricted to authorized bureau staff.');
+    }
+
     const limit = Math.min(Math.max(filters?.limit ?? 20, 1), 100);
     const offset = Math.max(filters?.offset ?? 0, 0);
 
@@ -521,70 +588,73 @@ class ProfileRepositoryImpl implements IProfileRepository {
       const client = getSupabaseClient();
       if (!client) throw new Error('BACKEND_NOT_CONFIGURED');
 
-      // Attempt optimized server RPC if available
-      try {
-        const { data: rpcData, error: rpcError } = await client.rpc('search_profiles_paginated', {
-          p_status: filters?.status && filters.status !== 'all' ? filters.status : null,
-          p_gender: filters?.gender && filters.gender !== 'all' ? filters.gender : null,
-          p_city: filters?.city && filters.city !== 'all' ? filters.city : null,
-          p_caste: filters?.caste && filters.caste !== 'all' ? filters.caste : null,
-          p_min_age: filters?.minAge ?? null,
-          p_max_age: filters?.maxAge ?? null,
-          p_marital_status: filters?.maritalStatus && filters.maritalStatus !== 'all' ? filters.maritalStatus : null,
-          p_limit: limit,
-          p_offset: offset,
-          p_cursor_created_at: filters?.cursorCreatedAt ?? null,
-          p_cursor_id: filters?.cursorId ?? null,
-        });
+      // Invoke staff-only paginated search RPC
+      const { data: rpcData, error: rpcError } = await client.rpc('search_profiles_paginated', {
+        p_status: filters?.status && filters.status !== 'all' ? filters.status : null,
+        p_gender: filters?.gender && filters.gender !== 'all' ? filters.gender : null,
+        p_city: filters?.city && filters.city !== 'all' ? filters.city : null,
+        p_caste: filters?.caste && filters.caste !== 'all' ? filters.caste : null,
+        p_min_age: filters?.minAge ?? null,
+        p_max_age: filters?.maxAge ?? null,
+        p_marital_status: filters?.maritalStatus && filters.maritalStatus !== 'all' ? filters.maritalStatus : null,
+        p_limit: limit,
+        p_offset: offset,
+        p_cursor_created_at: filters?.cursorCreatedAt ?? null,
+        p_cursor_id: filters?.cursorId ?? null,
+      });
 
-        if (!rpcError && rpcData) {
-          const rawItems = rpcData.items || [];
-          const items: ProfileRecord[] = await Promise.all(
-            rawItems.map(async (row: any) => {
-              const photoUrl = row.photo_storage_path ? await resolveCandidatePhotoUrl(row.photo_storage_path) : '';
-              const isOwner = session?.user?.id && (
-                session.user.id === row.id ||
-                session.user.id === row.reference_code
-              );
-              return sanitizeProfileForRole({
-                id: row.reference_code || row.id,
-                databaseId: row.id,
-                referenceCode: row.reference_code,
-                fullName: row.full_name,
-                displayName: row.full_name,
-                gender: row.gender,
-                age: row.age,
-                height: "5'6\"",
-                maritalStatus: row.marital_status,
-                religion: row.religion,
-                aqeedah: row.aqeedah,
-                caste: row.caste,
-                education: row.education,
-                occupation: row.occupation,
-                monthlyIncomePKR: row.monthly_income_pkr || 0,
-                currentCity: row.current_city,
-                status: row.status,
-                createdAt: row.created_at,
-                updatedAt: row.created_at,
-                photoUrl,
-              } as ProfileRecord, viewerRole, !!isOwner);
-            })
-          );
-
-          return {
-            items,
-            totalCount: Number(rpcData.total_count || 0),
-            limit: Number(rpcData.limit || limit),
-            offset: Number(rpcData.offset || offset),
-            hasMore: Boolean(rpcData.has_more),
-            nextCursor: rpcData.next_cursor || undefined,
-          };
+      if (rpcError) {
+        if (
+          rpcError.code === '42501' ||
+          /UNAUTHENTICATED|UNAUTHORIZED|ACCOUNT_INACTIVE/i.test(rpcError.message || '')
+        ) {
+          throw new Error(rpcError.message);
         }
-      } catch {
-        // Fallback to direct PostgREST pagination query below
+        // Only fall back to direct staff PostgREST query when RPC function is missing in schema cache
+        if (rpcError.code !== 'PGRST202' && !/could not find the function/i.test(rpcError.message || '')) {
+          throw new Error(`DATABASE_ERROR: ${rpcError.message}`);
+        }
+      } else if (rpcData) {
+        const rawItems = rpcData.items || [];
+        const items: ProfileRecord[] = await Promise.all(
+          rawItems.map(async (row: any) => {
+            const photoUrl = row.photo_storage_path ? await resolveCandidatePhotoUrl(row.photo_storage_path) : '';
+            return sanitizeProfileForRole({
+              id: row.reference_code || row.id,
+              databaseId: row.id,
+              referenceCode: row.reference_code,
+              fullName: row.full_name,
+              displayName: row.full_name,
+              gender: row.gender,
+              age: row.age,
+              height: "5'6\"",
+              maritalStatus: row.marital_status,
+              religion: row.religion,
+              aqeedah: row.aqeedah,
+              caste: row.caste,
+              education: row.education,
+              occupation: row.occupation,
+              monthlyIncomePKR: row.monthly_income_pkr || 0,
+              currentCity: row.current_city,
+              status: row.status,
+              createdAt: row.created_at,
+              updatedAt: row.created_at,
+              photoUrl,
+            } as ProfileRecord, viewerRole, false);
+          })
+        );
+
+        return {
+          items,
+          totalCount: Number(rpcData.total_count || 0),
+          limit: Number(rpcData.limit || limit),
+          offset: Number(rpcData.offset || offset),
+          hasMore: Boolean(rpcData.has_more),
+          nextCursor: rpcData.next_cursor || undefined,
+        };
       }
 
-      // Direct PostgREST query with count: 'exact' and .range()
+      // Direct PostgREST query with count: 'exact' and .range() (staff-only path)
       let query = client
         .from('profiles')
         .select(`
@@ -597,8 +667,6 @@ class ProfileRepositoryImpl implements IProfileRepository {
 
       if (filters?.status && filters.status !== 'all') {
         query = query.eq('status', filters.status);
-      } else if (!isStaff) {
-        query = query.in('status', ['active', 'introduction_authorized']);
       }
       if (filters?.gender && filters.gender !== 'all') {
         query = query.eq('gender', filters.gender);
@@ -671,14 +739,12 @@ class ProfileRepositoryImpl implements IProfileRepository {
       };
     }
 
-    // Demo Mode
+    // Demo Mode (staff-only)
     let list = [...demoProfilesStore];
 
     // Status filter
     if (filters?.status && filters.status !== 'all') {
       list = list.filter((p) => p.status === filters.status);
-    } else if (!isStaff) {
-      list = list.filter((p) => p.status === 'active' || p.status === 'introduction_authorized');
     }
 
     // Demographic filters
@@ -754,6 +820,11 @@ class ProfileRepositoryImpl implements IProfileRepository {
   }
 
   async findAll(session: AuthSession | null, filters?: ProfileFilters): Promise<ProfileRecord[]> {
+    const isStaff = canAccessRole(session, 'nadeem') || canAccessRole(session, 'admin');
+    if (!isStaff) {
+      throw new Error('UNAUTHORIZED: Candidate registry listing is restricted to authorized bureau staff.');
+    }
+
     // If specific pagination or search bounds are requested, delegate to findPaginated
     if (filters?.limit !== undefined || filters?.offset !== undefined || filters?.cursorCreatedAt || filters?.cursorId || filters?.caste || filters?.minAge || filters?.maxAge || filters?.maritalStatus) {
       const res = await this.findPaginated(session, filters);
@@ -2830,6 +2901,15 @@ class MatchRepositoryImpl implements IMatchRepository {
     profileId: string,
     session: AuthSession | null
   ): Promise<MatchRecommendation[]> {
+    if (!session || !session.isAuthenticated || !session.user) {
+      throw new Error('UNAUTHORIZED: Authentication required to view approved recommendations.');
+    }
+
+    const isStaff = canAccessRole(session, 'nadeem') || canAccessRole(session, 'admin');
+    if (!isStaff && session.user.role !== 'customer') {
+      throw new Error('UNAUTHORIZED: Caller role is not permitted to access recommendations.');
+    }
+
     const config = getClientConfig();
 
     if (config.mode === 'backend') {
@@ -2843,6 +2923,12 @@ class MatchRepositoryImpl implements IMatchRepository {
       });
 
       if (error) {
+        if (
+          error.code === '42501' ||
+          /UNAUTHENTICATED|UNAUTHORIZED|ACCOUNT_INACTIVE/i.test(error.message || '')
+        ) {
+          throw new Error(error.message);
+        }
         throw new Error(`DATABASE_ERROR: ${error.message}`);
       }
 
@@ -2858,11 +2944,34 @@ class MatchRepositoryImpl implements IMatchRepository {
         compatibilitySummaryUrdu: item.compatibilitySummaryUrdu,
         status: item.status,
         reviewedDate: item.reviewedDate,
-        candidateProfile: item.candidateProfile,
+        candidateProfile: item.candidateProfile
+          ? {
+              ...item.candidateProfile,
+              photoUrl: '',
+              photoPermissionGranted: false,
+            }
+          : undefined,
       }));
     }
 
-    // Demo Mode: Filter INITIAL_RECOMMENDATIONS for profileId where status is approved (P1-16)
+    // Demo Mode: Enforce recipient ownership or staff authorization before returning recommendations
+    const ownerProfile = demoProfilesStore.find(
+      (p) => p.id === profileId || p.referenceCode === profileId || p.databaseId === profileId
+    );
+    const isOwner = Boolean(
+      ownerProfile && (
+        session.user.id === ownerProfile.accountId ||
+        session.user.id === ownerProfile.createdBy ||
+        session.user.id === ownerProfile.databaseId ||
+        session.user.id === ownerProfile.id ||
+        (ownerProfile.contactEmail && session.user.email?.toLowerCase() === ownerProfile.contactEmail.toLowerCase())
+      )
+    );
+    if (!isStaff && !isOwner) {
+      throw new Error('UNAUTHORIZED: Cannot access match recommendations for another user profile.');
+    }
+
+    // Filter INITIAL_RECOMMENDATIONS for profileId where status is approved (P1-16)
     const approvedStatuses = ['approved_by_nadeem', 'shared_with_parties', 'accepted_by_customer'];
     const matchingRecs = INITIAL_RECOMMENDATIONS.filter(
       (r) =>
@@ -2873,12 +2982,25 @@ class MatchRepositoryImpl implements IMatchRepository {
     return matchingRecs.map((rec) => {
       const otherId = rec.requestingProfileId === profileId ? rec.candidateProfileId : rec.requestingProfileId;
       const candidate = demoProfilesStore.find((p) => p.id === otherId || p.referenceCode === otherId);
-      const sanitizedCandidate = candidate
+      const sanitizedBase = candidate
         ? sanitizeProfileForRole(candidate, 'customer', false)
+        : undefined;
+      const sanitizedCandidate = sanitizedBase
+        ? {
+            ...sanitizedBase,
+            id: sanitizedBase.referenceCode || sanitizedBase.id,
+            referenceCode: sanitizedBase.referenceCode || sanitizedBase.id,
+            photoUrl: '',
+            photoPermissionGranted: false,
+            residenceArea: candidate?.status === 'introduction_authorized' ? sanitizedBase.residenceArea : undefined,
+            siblings: [],
+            familyBackgroundNotes: undefined,
+          }
         : undefined;
 
       return {
         ...rec,
+        candidateProfileId: sanitizedCandidate?.referenceCode || rec.candidateProfileId,
         candidateProfile: sanitizedCandidate,
       };
     });

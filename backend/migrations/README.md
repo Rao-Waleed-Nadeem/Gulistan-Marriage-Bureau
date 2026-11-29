@@ -368,6 +368,16 @@ Safety and atomicity guarantees enforced by `backend/scripts/deploy-migrations.j
   COMMIT;
   ```
 
+### `00013_restrict_search_and_customer_disclosure.sql`
+* **Status:** Implemented under Task `T-041` (`GMB-SEC-01`). Applied and checksum-verified on configured staging PostgreSQL (`ed561e2a673e8629fec7fd4dc63a2b414eb5887d90a7069919a0868b2b780f43`).
+* **Scope:**
+  * Hardens `SECURITY DEFINER` authorization helpers (`auth_has_role`, `auth_is_account_active`, `auth_is_staff`) by pinning `search_path = public, pg_temp` and revoking unnecessary `EXECUTE` privileges from `PUBLIC` and `anon`.
+  * Replaces `public.search_profiles_paginated` to fail closed (`42501 UNAUTHORIZED` / `UNAUTHENTICATED` / `ACCOUNT_INACTIVE`) for all non-staff callers (`anon`, `customer`, unprivileged `authenticated`, and suspended/pending staff) while preserving bounded `[1, 100]` paginated and keyset cursor search for authorized staff (`matchmaker`, `admin`, `service_role`).
+  * Replaces `public.get_customer_recommendations(p_profile_id UUID)` to bind recipient ownership (`account_id`/`created_by`), active requesting and counterpart profiles, persisted `match_evaluations.mandatory_satisfied = TRUE`, persisted `match_decisions.decision = 'approved'`, and latest persisted `candidate_consents` (`third_party_share = granted` and non-withdrawn `profile_intake`), returning strictly the minimal approved attribute projection without raw `photo_storage_path`, `photoUrl`, phones, emails, legal names, income, internal notes, pre-introduction `residence_area`, or counterpart internal UUIDs.
+* **Rollback Procedure:**
+  Restore prior `00012` / `00009` function definitions and helper grants inside a reviewed transaction only with explicit owner authorization; reverting reopens `GMB-SEC-01`.
+
+
 
 
 

@@ -60,6 +60,11 @@ The function's tests primarily inspect SQL text and page bounds; they do not est
 
 **Do not** solve this by merely hiding fields in React or by weakening/removing the negative tests.
 
+**Remediation Update (`T-041` / 2026-11-29):**
+- **Status:** Remediated at database, repository, and caller layers (`backend/migrations/00013_restrict_search_and_customer_disclosure.sql`, `frontend/src/lib/repositories.ts`, `frontend/src/lib/profiles.ts`, `frontend/src/hooks/useProfiles.ts`, `frontend/src/App.tsx`, `frontend/src/features/customer/CustomerPortal.tsx`, `frontend/src/components/ui/ProfileCard.tsx`).
+- **Evidence:**
+  - `Verified against live staging`: Migration `00013` applied atomically (`checksum: ed561e2a673e8629fec7fd4dc63a2b414eb5887d90a7069919a0868b2b780f43`) and verified read-only across `00001`–`00013`; live PostgreSQL `pg_proc` catalog confirmed `search_path=public, pg_temp` and zero `PUBLIC`/`anon` `EXECUTE` grants on `search_profiles_paginated`, `get_customer_recommendations`, `auth_has_role`, `auth_is_account_active`, and `auth_is_staff`; rolled-back role-switched tests (`backend/tests/t041_search_disclosure.test.js`) verified denial for `anon`, `customer A`, `customer B`, and `suspended staff`, persisted decision/evaluation/consent enforcement on `get_customer_recommendations` with zero raw photo Storage paths or PII leakage, preserved staff search for `matchmaker`, `admin`, and `service_role`, and live PostgREST `anon` gateway denial. Overall repository release verdict remains `NOT RELEASE-READY` while `T-042`–`T-046` remain open.
+
 ### GMB-SEC-02 — Audit-event INSERT policy permits forged actor roles
 
 **Severity:** P0  

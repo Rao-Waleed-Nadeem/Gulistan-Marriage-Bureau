@@ -152,9 +152,9 @@ Implemented in `frontend/src/lib/followUps.ts`, integrated into `frontend/src/Ap
 
 Implemented under Task `T-036` and Migration `00009_customer_portal_and_crm_enhancements.sql`:
 - **Customer Recommendations Server RPC (`get_customer_recommendations`):**
-  - Bound strictly to profile ownership (`account_id = auth.uid()` or `created_by = auth.uid()`) and active account status (`auth_is_account_active()`).
-  - Queries match cases where status is strictly approved (`approved_by_nadeem`, `shared_with_parties`, `accepted_by_customer`).
-  - Projects sanitized candidate attributes (display pseudonym, age, gender, height, education, occupation, job title, city, area, religion, sect, caste, marital status, family background notes) while strictly withholding direct phone numbers, email addresses, and full legal names.
+  - Hardened in Migration `00013` (`T-041` / `GMB-SEC-01`) and bound strictly to active recipient profile ownership (`account_id = auth.uid()` or `created_by = auth.uid()`), active account status (`auth_is_account_active()`), and active/authorized profile lifecycle states (`active` or `introduction_authorized`).
+  - Queries match cases where status is strictly approved (`approved_by_nadeem`, `shared_with_parties`, `accepted_by_customer`) AND verified against latest persisted `match_evaluations` (`mandatory_satisfied = TRUE`), latest persisted `match_decisions` (`decision = 'approved'`), and latest persisted `candidate_consents` (`third_party_share` granted/certified and `profile_intake` not withdrawn/expired).
+  - Projects strictly minimal recipient-approved candidate attributes (display pseudonym distinct from legal name, age, gender, height, education, occupation, job title, city, pre-intro withheld area, religion, aqeedah, caste, marital status) while strictly withholding raw private Storage paths, `photoUrl`, direct phone numbers, email addresses, full legal names, monthly income, internal notes, sibling details, and counterpart internal UUIDs.
 - **Durable Preference Persistence (`update_profile_preferences`):**
   - Customers with profiles in `pending_review`, `active`, or `introduction_authorized` status can persist preference adjustments (`ageMin`, `ageMax`, `educationMin`, `caste`, `cityPreferences`, `familyArrangement`, and `criteriaClassifications` importance weights).
   - Server RPC executes an atomic upsert on `public.profile_preferences` and emits an audit event.
@@ -224,10 +224,10 @@ Implemented under Task `T-039` and Migration `00012_search_indexes_and_server_pa
     - `idx_profiles_city_caste`: `(current_city, caste)`
     - `idx_profiles_status_created`: `(status, created_at DESC, id)`
     - `idx_profiles_location_gender_age`: `(current_city, gender, age)`
-- **Atomic Server RPC `search_profiles_paginated`:**
+- **Atomic Server RPC `search_profiles_paginated` (Staff-Only per Migration `00013` / `T-041`):**
+  - Enforces fail-closed `UNAUTHENTICATED`, `ACCOUNT_INACTIVE`, and `UNAUTHORIZED` (`42501`) checks so only active authorized staff (`matchmaker`, `admin`, `service_role`) may query the candidate registry; customers cannot enumerate active profiles or query raw photo Storage paths.
   - Evaluates search filters on the database engine and returns structured pagination responses:
     `{ items, total_count, limit, offset, has_more, next_cursor }`.
-  - Automatically projects candidate pseudonyms (`'Candidate ' || reference_code`) and conceals monthly income for non-staff callers.
 - **Payload Minimization & Bounded Memory:**
   - Full registry download of 100,000 records requires ~41.87 MB of serialized JSON transfer.
   - A bounded paginated page of 20 candidate summaries requires only ~3.99 KB (a 99.991% payload reduction).

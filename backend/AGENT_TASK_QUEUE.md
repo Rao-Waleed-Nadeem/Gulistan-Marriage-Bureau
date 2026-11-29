@@ -882,7 +882,7 @@ This queue is a work plan, not proof of implementation. Only mark a task DONE af
 The historical T-001–T-040 completion records are retained as history. They do not override the current source audit or establish live provider verification. The following tasks were created from `backend/docs/refactor/06-CURRENT-SOURCE-AUDIT-2026-11-29.md`. Execute one task per Antigravity run, in dependency order.
 
 ### T-041 — Restrict profile search to authorized disclosure (GMB-SEC-01)
-**Status:** READY  
+**Status:** DONE  
 **Priority:** P0  
 **Dependencies:** T-040 (historical baseline); current source audit reviewed  
 **Scope:** Correct `public.search_profiles_paginated` and every caller so customers cannot enumerate active candidate records or receive unapproved attributes. Preserve authorized staff search. Design any customer-facing recommendations as a separate recipient-specific projection backed by persisted approved disclosure and consent.
@@ -897,13 +897,15 @@ The historical T-001–T-040 completion records are retained as history. They do
 7. Verify effective function grants and row/field output against the migrated database.
 
 **Acceptance criteria**
-- [ ] A customer cannot enumerate the active registry.
-- [ ] Customer results are bound to the authenticated recipient and approved relationship.
-- [ ] Only the exact approved field projection is returned.
-- [ ] No raw private Storage path or private metadata is returned.
-- [ ] Staff search continues to work under trusted roles.
-- [ ] Negative and positive PostgreSQL integration tests pass.
-- [ ] Migration checksum/history and deployed staging version are recorded where environment access exists.
+- [x] A customer cannot enumerate the active registry.
+- [x] Customer results are bound to the authenticated recipient and approved relationship.
+- [x] Only the exact approved field projection is returned.
+- [x] No raw private Storage path or private metadata is returned.
+- [x] Staff search continues to work under trusted roles.
+- [x] Negative and positive PostgreSQL integration tests pass.
+- [x] Migration checksum/history and deployed staging version are recorded where environment access exists.
+
+**Completion record:** Completed on 2026-11-29. Authored additive migration `backend/migrations/00013_restrict_search_and_customer_disclosure.sql` (preserving `00001`–`00012` unchanged): pinned `search_path = public, pg_temp` and revoked `PUBLIC, anon` `EXECUTE` grants on `auth_has_role`, `auth_is_account_active`, and `auth_is_staff`; restricted `public.search_profiles_paginated` strictly to active authorized staff (`matchmaker`, `admin`, `service_role`) failing closed with `42501` (`UNAUTHENTICATED` / `ACCOUNT_INACTIVE` / `UNAUTHORIZED`) and removing the non-staff enumeration branch; hardened recipient-scoped `public.get_customer_recommendations` to require active recipient ownership, active counterpart account/profile, latest `match_evaluations.mandatory_satisfied = TRUE`, latest `match_decisions.decision = 'approved'`, and latest granted non-withdrawn `candidate_consents` (`third_party_share` + `profile_intake`), returning strictly the minimal approved attribute projection with zero raw `photo_storage_path`, `photoUrl`, phones, emails, legal names, income, internal notes, pre-introduction `residence_area`, or counterpart internal UUIDs. Hardened every caller across `frontend/src/lib/repositories.ts` (`findPaginated`, `findAll`, `findById`, owner-scoped `findOwnProfile`, and `getApprovedRecommendationsForCustomer`), `frontend/src/lib/profiles.ts` (`fetchProfiles`), `frontend/src/hooks/useProfiles.ts`, `frontend/src/App.tsx` (removed `profiles[0]` and `INITIAL_RECOMMENDATIONS` customer fallbacks), `frontend/src/features/customer/CustomerPortal.tsx` (removed `candidateProfiles[0]` fallback), and `frontend/src/components/ui/ProfileCard.tsx`. Deployed migration `00013` cleanly to configured staging Supabase PostgreSQL (`checksum: ed561e2a673e8629fec7fd4dc63a2b414eb5887d90a7069919a0868b2b780f43`) and verified read-only `00001`–`00013` checksums. Added rolled-back real PostgreSQL integration & negative tests (`backend/tests/t041_search_disclosure.test.js` covering `pg_proc` ACLs, `anon`, `customer A`, `customer B`, `matchmaker`, `admin`, `suspended staff`, `service_role`, consent withdrawal, and live PostgREST `anon` checks) plus frontend security tests in `pagination.test.ts`, `repositories.test.ts`, and `profiles.test.ts`. Verified `187` backend tests + `197` frontend tests (`384` total passing, `0` failing), `tsc --noEmit` (`0` errors), and `vite build` (`16.73s`). Committed directly to `main`.
 
 ### T-042 — Prevent audit-event actor-role forgery (GMB-SEC-02)
 **Status:** READY  
