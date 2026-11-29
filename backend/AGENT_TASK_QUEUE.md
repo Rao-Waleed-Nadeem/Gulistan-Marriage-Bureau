@@ -873,3 +873,128 @@ This queue is a work plan, not proof of implementation. Only mark a task DONE af
 | 2026-11-21 | T-038 | DONE | d83e66b | Additive Migration 00011, persistent migration repository, zero demographic fabrication, conflict merge update, atomic batch import RPC, explicit consent certification, real photo byte hashing, deterministic reconciliation, durable rollback RPC, and raw content purge RPC; 316 tests passed. |
 | 2026-11-21 | T-039 | DONE | 50f24b5 | Additive Migration 00012, composite search indexes, keyset cursor pagination index, atomic search_profiles_paginated RPC, bounded repository pagination, 99.991% payload reduction, and 100k capacity benchmark; 331 tests passed. |
 | 2026-11-21 | T-040 | DONE | 93aed3a | RLS 10-table integration suite, hardened smoke test body verification, isolated backup/restore simulation & live commands, documentation reconciliation, 10-journey E2E scenario suite, and Android/RTL/WCAG device matrix; 360 tests passed. |
+
+
+---
+
+# Current source-audit remediation tasks (2026-11-29)
+
+The historical T-001–T-040 completion records are retained as history. They do not override the current source audit or establish live provider verification. The following tasks were created from `backend/docs/refactor/06-CURRENT-SOURCE-AUDIT-2026-11-29.md`. Execute one task per Antigravity run, in dependency order.
+
+### T-041 — Restrict profile search to authorized disclosure (GMB-SEC-01)
+**Status:** READY  
+**Priority:** P0  
+**Dependencies:** T-040 (historical baseline); current source audit reviewed  
+**Scope:** Correct `public.search_profiles_paginated` and every caller so customers cannot enumerate active candidate records or receive unapproved attributes. Preserve authorized staff search. Design any customer-facing recommendations as a separate recipient-specific projection backed by persisted approved disclosure and consent.
+
+**Detailed steps**
+1. Trace all frontend/backend callers of `search_profiles_paginated`, including fallback and demo paths.
+2. Inspect current schema, RLS, function owner, grants and every `SECURITY DEFINER` helper involved.
+3. Confirm which customer-facing candidate fields are explicitly approved by current owner decisions; do not invent a disclosure catalogue.
+4. Add a new additive migration; do not edit migration 00012.
+5. Restrict broad search to staff or implement a separate minimal recipient-scoped endpoint. Do not return raw photo Storage paths.
+6. Add real PostgreSQL tests for anon, customer A, customer B, matchmaker and admin. Include direct RPC/REST calls, enumeration, unapproved fields and cross-recipient attempts.
+7. Verify effective function grants and row/field output against the migrated database.
+
+**Acceptance criteria**
+- [ ] A customer cannot enumerate the active registry.
+- [ ] Customer results are bound to the authenticated recipient and approved relationship.
+- [ ] Only the exact approved field projection is returned.
+- [ ] No raw private Storage path or private metadata is returned.
+- [ ] Staff search continues to work under trusted roles.
+- [ ] Negative and positive PostgreSQL integration tests pass.
+- [ ] Migration checksum/history and deployed staging version are recorded where environment access exists.
+
+### T-042 — Prevent audit-event actor-role forgery (GMB-SEC-02)
+**Status:** BLOCKED  
+**Priority:** P0  
+**Dependencies:** T-041  
+**Scope:** Remove the authenticated user's ability to directly insert arbitrary audit rows or otherwise bind every actor-controlled field to trusted database identity and role.
+
+**Detailed steps**
+1. Inspect all audit_events INSERT grants, policies, triggers, SECURITY DEFINER functions and application writers.
+2. Prefer a trusted audit RPC that derives actor UUID and role from protected user_roles and verified auth context.
+3. Revoke direct authenticated INSERT if compatible with all trusted write paths; update callers to use the trusted RPC.
+4. Validate action/target fields and ensure user input cannot forge actor_role or claim privileged actions.
+5. Add negative PostgreSQL tests for customer-supplied admin/staff role, mismatched actor ID, null actor, and direct table INSERT.
+6. Verify legitimate staff/system audit writes and append-only guarantees.
+
+**Acceptance criteria**
+- [ ] Customer cannot create an event claiming admin, matchmaker or another privileged role.
+- [ ] Actor identity and role are derived from trusted context.
+- [ ] Direct table writes are denied unless they are provably safe.
+- [ ] Trusted application events still persist and remain append-only.
+- [ ] Real PostgreSQL negative tests pass.
+
+### T-043 — Bind share grants to persisted Nadeem approval (GMB-SEC-03)
+**Status:** BLOCKED  
+**Priority:** P0  
+**Dependencies:** T-041, T-042  
+**Scope:** Harden share-grant issuance so the client cannot self-approve fields or snapshots. Derive the pair, latest evaluation, Nadeem approval, recipient and permitted disclosure from persisted trusted records.
+
+**Detailed steps**
+1. Trace match_cases, match_evaluations, match_decisions, candidate_consents, share_grants and all issue/redeem/revoke callers.
+2. Confirm the exact owner-approved approval and recipient policy from the Project Bible/SRS/decision register.
+3. Replace trust in caller-supplied `p_approved_fields` and `p_disclosed_snapshot` with server-derived values or independently validated immutable approval records.
+4. Check the currently unused photo-consent variable and enforce relevant purpose-specific consent.
+5. Recheck current profile status, match approval, recipient binding and consent at issue and redemption.
+6. Add negative PostgreSQL tests for unapproved pairs, stale decisions, wrong recipient, field injection, withdrawn consent and revoked/expired grant.
+7. Preserve safe WhatsApp draft behavior and bilingual output.
+
+**Acceptance criteria**
+- [ ] No caller can grant themselves field approval by supplying an array and matching snapshot.
+- [ ] Every grant references a persisted eligible match and Nadeem approval.
+- [ ] Recipient and purpose are enforced.
+- [ ] Consent withdrawal, expiry and revocation block redemption.
+- [ ] Real database security tests pass.
+
+### T-044 — Reproducible private Storage policies and live verification (GMB-STOR-01)
+**Status:** BLOCKED  
+**Priority:** P0  
+**Dependencies:** T-043  
+**Owner prerequisites:** Authorized isolated Supabase staging project and test identities  
+**Scope:** Establish a source-controlled, reproducible Storage authorization contract and verify the actual private bucket. Migration 00007 currently delegates policies to external configuration; do not claim the live project is vulnerable or safe without inspection.
+
+**Detailed steps**
+1. Inspect actual candidate-photos bucket privacy, MIME/size limits and every storage.objects policy in staging using read-only inspection first.
+2. Compare live configuration to the approved owner/profile/consent access model.
+3. Choose a supported source-controlled provisioning approach (SQL policies or documented Supabase CLI/config) without modifying Supabase-managed internal tables.
+4. Test anonymous, unrelated customer, profile owner, Nadeem/matchmaker and admin upload/read/delete.
+5. Test signed URL expiry/revocation, consent withdrawal and object purge.
+6. Record exact policy definitions, environment, commit, test identity roles and sanitized evidence.
+7. If staging access is unavailable, mark live verification BLOCKED; do not substitute a mock test.
+
+**Acceptance criteria**
+- [ ] Bucket is private and limits match approved policy.
+- [ ] Object policies are reproducible and reviewed in source control.
+- [ ] Cross-customer and anonymous access are denied.
+- [ ] Authorized workflows work and are scoped to purpose/consent.
+- [ ] Expiry, revocation and deletion are tested against actual Storage.
+- [ ] No secret values or customer PII are recorded.
+
+### T-045 — Remove hardcoded matchmaker identity and enforce UUID assignment (GMB-PROF-02)
+**Status:** BLOCKED  
+**Priority:** P1  
+**Dependencies:** T-044  
+**Scope:** Correct profile creation/assignment in `ProfileWizard.tsx`, repository mapping and trusted backend path. Human labels such as `nadeem` and `usr-nadeem` must never be written into UUID columns.
+
+**Acceptance criteria**
+- [ ] Backend mode derives staff assignment from verified authenticated identity/trusted server role.
+- [ ] Missing/invalid staff identity fails safely; no fabricated fallback is persisted.
+- [ ] Demo fixtures remain isolated and may use explicit demo identifiers only in demo mode.
+- [ ] UUID/reference-code distinctions are preserved.
+- [ ] Real repository integration tests cover staff, customer and missing-session paths.
+
+### T-046 — Fix internal-notes persistence mapping (GMB-PROF-01)
+**Status:** BLOCKED  
+**Priority:** P1  
+**Dependencies:** T-045  
+**Scope:** Correct `patch.notes` mapping in `frontend/src/lib/repositories.ts` to the actual database field and verify access control.
+
+**Acceptance criteria**
+- [ ] Internal notes map to the actual `internal_notes` column.
+- [ ] Create/update/read round-trip passes against PostgreSQL.
+- [ ] Customer cannot read or modify staff-only internal notes.
+- [ ] Existing unrelated profile fields remain unchanged.
+- [ ] Frontend/backend tests and typecheck pass.
+
