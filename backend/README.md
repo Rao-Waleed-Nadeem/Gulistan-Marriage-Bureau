@@ -2,7 +2,7 @@
 
 This workspace houses the backend implementation, database migrations, security policies, verification scripts, automated tests, and configuration templates for the Gulistan Marriage Bureau platform.
 
-The existing frontend application resides in `frontend/` and remains preserved. Start with the [Documentation Bible](docs/README.md).
+The existing frontend application resides in `frontend/` and remains preserved. Start with the [Documentation Bible](docs/README.md), then the [current source audit and remediation programme](docs/refactor/README.md). The only reusable Antigravity prompt is the repository-root `agent-prompt.md`.
 
 ---
 
@@ -100,7 +100,7 @@ The following architectural choices were approved via owner directive on 2026-10
 * **ADR-002 & OPEN-013 (Provider & Budget):** Supabase PostgreSQL, Auth, private Storage, and Edge Functions. Free tier during development ($0/mo); upgrade to Pro ($25/mo) at launch for point-in-time recovery and candidate photo storage.
 * **OPEN-001 (Authentication):** Hybrid Model (Option D). High-entropy Email + Password for staff (Nadeem, Admin); secure Magic Links or WhatsApp verified links for candidate/family views.
 * **OPEN-002 (Staff Scope):** Single Lead Matchmaker (Option A). Mr. Nadeem Ahmed has full operational oversight; Administrator role provides system governance.
-* **OPEN-003 (Intake Model):** Closed Concierge Intake (Option A). Staff enters verified candidates from walk-in, phone, or WhatsApp interviews.
+* **Customer Access (current owner clarification):** Both assisted and self-service paths are required. Self-service must remain controlled, verified and subject to Nadeem's review; the older concierge-only statement is superseded.
 * **OPEN-004 (Consent Proof):** Representative Legal Certification Checkbox (Option A). Registration form captures submitter relation with explicit confirmation of candidate consent.
 * **OPEN-014 (Data Region):** Middle East (`me-central-1`) or Singapore (`ap-southeast-1`) (Option A). Low latency (40–70 ms) to Pakistan with SOC 2 compliance.
 
