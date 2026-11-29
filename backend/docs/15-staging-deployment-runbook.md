@@ -57,21 +57,26 @@ The repository provides an automated, idempotent PostgreSQL migration runner (`b
 # 1. Export database connection in terminal or local .env (ignored by Git)
 export DATABASE_URL="postgresql://postgres:[PASSWORD]@db.[PROJECT-REF].supabase.co:5432/postgres"
 
-# 2. Dry-run validation (validates plan without connecting or making changes)
-npm --prefix backend run deploy:migrations -- --dry-run
+# 2. Validate migration filenames, duplicates, transaction boundaries, and SQL safety
+npm --prefix backend run migrate:validate
 
-# 3. Verify checksums of already applied migrations against database
+# 3. Dry-run validation (validates plan without connecting or making changes)
+npm --prefix backend run deploy:migrations:dry-run
+# (Or: npm --prefix backend run deploy:migrations -- --dry-run)
+
+# 4. Read-only verification of applied migrations against database
+# (Strictly read-only: never creates schema_migrations/indexes; fails if schema_migrations is absent)
 npm --prefix backend run deploy:migrations:verify
 
-# 4. Execute pending migrations transactionally against live database
+# 5. Execute pending migrations atomically against live database (requires explicit --live)
 npm --prefix backend run deploy:migrations:live
 ```
 
-The runner automatically:
-1. Validates connection and ensures SSL configuration for remote hosts.
-2. Ensures the `public.schema_migrations` tracking table exists.
-3. Queries applied migration history and verifies SHA-256 checksums against local files on disk (fails if tampering is detected).
-4. Applies pending migrations sequentially within transaction blocks:
+The runner enforces the following production safety guarantees:
+1. Validates explicit non-placeholder connection configuration (`DATABASE_URL` or `SUPABASE_DB_URL`), ensures SSL for remote hosts, masks credentials in logs, and never silently falls back to dry-run when `--live` or `--verify-only` is requested.
+2. Enforces **strictly read-only** behavior in `--verify-only` and `migrate:status` (never creates or modifies `public.schema_migrations` or indexes; fails clearly if `public.schema_migrations` does not exist). In `--live` mode only, ensures `public.schema_migrations` exists before recording history.
+3. Queries applied migration history and verifies every previously applied migration has a valid 64-character SHA-256 checksum matching the disk file (aborting on missing checksum, mismatch, missing disk file, or out-of-order history).
+4. Validates all SQL migrations (5-digit naming, sequential ordering, duplicate versions, transaction boundaries, unsafe destructive operations) and applies each pending migration + its `ON CONFLICT (version) DO NOTHING` history insertion inside **one single PostgreSQL transaction** (`BEGIN; ... COMMIT;` with outer file `BEGIN;`/`COMMIT;` safely handled without nesting):
    - `00001_initial_schema_baseline.sql` (Profiles, Consents, Audit Events, RLS policies).
    - `00002_financial_ledger.sql` (Financial transactions, positive amount checks, append-only policies).
    - `00003_complete_normalized_schema.sql` (Full normalized domain tables, match cases, agreements, CRM).

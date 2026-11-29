@@ -209,7 +209,7 @@ BEGIN
             'match_case_id', p_match_case_id,
             'token_hash', p_token_hash,
             'expires_at', p_expires_at
-        )
+        )::text
     );
 
     RETURN jsonb_build_object(
@@ -353,7 +353,7 @@ BEGIN
         jsonb_build_object(
             'grant_id', v_grant.id,
             'token_hash', v_grant.token_hash
-        )
+        )::text
     );
 
     RETURN jsonb_build_object(
@@ -423,16 +423,20 @@ BEGIN
     -- 5. Mark Consents as Withdrawn (OPEN-008, PRIV-07)
     UPDATE public.candidate_consents
     SET status = 'withdrawn',
-        consent_photo_sharing = FALSE,
-        consent_third_party_sharing = FALSE,
-        consent_contact_sharing = FALSE,
-        updated_at = timezone('utc'::text, now())
-    WHERE profile_id = p_profile_id;
+        is_granted = FALSE
+    WHERE profile_id = p_profile_id
+      AND (
+          p_erase_profile
+          OR consent_type IN ('photo_storage', 'photo_disclosure', 'third_party_share')
+      );
 
-    -- 6. Update Profile Status
+    -- 6. Update Profile Status (respecting trg_profile_status_lifecycle transitions)
     IF p_erase_profile THEN
         UPDATE public.profiles
-        SET status = 'inactive',
+        SET status = CASE
+                WHEN status IN ('active', 'introduction_authorized', 'inactive') THEN 'inactive'
+                ELSE 'restricted'
+            END,
             photo_permission_granted = FALSE,
             updated_at = timezone('utc'::text, now())
         WHERE id = p_profile_id;
@@ -464,7 +468,7 @@ BEGIN
             'grants_revoked_count', v_grants_revoked,
             'profile_deactivated', p_erase_profile,
             'storage_purge_required', TRUE
-        )
+        )::text
     );
 
     RETURN jsonb_build_object(

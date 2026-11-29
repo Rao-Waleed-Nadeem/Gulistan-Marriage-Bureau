@@ -9,6 +9,7 @@
     "benchmark": "node scripts/capacity-benchmark.js",
     "restore:drill": "node scripts/restore-drill.js",
     "deploy:migrations": "node scripts/deploy-migrations.js",
+    "deploy:migrations:dry-run": "node scripts/deploy-migrations.js --dry-run",
     "deploy:migrations:live": "node scripts/deploy-migrations.js --live",
     "deploy:migrations:verify": "node scripts/deploy-migrations.js --verify-only",
     "smoke:test": "node scripts/smoke-test.js --demo",

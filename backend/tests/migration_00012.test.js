@@ -98,6 +98,10 @@ test('Migration 00012 defines atomic search_profiles_paginated RPC with bounded 
   // Verifies security attributes
   assert.ok(sql.includes('SECURITY DEFINER'), 'Must be SECURITY DEFINER');
   assert.ok(sql.includes('SET search_path = public, pg_temp'), 'Must set secure search_path');
+  assert.ok(
+    sql.includes('p.education_level') && !/\bp\.education\b(?!_)/.test(sql),
+    'Must reference actual profiles.education_level column rather than nonexistent p.education'
+  );
 
   // Verifies keyset pagination condition
   assert.ok(

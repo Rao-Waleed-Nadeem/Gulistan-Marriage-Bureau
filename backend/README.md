@@ -34,15 +34,28 @@ npm test
 ```
 
 ### Validate Database Migrations
-Validate SQL migration file naming, sequence continuity, and transaction safety:
+Validate SQL migration file naming, sequence ordering, duplicate versions, transaction boundaries, and SQL safety:
 ```bash
 npm --prefix backend run migrate:validate
 ```
 
-### Inspect Migration Status
-View all registered migrations and their sequence:
+### Inspect Migration Status (Read-Only)
+View all registered migrations and their sequence (read-only against `DATABASE_URL` if set; never creates DB objects):
 ```bash
 npm --prefix backend run migrate:status
+```
+
+### Migration Deployment Runner
+Run directly from the repository root (requires `DATABASE_URL` or `SUPABASE_DB_URL` for `--verify-only` and `--live`):
+```bash
+# Dry-run plan and static validation (no database connection):
+npm --prefix backend run deploy:migrations:dry-run
+
+# Read-only verification against live database (fails if schema_migrations is absent or checksums mismatch/missing):
+npm --prefix backend run deploy:migrations:verify
+
+# Live transactional deployment (explicit --live required; atomic DDL + immutable ON CONFLICT DO NOTHING history):
+npm --prefix backend run deploy:migrations:live
 ```
 
 ---
@@ -67,11 +80,16 @@ backend/
 │   └── 11-owner-decision-sheet.md
 ├── migrations/                # Authoritative SQL schema migrations
 │   └── README.md              # Migration guidelines, naming conventions & safety rules
-├── scripts/                   # Local verification utilities
-│   ├── migration-status.js    # Inspects migration directory sequence
-│   └── validate-migrations.js # Verifies sequential numbers, filenames, and safety rules
+├── scripts/                   # Verification, benchmark, and deployment utilities
+│   ├── capacity-benchmark.js  # Synthetic capacity and query-plan benchmark
+│   ├── deploy-migrations.js   # Atomic transactional migration runner and read-only verifier
+│   ├── migration-status.js    # Strictly read-only migration status inspector
+│   ├── restore-drill.js       # Data structure recovery simulation & CLI backup script generator
+│   ├── smoke-test.js          # Staging smoke-test & negative privacy harness
+│   └── validate-migrations.js # Validates filenames, ordering, duplicates, tx boundaries, and SQL safety
 └── tests/                     # Automated backend verification tests
-    └── tooling.test.js        # Validates environment security, manifest & migration scripts
+    ├── deploy_migrations.test.js # Transactional runner, read-only verify, immutable history & safety tests
+    └── tooling.test.js           # Validates environment security, manifest & migration scripts
 ```
 
 ---

@@ -227,7 +227,7 @@ BEGIN
             'profile_id', p_profile_id,
             'age_min', v_pref_row.age_min,
             'age_max', v_pref_row.age_max
-        )
+        )::text
     );
 
     RETURN row_to_json(v_pref_row)::JSONB;
@@ -294,7 +294,7 @@ BEGIN
                 'gender', other_p.gender,
                 'age', other_p.age,
                 'heightDisplay', other_p.height_display,
-                'education', other_p.education,
+                'education', other_p.education_level,
                 'occupation', other_p.occupation,
                 'jobTitle', other_p.job_title,
                 'currentCity', other_p.current_city,
@@ -303,7 +303,7 @@ BEGIN
                 'aqeedah', other_p.aqeedah,
                 'caste', other_p.caste,
                 'maritalStatus', other_p.marital_status,
-                'familyBackgroundNotes', other_p.family_background_notes,
+                'familyBackgroundNotes', NULL::TEXT,
                 'photoPermissionGranted', other_p.photo_permission_granted
             )
         ) AS rec_obj

@@ -139,11 +139,12 @@ test('Migration 00009 defines get_customer_recommendations RPC with privacy filt
 
   assert.ok(
     sql.includes('other_p.display_name') &&
-    sql.includes('other_p.education') &&
+    sql.includes('other_p.education_level') &&
+    !sql.includes('other_p.family_background_notes') &&
     sql.includes('other_p.current_city') &&
     !sql.includes('other_p.contact_phone') &&
     !sql.includes('other_p.contact_email'),
-    'Must project sanitized candidate profile and scrub private contact phone/email'
+    'Must project sanitized candidate profile using actual schema columns and scrub private contact phone/email'
   );
 
   assert.ok(

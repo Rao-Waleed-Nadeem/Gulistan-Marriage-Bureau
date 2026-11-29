@@ -2,13 +2,22 @@
 
 /**
  * Migration Status Inspector — Gulistan Marriage Bureau
- * Lists all migration files and summarizes sequence health and live database state.
+ * Strictly read-only inspector listing all migration files, disk validation health,
+ * and live schema_migrations history when DATABASE_URL is configured.
+ * Never creates tables, indexes, or modifies database state.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getMigrationPlan, getAppliedMigrations, maskDatabaseUrl, DEFAULT_MIGRATIONS_TABLE } from './deploy-migrations.js';
+import {
+  getMigrationPlan,
+  getAppliedMigrations,
+  maskDatabaseUrl,
+  sanitizeCredentialsFromText,
+  validateDatabaseUrl,
+  DEFAULT_MIGRATIONS_TABLE
+} from './deploy-migrations.js';
 import pg from 'pg';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,7 +52,7 @@ export function getMigrationStatus(baseDir = MIGRATIONS_DIR) {
 
 export async function runStatusCli() {
   const status = getMigrationStatus();
-  console.log('=== Database Migration Status ===');
+  console.log('=== Database Migration Status (Read-Only) ===');
   console.log(`Directory: ${MIGRATIONS_DIR}`);
   console.log(`Total Migrations: ${status.count}\n`);
 
@@ -53,9 +62,16 @@ export async function runStatusCli() {
   }
 
   const dbUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
-  const isPlaceholder = dbUrl && (dbUrl.includes('placeholder') || dbUrl.includes('your-db-password-placeholder'));
+  let validDbUrl = null;
+  if (dbUrl && dbUrl.trim()) {
+    try {
+      validDbUrl = validateDatabaseUrl(dbUrl);
+    } catch (_) {
+      validDbUrl = null;
+    }
+  }
 
-  if (!dbUrl || isPlaceholder) {
+  if (!validDbUrl) {
     console.log('[Mode: Offline Disk Inspection]');
     console.log('| Sequence | Filename | Size (bytes) | Last Modified |');
     console.log('|---|---|---|---|');
@@ -65,11 +81,11 @@ export async function runStatusCli() {
     return;
   }
 
-  // Live database connection inspection
-  console.log(`[Mode: Live PostgreSQL Database Inspection] (${maskDatabaseUrl(dbUrl)})`);
-  const isLocal = dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1');
+  // Strictly read-only live database inspection
+  console.log(`[Mode: Live Read-Only Inspection] (${maskDatabaseUrl(validDbUrl)})`);
+  const isLocal = validDbUrl.includes('localhost') || validDbUrl.includes('127.0.0.1');
   const client = new pg.Client({
-    connectionString: dbUrl,
+    connectionString: validDbUrl,
     ssl: isLocal ? false : { rejectUnauthorized: false }
   });
 
@@ -87,7 +103,12 @@ export async function runStatusCli() {
       console.log(`| ${item.version} | ${item.file} | ${item.checksum.slice(0, 10)}... | ${item.status} | ${appliedAt} |`);
     });
   } catch (err) {
-    console.warn(`[Warning] Could not inspect live database: ${err.message}`);
+    if (err?.code === 'MIGRATION_HISTORY_MISSING') {
+      console.log(`[Status] ${err.message}`);
+      console.log(`Applied: 0 | Pending: ${status.count}\n`);
+    } else {
+      console.warn(`[Warning] Could not inspect live database: ${sanitizeCredentialsFromText(err?.message || String(err), validDbUrl)}`);
+    }
     console.log('| Sequence | Filename | Size (bytes) | Last Modified |');
     console.log('|---|---|---|---|');
     status.migrations.forEach((m) => {
@@ -98,9 +119,9 @@ export async function runStatusCli() {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   runStatusCli().catch(err => {
-    console.error('Failed to run migration status:', err);
+    console.error('Failed to run migration status:', sanitizeCredentialsFromText(err?.message || String(err)));
     process.exit(1);
   });
 }

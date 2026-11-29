@@ -47,29 +47,32 @@ Before any migration is committed to `main`:
 
 ## 3. Migration Tooling & Deployment Runner
 
-Validate and deploy your migrations locally or to live staging using the backend scripts:
+Run all commands directly from the **repository root** using the backend package scripts (`npm --prefix backend run ...`):
 
 ```bash
-# Validate naming, sequence, and SQL safety checks across all migration files:
-npm run migrate:validate
+# Validate 5-digit filenames, sequence ordering, duplicates, transaction boundaries, and SQL safety:
+npm --prefix backend run migrate:validate
 
-# Inspect migration status (offline disk inspection or live database when DATABASE_URL is set):
-npm run migrate:status
+# Inspect migration status (strictly read-only; never creates tables or indexes):
+npm --prefix backend run migrate:status
 
-# Validate migration plan and checksums in simulation/dry-run mode (no DB changes):
-npm run deploy:migrations -- --dry-run
+# Validate migration plan and checksums in dry-run mode (offline, no DB connection):
+npm --prefix backend run deploy:migrations:dry-run
+# Equivalent explicit flag form:
+npm --prefix backend run deploy:migrations -- --dry-run
 
-# Verify checksums of applied migrations against live database without applying pending:
-npm run deploy:migrations:verify
+# Verify checksums of applied migrations against live database in strict read-only mode
+# (requires valid DATABASE_URL or SUPABASE_DB_URL; fails clearly if schema_migrations is absent):
+npm --prefix backend run deploy:migrations:verify
 
-# Execute pending migrations transactionally against live PostgreSQL database:
-npm run deploy:migrations:live
-# (Requires DATABASE_URL or SUPABASE_DB_URL configured in backend environment)
+# Execute pending migrations atomically against live PostgreSQL database
+# (requires explicit --live via deploy:migrations:live and valid DATABASE_URL / SUPABASE_DB_URL):
+npm --prefix backend run deploy:migrations:live
 ```
 
 ### Schema Migrations Tracking Table (`public.schema_migrations`)
 
-Live deployments maintain a durable migration history in the PostgreSQL database:
+Live deployments maintain an immutable, append-only migration history in PostgreSQL:
 ```sql
 CREATE TABLE IF NOT EXISTS public.schema_migrations (
   version VARCHAR(20) PRIMARY KEY,
@@ -81,7 +84,11 @@ CREATE TABLE IF NOT EXISTS public.schema_migrations (
 );
 ```
 
-Before applying pending migrations, the runner verifies that every already-applied migration's recorded SHA-256 checksum exactly matches the disk file. Tampered or modified migration files trigger an immediate abort to protect database integrity. Each pending migration is applied inside its SQL transaction block, and the execution time and checksum are persisted upon completion.
+Safety and atomicity guarantees enforced by `backend/scripts/deploy-migrations.js`:
+* **Strictly Read-Only Inspection (`--verify-only` & `migrate:status`):** Never creates `public.schema_migrations`, indexes, or database objects. Fails clearly if the history table is missing.
+* **Single-Transaction Atomicity (`--live`):** Strips each migration file's outer top-level `BEGIN;`/`COMMIT;` wrapper safely (preserving internal `DO $$ BEGIN` and PL/pgSQL function blocks) and executes both the migration SQL and its history insertion inside **one PostgreSQL transaction**. Any SQL, history-insert, or commit error rolls back the entire migration cleanly.
+* **Immutable History Verification:** Every already-applied migration must have a valid recorded 64-character SHA-256 checksum matching its disk file. Missing or mismatched checksums, out-of-order applied versions, or missing migration files abort deployment immediately. History inserts use `ON CONFLICT (version) DO NOTHING` with explicit conflict detection and never silently overwrite existing records.
+* **No Silent Dry-Run Fallback:** Requesting `--live` or `--verify-only` without an explicit, valid, non-placeholder `DATABASE_URL` or `SUPABASE_DB_URL` fails immediately with non-zero exit code.
 
 
 ---

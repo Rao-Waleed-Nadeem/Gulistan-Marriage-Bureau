@@ -107,8 +107,18 @@ test('Migration 00011 defines durable rollback_migration_batch RPC (P1-46)', () 
   );
 
   assert.ok(
-    sql.includes("status = 'restricted'"),
+    sql.includes("status = 'restricted'") || sql.includes("ELSE 'restricted'"),
     'Must deactivate imported profiles to restricted status'
+  );
+
+  assert.ok(
+    !sql.includes('public.audit_logs') && sql.includes('public.audit_events'),
+    'Must record migration audit events in public.audit_events'
+  );
+
+  assert.ok(
+    sql.includes('internal_notes') && sql.includes("review_status = 'rejected'"),
+    'Must reference actual profiles.internal_notes and profile_photos.review_status columns'
   );
 
   assert.ok(

@@ -102,8 +102,34 @@ test('backend package.json manifest integrity', () => {
   assert.ok(pkg.scripts['migrate:status'], 'package.json must define migrate:status script');
 });
 
+test('validateMigrationFiles detects duplicate versions cleanly', () => {
+  const dupeFiles = ['00001_initial_schema.sql', '00001_duplicate_schema.sql', '00002_next.sql'];
+  const result = validateMigrationFiles(dupeFiles);
+
+  assert.equal(result.valid, false);
+  assert.ok(
+    result.errors.some((e) => e.includes('Duplicate migration version "00001"')),
+    'Must explicitly report duplicate migration version'
+  );
+});
+
+test('backend package.json exposes safe migration deployment scripts without root script duplication', () => {
+  const pkgPath = path.join(BACKEND_DIR, 'package.json');
+  const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+
+  assert.equal(pkg.scripts['deploy:migrations'], 'node scripts/deploy-migrations.js');
+  assert.equal(pkg.scripts['deploy:migrations:dry-run'], 'node scripts/deploy-migrations.js --dry-run');
+  assert.equal(pkg.scripts['deploy:migrations:verify'], 'node scripts/deploy-migrations.js --verify-only');
+  assert.equal(pkg.scripts['deploy:migrations:live'], 'node scripts/deploy-migrations.js --live');
+
+  const rootPkgPath = path.resolve(BACKEND_DIR, '../package.json');
+  const rootPkg = JSON.parse(fs.readFileSync(rootPkgPath, 'utf8'));
+  assert.equal(rootPkg.scripts, undefined, 'Root package.json must not invent duplicate scripts over backend/package.json');
+});
+
 test('getMigrationStatus inspects migration directory without crashing', () => {
   const status = getMigrationStatus();
   assert.ok(typeof status.count === 'number');
   assert.ok(Array.isArray(status.migrations));
+  assert.equal(status.count, 12);
 });

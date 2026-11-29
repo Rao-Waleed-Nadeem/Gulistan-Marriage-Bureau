@@ -62,6 +62,22 @@ ALTER TABLE public.migration_staged_records
         status IN ('staged', 'quarantined', 'approved', 'imported', 'rejected', 'rolled_back')
     );
 
+-- P1-40: Allow migration provenance values in profiles.source check constraint
+ALTER TABLE public.profiles
+    DROP CONSTRAINT IF EXISTS chk_profiles_source;
+
+ALTER TABLE public.profiles
+    ADD CONSTRAINT chk_profiles_source CHECK (
+        source IN (
+            'direct_web',
+            'walk_in',
+            'external_matchmaker',
+            'phone_referral',
+            'whatsapp_migration',
+            'gallery_migration'
+        )
+    );
+
 -- ------------------------------------------------------------------------------
 -- 3. Atomic Batch Import RPC (P1-41, P1-42)
 -- ------------------------------------------------------------------------------
@@ -76,7 +92,7 @@ CREATE OR REPLACE FUNCTION public.import_migration_batch(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_batch RECORD;
@@ -148,7 +164,7 @@ BEGIN
         IF v_record.resolution_action = 'merge_update' AND v_record.conflict_profile_id IS NOT NULL THEN
             UPDATE public.profiles
             SET
-                notes = COALESCE(notes || E'\n', '') || 'Merged from migration batch ' || v_batch.batch_code,
+                internal_notes = COALESCE(internal_notes || E'\n', '') || 'Merged from migration batch ' || v_batch.batch_code,
                 updated_at = timezone('utc'::text, now())
             WHERE id = v_record.conflict_profile_id;
 
@@ -162,11 +178,19 @@ BEGIN
             v_imported_count := v_imported_count + 1;
 
             -- Audit merge
-            INSERT INTO public.audit_logs (actor, role, action, target_id, details)
+            INSERT INTO public.audit_events (
+                actor_id,
+                actor_role,
+                action,
+                target_type,
+                target_id,
+                details
+            )
             VALUES (
-                p_actor_id::text,
+                COALESCE(p_actor_id, auth.uid()),
                 'staff',
                 'MIGRATION_PROFILE_MERGED',
+                'profile',
                 v_record.conflict_profile_id::text,
                 'Merged candidate details from batch ' || v_batch.batch_code || ' row ' || v_record.row_index
             );
@@ -191,7 +215,7 @@ BEGIN
                NULLIF(trim(COALESCE(v_parsed->>'hometown', v_parsed->>'currentCity')), '') IS NULL OR
                NULLIF(trim(COALESCE(v_parsed->>'currentCity', v_parsed->>'current_city')), '') IS NULL OR
                NULLIF(trim(COALESCE(v_parsed->>'residenceArea', v_parsed->>'residence_area')), '') IS NULL OR
-               NULLIF(trim(v_parsed->>'contactPerson'), '') IS NULL THEN
+               NULLIF(trim(COALESCE(v_parsed->>'contactPerson', v_parsed->>'contact_person')), '') IS NULL THEN
                 -- Quarantine incomplete records; never manufacture demographic or contact facts.
                 UPDATE public.migration_staged_records
                 SET
@@ -251,7 +275,7 @@ BEGIN
                 'pending_review',
                 CASE WHEN v_batch.source_type = 'phone_gallery_archive' THEN 'gallery_migration' ELSE 'whatsapp_migration' END,
                 v_contact_phone,
-                trim(v_parsed->>'contactPerson'),
+                trim(COALESCE(v_parsed->>'contactPerson', v_parsed->>'contact_person')),
                 timezone('utc'::text, now()),
                 timezone('utc'::text, now())
             )
@@ -266,11 +290,19 @@ BEGIN
             v_imported_count := v_imported_count + 1;
 
             -- Audit import
-            INSERT INTO public.audit_logs (actor, role, action, target_id, details)
+            INSERT INTO public.audit_events (
+                actor_id,
+                actor_role,
+                action,
+                target_type,
+                target_id,
+                details
+            )
             VALUES (
-                p_actor_id::text,
+                COALESCE(p_actor_id, auth.uid()),
                 'staff',
                 'MIGRATION_PROFILE_IMPORTED',
+                'profile',
                 v_new_profile_id::text,
                 'Imported candidate profile from batch ' || v_batch.batch_code || ' row ' || v_record.row_index
             );
@@ -309,7 +341,7 @@ CREATE OR REPLACE FUNCTION public.rollback_migration_batch(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_batch RECORD;
@@ -344,18 +376,21 @@ BEGIN
         FOR UPDATE
     LOOP
         IF v_record.imported_profile_id IS NOT NULL THEN
-            -- Transition profile to restricted status
+            -- Transition profile to restricted status (or inactive if introduction_authorized/inactive per lifecycle trigger)
             UPDATE public.profiles
             SET
-                status = 'restricted',
-                notes = COALESCE(notes || E'\n', '') || 'Deactivated via batch rollback: ' || p_reason,
+                status = CASE
+                    WHEN status IN ('introduction_authorized', 'inactive') THEN 'inactive'
+                    ELSE 'restricted'
+                END,
+                internal_notes = COALESCE(internal_notes || E'\n', '') || 'Deactivated via batch rollback: ' || p_reason,
                 updated_at = timezone('utc'::text, now())
             WHERE id = v_record.imported_profile_id;
 
-            -- Restrict associated photo records if any
+            -- Reject associated photo records if any (chk_photo_status)
             UPDATE public.profile_photos
             SET
-                status = 'restricted',
+                review_status = 'rejected',
                 updated_at = timezone('utc'::text, now())
             WHERE profile_id = v_record.imported_profile_id;
         END IF;
@@ -377,11 +412,19 @@ BEGIN
     WHERE id = p_batch_id;
 
     -- 5. Record audit trail
-    INSERT INTO public.audit_logs (actor, role, action, target_id, details)
+    INSERT INTO public.audit_events (
+        actor_id,
+        actor_role,
+        action,
+        target_type,
+        target_id,
+        details
+    )
     VALUES (
-        p_actor_id::text,
+        COALESCE(p_actor_id, auth.uid()),
         'admin',
         'MIGRATION_BATCH_ROLLED_BACK',
+        'migration_batch',
         v_batch.batch_code,
         'Rolled back migration batch ' || v_batch.batch_code || ': ' || v_rolled_back_count || ' profiles deactivated. Reason: ' || p_reason
     );
@@ -408,7 +451,7 @@ CREATE OR REPLACE FUNCTION public.purge_staged_raw_content(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, pg_temp
 AS $$
 DECLARE
     v_batch RECORD;
@@ -445,11 +488,19 @@ BEGIN
     GET DIAGNOSTICS v_purged_count = ROW_COUNT;
 
     -- 4. Record audit trail
-    INSERT INTO public.audit_logs (actor, role, action, target_id, details)
+    INSERT INTO public.audit_events (
+        actor_id,
+        actor_role,
+        action,
+        target_type,
+        target_id,
+        details
+    )
     VALUES (
-        p_actor_id::text,
+        COALESCE(p_actor_id, auth.uid()),
         'staff',
         'MIGRATION_RAW_CONTENT_PURGED',
+        'migration_batch',
         v_batch.batch_code,
         'Purged raw conversation content for ' || v_purged_count || ' staged records in batch ' || v_batch.batch_code
     );

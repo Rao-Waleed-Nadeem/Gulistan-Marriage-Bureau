@@ -33,11 +33,32 @@ test('Migration 00007 integrates with Supabase-managed private Storage without m
   assert.match(sql, /PRIVATE/i, 'Must require a private candidate-photos bucket');
   assert.match(sql, /Storage policy interface/i, 'Must document supported Storage policy configuration');
 
-  // Never attempt privileged DDL, grants or direct DML on managed Storage tables.
-  assert.doesNotMatch(sql, /ALTER\s+TABLE\s+storage\.(?:objects|buckets)/i);
-  assert.doesNotMatch(sql, /CREATE\s+TABLE\s+storage\./i);
-  assert.doesNotMatch(sql, /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+storage\.(?:objects|buckets)/i);
-  assert.doesNotMatch(sql, /GRANT\s+.*\s+ON\s+storage\./i);
+  // Remove SQL comments before checking for prohibited Storage mutations.
+  const executableSql = sql
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/--[^\r\n]*/g, '');
+
+  // Never attempt privileged DDL, grants or direct DML
+  // on Supabase-managed Storage tables.
+  assert.doesNotMatch(
+    executableSql,
+    /ALTER\s+TABLE\s+storage\.(?:objects|buckets)/i
+  );
+
+  assert.doesNotMatch(
+    executableSql,
+    /CREATE\s+TABLE\s+storage\./i
+  );
+
+  assert.doesNotMatch(
+    executableSql,
+    /(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+storage\.(?:objects|buckets)/i
+  );
+
+  assert.doesNotMatch(
+    executableSql,
+    /GRANT\s+.*\s+ON\s+storage\./i
+  );
 });
 
 test('Migration 00007 enhances share_grants schema with match_case_id and snapshot (P0-08, P1-27)', () => {
@@ -96,6 +117,10 @@ test('Migration 00007 defines server-side RPC functions for share grants and pri
     sql,
     /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.execute_candidate_privacy_erasure/i,
     'Must define execute_candidate_privacy_erasure RPC'
+  );
+  assert.ok(
+    !sql.includes('consent_photo_sharing') && sql.includes('is_granted = FALSE'),
+    'execute_candidate_privacy_erasure must use actual candidate_consents columns (status, is_granted)'
   );
 
   // Verify SECURITY DEFINER on RPCs

@@ -108,7 +108,7 @@ BEGIN
                 'aqeedah', p.aqeedah,
                 'caste', p.caste,
                 'current_city', p.current_city,
-                'education', p.education,
+                'education', p.education_level,
                 'occupation', p.occupation,
                 'monthly_income_pkr', CASE 
                     WHEN v_is_staff THEN p.monthly_income_pkr 
@@ -157,7 +157,7 @@ BEGIN
                 'aqeedah', p.aqeedah,
                 'caste', p.caste,
                 'current_city', p.current_city,
-                'education', p.education,
+                'education', p.education_level,
                 'occupation', p.occupation,
                 'monthly_income_pkr', CASE 
                     WHEN v_is_staff THEN p.monthly_income_pkr 
