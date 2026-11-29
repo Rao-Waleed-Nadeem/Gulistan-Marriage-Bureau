@@ -1,11 +1,44 @@
-Read `backend/docs/refactor/05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md` in full.
+# NEXT PHASE — GULISTAN MARRIAGE BUREAU
 
-The previous refactoring tasks T-019 through T-030 are marked DONE, but an independent source audit has identified major implementation defects and false completion claims.
+The production Supabase database has 12 migration files, but the latest read-only verification confirms that only migrations 00001–00006 have been applied. Migrations 00007–00012 remain pending.
 
-Start with T-031 from the audit's remediation sequence. Inspect the latest main branch and actual code before changing anything.
+### Instructions
 
-Implement exactly one task per run. Preserve the existing SRS, business logic, UI, architecture, source field meanings, and approved decisions. Do not silently change requirements.
+1. Inspect all six pending migrations against the actual production database schema.
+2. Check dependencies, existing tables, RLS policies, triggers, functions and Supabase Storage compatibility.
+3. Confirm that applying migrations 00007–00012 will not damage existing production data.
+4. Run the existing migration deployment runner after validation.
+5. Verify all 12 migration checksums and confirm the production migration history.
+6. Do not modify previously applied migration files.
+7. Preserve the existing production project. Do not create another Supabase project.
 
-Work directly on main, without pull requests or force-pushes. Run real tests, update the task queue and documentation, and commit only after verification. Never mark simulated operations as live success.
+### After database deployment
 
-Stop and document any owner-only action, missing credential, legal decision or production approval required. After completing one task, report the next task and wait for the next run.
+Begin a comprehensive application integration audit against the original SRS and Project Bible.
+
+Prioritize:
+
+- Real Supabase authentication.
+- Persistent profile CRUD.
+- Private photo storage.
+- Server-side authorization and RLS.
+- Consent and privacy workflows.
+- Real database security tests.
+- Matching and Nadeem's approval workflow.
+- Customer portal.
+- External matchmaker management.
+- Finance and CRM.
+
+For every feature, report:
+
+- Implemented and verified.
+- Partially implemented.
+- Missing.
+- Defective.
+- Not independently verified.
+
+Do not replace real functionality with mock implementations.
+
+Do not declare production readiness merely because automated tests pass.
+
+Work in small, verifiable stages. Preserve all existing customer data and approved business requirements.
