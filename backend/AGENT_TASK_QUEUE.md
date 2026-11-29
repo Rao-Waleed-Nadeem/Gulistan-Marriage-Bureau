@@ -906,7 +906,7 @@ The historical T-001–T-040 completion records are retained as history. They do
 - [ ] Migration checksum/history and deployed staging version are recorded where environment access exists.
 
 ### T-042 — Prevent audit-event actor-role forgery (GMB-SEC-02)
-**Status:** BLOCKED  
+**Status:** READY  
 **Priority:** P0  
 **Dependencies:** T-041  
 **Scope:** Remove the authenticated user's ability to directly insert arbitrary audit rows or otherwise bind every actor-controlled field to trusted database identity and role.
@@ -927,7 +927,7 @@ The historical T-001–T-040 completion records are retained as history. They do
 - [ ] Real PostgreSQL negative tests pass.
 
 ### T-043 — Bind share grants to persisted Nadeem approval (GMB-SEC-03)
-**Status:** BLOCKED  
+**Status:** READY  
 **Priority:** P0  
 **Dependencies:** T-041, T-042  
 **Scope:** Harden share-grant issuance so the client cannot self-approve fields or snapshots. Derive the pair, latest evaluation, Nadeem approval, recipient and permitted disclosure from persisted trusted records.
@@ -949,7 +949,7 @@ The historical T-001–T-040 completion records are retained as history. They do
 - [ ] Real database security tests pass.
 
 ### T-044 — Reproducible private Storage policies and live verification (GMB-STOR-01)
-**Status:** BLOCKED  
+**Status:** READY  
 **Priority:** P0  
 **Dependencies:** T-043  
 **Owner prerequisites:** Authorized isolated Supabase staging project and test identities  
@@ -973,7 +973,7 @@ The historical T-001–T-040 completion records are retained as history. They do
 - [ ] No secret values or customer PII are recorded.
 
 ### T-045 — Remove hardcoded matchmaker identity and enforce UUID assignment (GMB-PROF-02)
-**Status:** BLOCKED  
+**Status:** READY  
 **Priority:** P1  
 **Dependencies:** T-044  
 **Scope:** Correct profile creation/assignment in `ProfileWizard.tsx`, repository mapping and trusted backend path. Human labels such as `nadeem` and `usr-nadeem` must never be written into UUID columns.
@@ -986,7 +986,7 @@ The historical T-001–T-040 completion records are retained as history. They do
 - [ ] Real repository integration tests cover staff, customer and missing-session paths.
 
 ### T-046 — Fix internal-notes persistence mapping (GMB-PROF-01)
-**Status:** BLOCKED  
+**Status:** READY  
 **Priority:** P1  
 **Dependencies:** T-045  
 **Scope:** Correct `patch.notes` mapping in `frontend/src/lib/repositories.ts` to the actual database field and verify access control.
