@@ -1361,3 +1361,270 @@ test('ProfileRepository (T-045 / GMB-PROF-02): enforces verified staff UUID assi
     resetRepositoriesForTesting();
   }
 });
+
+test('ProfileRepository: updateProfileDetails maps internalNotes to internal_notes, preserves unrelated fields, and blocks customer access (T-046 / GMB-PROF-01)', async () => {
+  const staffUuid = '11111111-1111-4111-8111-111111111111';
+  const customerUuid = '44444444-4444-4444-8444-444444444444';
+  const profileUuid = '66666666-6666-4666-8666-666666666666';
+
+  const here = dirname(fileURLToPath(import.meta.url));
+  const repoSrc = readFileSync(join(here, './repositories.ts'), 'utf8');
+  assert.doesNotMatch(repoSrc, /\bpatch\.notes\b/, 'repositories.ts must not reference nonexistent column patch.notes');
+  assert.match(repoSrc, /patch\.internal_notes\s*=/, 'repositories.ts must map internalNotes to patch.internal_notes');
+
+  const backendStaffSession: AuthSession = {
+    user: { id: staffUuid, email: 'nadeem@example.invalid', displayName: 'Nadeem Ahmed', role: 'nadeem', preferredLanguage: 'ur' },
+    role: 'nadeem',
+    token: 'jwt-staff',
+    expiresAt: Date.now() + 3600000,
+    isAuthenticated: true,
+  };
+  const backendCustomerSession: AuthSession = {
+    user: { id: customerUuid, email: 'cust@example.invalid', displayName: 'Family User', role: 'customer', preferredLanguage: 'en' },
+    role: 'customer',
+    token: 'jwt-customer',
+    expiresAt: Date.now() + 3600000,
+    isAuthenticated: true,
+  };
+
+  // 1. Demo mode preserves unrelated fields cleanly when only internalNotes changes (or undefined props passed)
+  resetRepositoriesForTesting();
+  const initialDemo = await profileRepository.findById('GLS-401', staffSession);
+  assert.ok(initialDemo);
+  const originalCaste = initialDemo.caste;
+  const originalEducation = initialDemo.education;
+  const demoUpdated = await profileRepository.updateProfileDetails(
+    'GLS-401',
+    { internalNotes: '  Updated demo note T-046  ', caste: undefined },
+    staffSession
+  );
+  assert.equal(demoUpdated.internalNotes, 'Updated demo note T-046');
+  assert.equal(demoUpdated.caste, originalCaste, 'Undefined fields must not clobber existing values');
+  assert.equal(demoUpdated.education, originalEducation);
+
+  // Customer cannot call updateProfileDetails even in demo mode
+  await assert.rejects(
+    () => profileRepository.updateProfileDetails('GLS-401', { internalNotes: 'Tamper' }, customerSession),
+    /UNAUTHORIZED/
+  );
+
+  // 2. Backend mode RPC & explicit safe column projection checks
+  const rpcCalls: Array<{ fn: string; params: Record<string, any> }> = [];
+  const selectQueries: string[] = [];
+  const fallbackUpdates: Array<Record<string, any>> = [];
+  let dbState: ProfileRow = {
+    id: profileUuid,
+    reference_code: 'GLS-T46',
+    full_name: 'Sadia Synthetic T046',
+    display_name: 'Sadia S.',
+    gender: 'female',
+    age: 26,
+    dob: null,
+    height_inches: 64,
+    height_display: "5'4\"",
+    marital_status: 'never_married',
+    religion: 'Islam',
+    aqeedah: 'Sunni',
+    caste: 'Arain',
+    sub_caste: null,
+    education_level: 'MS',
+    education_field: 'Economics',
+    occupation: 'Lecturer',
+    job_title: 'Lecturer',
+    company_or_sector: 'University',
+    monthly_income_pkr: 195000,
+    hometown: 'Lahore',
+    current_city: 'Lahore',
+    residence_area: 'Model Town',
+    status: 'active',
+    source: 'walk_in',
+    assigned_matchmaker_id: staffUuid,
+    contact_person: 'Father',
+    contact_phone: '+92 300 4600001',
+    contact_email: 'sadia.t046@example.invalid',
+    preferred_contact_method: 'whatsapp',
+    photo_permission_granted: false,
+    representative_consent_certified: true,
+    internal_notes: 'Initial note',
+    created_by: staffUuid,
+    account_id: customerUuid,
+    created_at: '2026-11-30T00:00:00Z',
+    updated_at: '2026-11-30T00:00:00Z',
+  };
+
+  let simulateMissingUpdateRpc = false;
+  let simulateAuthErrorOnRpc = false;
+
+  function withoutInternalNotes(row: ProfileRow): Record<string, any> {
+    const copy: Record<string, any> = { ...row };
+    delete copy.internal_notes;
+    return copy;
+  }
+
+  const mockBackendClient = {
+    rpc: async (fn: string, params: Record<string, any>) => {
+      rpcCalls.push({ fn, params });
+      if (fn === 'update_profile_details') {
+        if (simulateAuthErrorOnRpc) {
+          return { data: null, error: { code: '42501', message: 'UNAUTHORIZED' } };
+        }
+        if (simulateMissingUpdateRpc) {
+          return { data: null, error: { code: 'PGRST202', message: 'Could not find the function public.update_profile_details' } };
+        }
+        const updates = params.p_updates || {};
+        assert.equal('notes' in updates, false, 'RPC patch must never contain wrong notes key');
+        dbState = {
+          ...dbState,
+          ...(updates.caste !== undefined ? { caste: updates.caste } : {}),
+          ...(updates.education_level !== undefined ? { education_level: updates.education_level } : {}),
+          ...(updates.occupation !== undefined ? { occupation: updates.occupation } : {}),
+          ...(updates.contact_phone !== undefined ? { contact_phone: updates.contact_phone } : {}),
+          ...(Object.prototype.hasOwnProperty.call(updates, 'internal_notes') ? { internal_notes: updates.internal_notes } : {}),
+          updated_at: updates.updated_at || dbState.updated_at,
+        };
+        return { data: { ...dbState }, error: null };
+      }
+      if (fn === 'get_staff_profile_internal_notes') {
+        return {
+          data: [{ profile_id: dbState.id, internal_notes: dbState.internal_notes }],
+          error: null,
+        };
+      }
+      return { data: null, error: { code: 'PGRST202', message: `Unknown RPC ${fn}` } };
+    },
+    from: (table: string) => {
+      assert.equal(table, 'profiles');
+      return {
+        select: (cols: string) => {
+          selectQueries.push(cols);
+          assert.equal(/\*/.test(cols.replace(/\(\*\)/g, '')), false, 'Must not issue bare wildcard * SELECT on profiles');
+          assert.equal(/\binternal_notes\b/.test(cols), false, 'Direct SELECT on profiles must exclude internal_notes column');
+          const rowPayload = {
+            ...withoutInternalNotes(dbState),
+            profile_preferences: [],
+            profile_siblings: [],
+            profile_property_details: [],
+            profile_photos: [],
+          };
+          const chain: any = {
+            eq: () => chain,
+            or: () => chain,
+            order: () => chain,
+            limit: () => chain,
+            single: async () => ({ data: rowPayload, error: null }),
+            maybeSingle: async () => ({ data: rowPayload, error: null }),
+          };
+          return chain;
+        },
+        update: (patch: Record<string, any>) => {
+          fallbackUpdates.push(patch);
+          assert.equal('notes' in patch, false, 'Fallback update must never write patch.notes');
+          if (Object.prototype.hasOwnProperty.call(patch, 'internal_notes')) {
+            dbState = { ...dbState, internal_notes: patch.internal_notes };
+          }
+          return {
+            eq: () => ({
+              select: (cols: string) => {
+                selectQueries.push(cols);
+                return {
+                  single: async () => ({ data: withoutInternalNotes(dbState), error: null }),
+                };
+              },
+            }),
+          };
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+
+  try {
+    setClientConfigForTesting({
+      VITE_SUPABASE_URL: 'https://staging.example.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'synthetic-unit-test-public-key',
+      VITE_APP_ENV: 'staging',
+      VITE_USE_MOCK_DATA: 'false',
+    });
+    setSupabaseClientForTesting(mockBackendClient);
+
+    // A. Staff updates internalNotes via RPC: maps to internal_notes & leaves unrelated fields unchanged
+    const updatedViaRpc = await profileRepository.updateProfileDetails(
+      profileUuid,
+      { internalNotes: '  Verified family references via phone.  ' },
+      backendStaffSession
+    );
+    assert.equal(updatedViaRpc.internalNotes, 'Verified family references via phone.');
+    assert.equal(updatedViaRpc.fullName, 'Sadia Synthetic T046');
+    assert.equal(updatedViaRpc.caste, 'Arain');
+    assert.equal(updatedViaRpc.education, 'MS');
+    assert.equal(updatedViaRpc.monthlyIncomePKR, 195000);
+    assert.equal(rpcCalls[0].params.p_updates.internal_notes, 'Verified family references via phone.');
+
+    // B. Staff reads profile via findById: hydrates internalNotes via staff RPC without direct column leak
+    const readBackStaff = await profileRepository.findById(profileUuid, backendStaffSession);
+    assert.ok(readBackStaff);
+    assert.equal(readBackStaff.internalNotes, 'Verified family references via phone.');
+
+    // C. Customer reading own profile via findOwnProfile / findById NEVER queries get_staff_profile_internal_notes & receives undefined
+    const rpcCountBeforeCustomer = rpcCalls.length;
+    const customerOwn = await profileRepository.findOwnProfile(backendCustomerSession);
+    assert.ok(customerOwn);
+    assert.equal(customerOwn.internalNotes, undefined);
+    assert.equal(rpcCalls.length, rpcCountBeforeCustomer, 'Customer path must never invoke staff notes RPC');
+
+    const customerById = await profileRepository.findById(profileUuid, backendCustomerSession);
+    assert.ok(customerById);
+    assert.equal(customerById.internalNotes, undefined);
+
+    // D. Customer cannot submit internalNotes via create() or call updateProfileDetails()
+    await assert.rejects(
+      () => profileRepository.create({
+        fullName: 'Cust Note Forger',
+        gender: 'female',
+        age: 23,
+        maritalStatus: 'never_married',
+        religion: 'Islam',
+        aqeedah: 'Sunni',
+        caste: 'Sheikh',
+        education: 'BS',
+        educationField: 'CS',
+        occupation: 'Analyst',
+        jobTitle: 'Analyst',
+        hometown: 'Lahore',
+        currentCity: 'Lahore',
+        residenceArea: 'DHA',
+        contactPerson: 'Self',
+        contactPhone: '+92 300 4600099',
+        representativeConsentCertified: true,
+        internalNotes: 'Attempted customer injection',
+      }, backendCustomerSession),
+      /UNAUTHORIZED_INTERNAL_NOTES/
+    );
+    await assert.rejects(
+      () => profileRepository.updateProfileDetails(profileUuid, { internalNotes: 'Customer tamper' }, backendCustomerSession),
+      /UNAUTHORIZED/
+    );
+
+    // E. Fallback direct table update (when RPC missing in mock) maps patch.internal_notes accurately & clears empty notes to null
+    simulateMissingUpdateRpc = true;
+    const clearedFallback = await profileRepository.updateProfileDetails(
+      'GLS-T46',
+      { internalNotes: '   ' },
+      backendStaffSession
+    );
+    assert.equal(clearedFallback.internalNotes, undefined);
+    assert.equal(fallbackUpdates[0].internal_notes, null);
+    assert.equal('notes' in fallbackUpdates[0], false);
+
+    // F. Real authorization rejection from RPC must throw and never fall back
+    simulateMissingUpdateRpc = false;
+    simulateAuthErrorOnRpc = true;
+    await assert.rejects(
+      () => profileRepository.updateProfileDetails(profileUuid, { internalNotes: 'Should fail' }, backendStaffSession),
+      /DATABASE_ERROR.*UNAUTHORIZED/
+    );
+  } finally {
+    resetSupabaseClientForTesting();
+    resetClientConfigForTesting();
+    resetRepositoriesForTesting();
+  }
+});

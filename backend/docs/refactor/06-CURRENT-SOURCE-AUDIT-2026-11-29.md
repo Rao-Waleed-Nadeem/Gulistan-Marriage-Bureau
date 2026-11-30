@@ -142,6 +142,12 @@ The repository update mapper assigns `patch.notes = updates.internalNotes`, whil
 
 **Required remediation:** Map to the real column, add repository integration coverage for update/read round-trip, and verify staff-only authorization for internal notes.
 
+**Remediation Update (`T-046` / 2026-11-30):**
+- **Status:** Remediated across repository, UI guards, and PostgreSQL column privileges/triggers/RPCs (`frontend/src/lib/repositories.ts`, `frontend/src/features/matchmaker/ProfileWizard.tsx`, `frontend/src/components/ui/ProfileDetailModal.tsx`, `backend/migrations/00018_protect_internal_notes_staff_only.sql`, `00019_revoke_excess_profiles_privileges.sql`, `00020_allow_postgres_owner_in_notes_trigger.sql`).
+- **Evidence:**
+  - `Observed in source` & `Reproduced by automated test`: `ProfileRepositoryImpl.updateProfileDetails()` replaces `patch.notes` with `patch.internal_notes` (zero `any`, whitespace normalized/cleared to `null`), calls hardened `update_profile_details` RPC (preserving all unrelated fields), replaces wildcard `*` profile selects with `PROFILE_SAFE_SELECT_COLUMNS` excluding `internal_notes`, hydrates staff internal notes via `get_staff_profile_internal_notes` / `search_profiles_paginated`, blocks customer `create` internal-note injection, and `ProfileWizard.tsx`/`ProfileDetailModal.tsx` fail closed (`201/201` frontend tests passing, `tsc --noEmit` 0 errors, `vite build` clean).
+  - `Verified against live staging`: Migrations `00018`–`00020` applied transactionally and verified `20/20` read-only via `--verify-only` (`pendingCount: 0`); `backend/tests/t046_internal_notes.test.js` (`4/4` passing, `0` skipped) and `npm --prefix backend test` (`208/208` passing, `0` skipped) verified column-level `internal_notes` read/write revocation, trigger enforcement (`42501`), staff create/update/read round-trips preserving unrelated fields, customer/roleless/suspended-staff/`anon` denials across live PostgreSQL and live PostgREST HTTP. Overall repository release verdict remains `NOT RELEASE-READY` until remaining operational P1/P2 release gates (live 100k DB benchmark, PITR restore drill, verified contact config, `OPEN-015` policy decision, owner acceptance) are completed.
+
 ### GMB-PROF-02 — Matchmaker identity has hardcoded and non-UUID fallback values
 
 **Severity:** P1 data-integrity risk  

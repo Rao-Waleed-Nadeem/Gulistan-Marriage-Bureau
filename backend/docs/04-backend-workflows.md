@@ -62,6 +62,7 @@ Do not allow arbitrary status updates. Every transition records actor, timestamp
 - Validate all server-side input and use database constraints.
 - If a likely duplicate is detected, flag it for human review; do not automatically merge or delete.
 - Preserve relevant change history without duplicating the entire sensitive profile in audit logs.
+- Under `T-046` (`GMB-PROF-01`), `ProfileRepositoryImpl.updateProfileDetails()` maps `updates.internalNotes` strictly to `internal_notes` and invokes active-staff RPC `public.update_profile_details(p_profile_id, p_updates)` (`update_profile_details` updates only permitted fields present in `p_updates`, leaving unrelated profile fields unchanged). Direct client queries use explicit non-sensitive column selection (`PROFILE_SAFE_SELECT_COLUMNS`) while staff internal notes hydrate strictly via `public.get_staff_profile_internal_notes()` and `public.search_profiles_paginated()`.
 
 ## 4.4 Search
 

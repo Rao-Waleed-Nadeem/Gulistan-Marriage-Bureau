@@ -258,7 +258,9 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
       preferredContactMethod: formData.preferredContactMethod || 'whatsapp',
       createdAt: new Date().toISOString().split('T')[0],
       updatedAt: new Date().toISOString().split('T')[0],
-      internalNotes: 'New profile registered via intake workflow. Initial phone verification pending.',
+      internalNotes: isStaffSession
+        ? formData.internalNotes?.trim() || 'New profile registered via intake workflow. Initial phone verification pending.'
+        : undefined,
     };
 
     onSaveProfile(finalProfile);

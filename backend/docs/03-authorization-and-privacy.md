@@ -88,6 +88,8 @@ Under Migration `00016` (`T-044` / `GMB-STOR-01`), `storage.objects` access for 
 
 Under Migration `00017` (`T-045` / `GMB-PROF-02`), `public.create_profile_bundle()` (`SECURITY DEFINER SET search_path = public, pg_temp`, revoked from `PUBLIC`/`anon`) and `public.profiles` RLS policies (`profiles_customer_insert`, `profiles_customer_update`, `profiles_staff_insert`, `profiles_staff_update`) reject non-UUID matchmaker strings (`'nadeem'`, `'usr-nadeem'`, `GLS-*`), forbid customer self-assignment of `assigned_matchmaker_id` (`NULL` enforced), derive `assigned_matchmaker_id` from `auth.uid()` when omitted by active staff, and require active staff membership in `public.user_roles`/`public.user_profiles` via `public.validate_assigned_matchmaker_uuid()`.
 
+Under Migrations `00018`–`00020` (`T-046` / `GMB-PROF-01`), table-wide `authenticated`, `anon`, and `PUBLIC` privileges on `public.profiles` are revoked and replaced with column-scoped `SELECT`, `INSERT`, and `UPDATE` grants excluding staff-only `internal_notes` (eliminating direct `SELECT *`, `SELECT internal_notes`, `INSERT`/`UPDATE internal_notes`, `DELETE`, `REFERENCES`, `TRIGGER`, and residual default table writes), backed by `SECURITY INVOKER` trigger `trg_guard_profiles_internal_notes` (`42501`), hardened `profiles_customer_insert` (`AND internal_notes IS NULL`), and `SECURITY DEFINER` staff-only RPCs `public.update_profile_details()` and `public.get_staff_profile_internal_notes()` alongside staff-only `public.search_profiles_paginated()`.
+
 ## 3.8 Threats to test
 
 - Customer changes request body to use another profile ID.

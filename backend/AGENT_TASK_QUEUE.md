@@ -1002,15 +1002,20 @@ The historical T-001–T-040 completion records are retained as history. They do
 - **Verified checks:** Added `backend/tests/t045_matchmaker_uuid.test.js` (`4/4` passing, `0` skipped covering offline contracts, rolled-back live SQL RLS/RPC across all roles, and live PostgREST HTTP `create_profile_bundle`) plus backend-mode repository & mapper unit tests (`repositories.test.ts`, `profiles.test.ts`). Verified `npm --prefix backend run migrate:validate` (`17`), `deploy-migrations.js --verify-only` (`17/17`, `0` pending), `npm --prefix backend test` (**`204/204` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run lint` (`0` errors), `npm --prefix frontend test` (**`200/200` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run build` (`vite v8.3.5` PASS), live & demo `smoke-test.js`, and zero leftover staging residue. Committed directly to `main`, unblocking `T-046`.
 
 ### T-046 — Fix internal-notes persistence mapping (GMB-PROF-01)
-**Status:** READY  
+**Status:** DONE  
 **Priority:** P1  
 **Dependencies:** T-045  
 **Scope:** Correct `patch.notes` mapping in `frontend/src/lib/repositories.ts` to the actual database field and verify access control.
 
 **Acceptance criteria**
-- [ ] Internal notes map to the actual `internal_notes` column.
-- [ ] Create/update/read round-trip passes against PostgreSQL.
-- [ ] Customer cannot read or modify staff-only internal notes.
-- [ ] Existing unrelated profile fields remain unchanged.
-- [ ] Frontend/backend tests and typecheck pass.
+- [x] Internal notes map to the actual `internal_notes` column.
+- [x] Create/update/read round-trip passes against PostgreSQL.
+- [x] Customer cannot read or modify staff-only internal notes.
+- [x] Existing unrelated profile fields remain unchanged.
+- [x] Frontend/backend tests and typecheck pass.
+
+**Completion record:** Completed on 2026-11-30.
+- **Database hardening (`backend/migrations/00018_protect_internal_notes_staff_only.sql`, `00019_revoke_excess_profiles_privileges.sql`, `00020_allow_postgres_owner_in_notes_trigger.sql`):** Applied sequentially to live staging PostgreSQL (`00018` SHA-256 `d70d04dfb2cd796dc8ef39dc1750da686d2848a7723003e03ba285103b91f276`, `00019` SHA-256 `d7b948fc4305236cfdac4b4485adf546c325f74c293e210caacd631baaae5e3b`, `00020` SHA-256 `e55f49929f7b58b52ff9704c273bc5c869f046723164139b8c75956961d7abaa`; verified `20/20` read-only via `--verify-only` with `0` pending). Revoked table-wide default `PUBLIC`, `anon`, and `authenticated` privileges on `public.profiles`, granting column-scoped `SELECT`/`INSERT`/`UPDATE` strictly excluding `internal_notes` (`service_role` retains `ALL`); added `SECURITY INVOKER` trigger `trg_guard_profiles_internal_notes` (`guard_profiles_internal_notes_mutation()`) rejecting non-staff `internal_notes` writes (`42501`); added `AND internal_notes IS NULL` to `profiles_customer_insert`; added `SECURITY DEFINER SET search_path = public, pg_temp` RPCs `public.update_profile_details(TEXT, JSONB)` and `public.get_staff_profile_internal_notes(UUID[])` restricted to active `matchmaker`/`admin`/`service_role`; hardened `public.create_profile_bundle` against customer `internal_notes` injection (`42501 UNAUTHORIZED_INTERNAL_NOTES`); and exposed `internal_notes` strictly inside staff-only `public.search_profiles_paginated`.
+- **Frontend & Repository remediation (`repositories.ts`, `ProfileWizard.tsx`, `ProfileDetailModal.tsx`):** Fixed `patch.notes` -> `patch.internal_notes` in `ProfileRepositoryImpl.updateProfileDetails()` (zero `any`, whitespace normalized/cleared cleanly to `null`), routed backend updates through `public.update_profile_details` preserving unrelated fields in both backend and demo modes, replaced `*` selects on `profiles` with explicit non-sensitive column list `PROFILE_SAFE_SELECT_COLUMNS`, hydrated staff internal notes cleanly via `get_staff_profile_internal_notes` / `search_profiles_paginated`, rejected customer `create()` internal-note payloads, restricted `ProfileWizard.tsx` default `internalNotes` to staff sessions only, and defaulted `ProfileDetailModal.tsx` `showInternalNotes = false`.
+- **Verified checks:** Added `backend/tests/t046_internal_notes.test.js` (`4/4` passing, `0` skipped covering migration/source contracts, live PostgreSQL role-switched privileges/trigger/RPCs across `anon`, roleless user, `suspended staff`, `customer A/B`, `matchmaker`, `admin`, and live PostgREST HTTP round-trip/denials) plus unit & mock-backend tests in `frontend/src/lib/repositories.test.ts` and updated migration counts (`20`) in `deploy_migrations.test.js` / `tooling.test.js`. Verified `npm --prefix backend run migrate:validate` (`20`), `deploy-migrations.js --verify-only` (`20/20`, `0` pending), `npm --prefix backend test` (**`208/208` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run lint` (`0` errors), `npm --prefix frontend test` (**`201/201` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run build` (`vite v8.3.5` PASS), live & demo `smoke-test.js`, zero leftover staging residue, and clean `graphify update .`.
 

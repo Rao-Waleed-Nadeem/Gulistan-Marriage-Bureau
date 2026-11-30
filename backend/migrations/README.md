@@ -417,6 +417,30 @@ Safety and atomicity guarantees enforced by `backend/scripts/deploy-migrations.j
 * **Rollback Procedure:**
   Do not restore `00006` unvalidated `(p_profile->>'assigned_matchmaker_id')::UUID` casting or unpinned `SECURITY DEFINER` search_path; reverting reopens `GMB-PROF-02`.
 
+### `00018_protect_internal_notes_staff_only.sql`
+* **Status:** Implemented under Task `T-046` (`GMB-PROF-01`). Applied and checksum-verified on configured staging PostgreSQL (`d70d04dfb2cd796dc8ef39dc1750da686d2848a7723003e03ba285103b91f276`).
+* **Scope:**
+  * Revokes direct `SELECT`, `INSERT`, and `UPDATE` table privileges on `public.profiles` from `authenticated` and grants column-scoped `SELECT`, `INSERT`, and `UPDATE` strictly on the 36 non-`internal_notes` columns (`service_role` retains `ALL`).
+  * Hardens `profiles_customer_insert` with `AND internal_notes IS NULL` and adds `trg_guard_profiles_internal_notes` (`public.guard_profiles_internal_notes_mutation()`).
+  * Adds `SECURITY DEFINER SET search_path = public, pg_temp` RPCs `public.update_profile_details(TEXT, JSONB)` and `public.get_staff_profile_internal_notes(UUID[])` (revoked from `PUBLIC`, `anon`; granted to active `matchmaker`/`admin`/`service_role`), updates `public.create_profile_bundle` to reject customer `internal_notes` payloads (`42501 UNAUTHORIZED_INTERNAL_NOTES`) and omit `internal_notes` from customer responses, and includes `internal_notes` in staff-only `public.search_profiles_paginated`.
+* **Rollback Procedure:**
+  Do not re-grant `SELECT`/`INSERT`/`UPDATE` on `profiles.internal_notes` to `authenticated` clients without preserving per-role database isolation; doing so reopens customer `internal_notes` disclosure/tampering (`GMB-PROF-01`).
+
+### `00019_revoke_excess_profiles_privileges.sql`
+* **Status:** Implemented under Task `T-046` (`GMB-PROF-01`). Applied and checksum-verified on configured staging PostgreSQL (`d7b948fc4305236cfdac4b4485adf546c325f74c293e210caacd631baaae5e3b`).
+* **Scope:**
+  * Revokes residual default table-wide privileges (`DELETE`, `REFERENCES`, `TRIGGER`, `TRUNCATE`) on `public.profiles` from `PUBLIC`, `anon`, and `authenticated` (`REVOKE ALL ON TABLE public.profiles FROM PUBLIC, anon, authenticated;`) and re-applies the 36-column `SELECT`/`INSERT`/`UPDATE` grants from `00018` (`GRANT ALL` retained for `service_role`).
+* **Rollback Procedure:**
+  Do not restore broad table-wide grants on `public.profiles` for `authenticated` or `anon`.
+
+### `00020_allow_postgres_owner_in_notes_trigger.sql`
+* **Status:** Implemented under Task `T-046` (`GMB-PROF-01`). Applied and checksum-verified on configured staging PostgreSQL (`e55f49929f7b58b52ff9704c273bc5c869f046723164139b8c75956961d7abaa`).
+* **Scope:**
+  * Updates `public.guard_profiles_internal_notes_mutation()` to `SECURITY INVOKER SET search_path = public, pg_temp` while keeping `EXECUTE` revoked from `PUBLIC`, `anon`, and `authenticated`, permitting privileged DB owner/service connections and `postgres`-owned `SECURITY DEFINER` RPCs while rejecting non-staff `authenticated`/`anon` `internal_notes` mutations with `42501`.
+* **Rollback Procedure:**
+  Do not revert trigger security mode in a way that blocks table-owner migrations or re-allows non-staff `internal_notes` writes.
+
+
 
 
 

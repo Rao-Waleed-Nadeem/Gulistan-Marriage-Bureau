@@ -443,6 +443,132 @@ export function resetRepositoriesForTesting(): void {
 // Profile Repository Implementation
 // =============================================================================
 
+const PROFILE_SAFE_SELECT_COLUMNS = [
+  'id',
+  'reference_code',
+  'full_name',
+  'display_name',
+  'gender',
+  'age',
+  'dob',
+  'height_inches',
+  'height_display',
+  'marital_status',
+  'religion',
+  'aqeedah',
+  'caste',
+  'sub_caste',
+  'education_level',
+  'education_field',
+  'occupation',
+  'job_title',
+  'company_or_sector',
+  'monthly_income_pkr',
+  'hometown',
+  'current_city',
+  'residence_area',
+  'status',
+  'source',
+  'assigned_matchmaker_id',
+  'contact_person',
+  'contact_phone',
+  'contact_email',
+  'preferred_contact_method',
+  'photo_permission_granted',
+  'representative_consent_certified',
+  'created_by',
+  'account_id',
+  'created_at',
+  'updated_at',
+].join(', ');
+
+const PROFILE_WITH_RELATIONS_SELECT = `${PROFILE_SAFE_SELECT_COLUMNS}, profile_preferences (*), profile_siblings (*), profile_property_details (*), profile_photos (*)`;
+
+type ProfileWithRelationsRow = Omit<ProfileRow, 'internal_notes'> & {
+  internal_notes?: string | null;
+  profile_preferences?: ProfilePreferencesRow[];
+  profile_siblings?: ProfileSiblingRow[];
+  profile_property_details?: ProfilePropertyRow[];
+  profile_photos?: Array<{ storage_path?: string | null }>;
+};
+
+type ProfileUpdatePatch = Partial<
+  Pick<ProfileRow, 'caste' | 'education_level' | 'occupation' | 'internal_notes' | 'contact_phone'>
+> & {
+  updated_at: string;
+};
+
+interface RpcErrorLike {
+  code?: string | null;
+  message?: string | null;
+}
+
+function isMissingRpcError(err: RpcErrorLike | null | undefined): boolean {
+  if (!err) return false;
+  return (
+    err.code === '42883' ||
+    err.code === 'PGRST202' ||
+    /could not find the function/i.test(err.message || '')
+  );
+}
+
+async function fetchStaffInternalNotesMap(
+  client: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  profileIds: string[]
+): Promise<Map<string, string | null>> {
+  const uniqueIds = Array.from(new Set(profileIds.filter((id) => isCanonicalUuid(id))));
+  const notesMap = new Map<string, string | null>();
+  if (uniqueIds.length === 0) return notesMap;
+
+  const { data, error } = await client.rpc('get_staff_profile_internal_notes', {
+    p_profile_ids: uniqueIds,
+  });
+
+  if (error) {
+    if (isMissingRpcError(error)) {
+      return notesMap;
+    }
+    throw new Error(`DATABASE_ERROR: ${error.message}`);
+  }
+
+  if (Array.isArray(data)) {
+    for (const entry of data as Array<{ profile_id?: string; internal_notes?: string | null }>) {
+      if (entry?.profile_id) {
+        notesMap.set(entry.profile_id, entry.internal_notes ?? null);
+      }
+    }
+  }
+  return notesMap;
+}
+
+async function hydrateProfileRowDTO(
+  client: NonNullable<ReturnType<typeof getSupabaseClient>>,
+  rawRow: ProfileWithRelationsRow,
+  isStaff: boolean,
+  preloadedNotesMap?: Map<string, string | null>
+): Promise<ProfileRecord> {
+  let staffInternalNotes: string | null = null;
+  if (isStaff && rawRow.id) {
+    const notesMap = preloadedNotesMap ?? (await fetchStaffInternalNotesMap(client, [rawRow.id]));
+    staffInternalNotes = notesMap.has(rawRow.id)
+      ? (notesMap.get(rawRow.id) ?? null)
+      : (rawRow.internal_notes ?? null);
+  }
+
+  const row: ProfileRow = {
+    ...(rawRow as unknown as ProfileRow),
+    internal_notes: isStaff ? staffInternalNotes : null,
+  };
+  const rawPath = rawRow.profile_photos?.[0]?.storage_path || '';
+  const photoUrl = rawPath ? await resolveCandidatePhotoUrl(rawPath) : '';
+  return profileRowToDTO(row, {
+    preferences: rawRow.profile_preferences?.[0] || undefined,
+    siblings: rawRow.profile_siblings || [],
+    property: rawRow.profile_property_details?.[0] || undefined,
+    photoUrl,
+  });
+}
+
 class ProfileRepositoryImpl implements IProfileRepository {
   async findById(id: string, session: AuthSession | null): Promise<ProfileRecord | null> {
     if (!session || !session.isAuthenticated || !session.user) {
@@ -460,13 +586,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
       const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
       const query = client
         .from('profiles')
-        .select(`
-          *,
-          profile_preferences (*),
-          profile_siblings (*),
-          profile_property_details (*),
-          profile_photos (*)
-        `);
+        .select(PROFILE_WITH_RELATIONS_SELECT);
 
       const { data, error } = await (isUUID ? query.eq('id', id) : query.eq('reference_code', id)).single();
 
@@ -476,17 +596,8 @@ class ProfileRepositoryImpl implements IProfileRepository {
       }
       if (!data) return null;
 
-      const row = data as unknown as ProfileRow;
-      const rawPath = data.profile_photos?.[0]?.storage_path || '';
-      const photoUrl = rawPath ? await resolveCandidatePhotoUrl(rawPath) : '';
-      const nested = {
-        preferences: data.profile_preferences?.[0] || undefined,
-        siblings: data.profile_siblings || [],
-        property: data.profile_property_details?.[0] || undefined,
-        photoUrl,
-      };
-
-      const dto = profileRowToDTO(row, nested);
+      const rowData = data as unknown as ProfileWithRelationsRow;
+      const dto = await hydrateProfileRowDTO(client, rowData, isStaff);
       const isOwner = Boolean(
         session.user.id === dto.accountId ||
         session.user.id === dto.createdBy ||
@@ -522,6 +633,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
 
     const config = getClientConfig();
     const viewerRole: Role = session.user.role;
+    const isStaff = canAccessRole(session, 'nadeem') || canAccessRole(session, 'admin');
     const userId = session.user.id;
 
     if (config.mode === 'backend') {
@@ -530,13 +642,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
 
       const { data, error } = await client
         .from('profiles')
-        .select(`
-          *,
-          profile_preferences (*),
-          profile_siblings (*),
-          profile_property_details (*),
-          profile_photos (*)
-        `)
+        .select(PROFILE_WITH_RELATIONS_SELECT)
         .or(`account_id.eq.${userId},created_by.eq.${userId}`)
         .order('created_at', { ascending: false })
         .limit(1)
@@ -545,15 +651,8 @@ class ProfileRepositoryImpl implements IProfileRepository {
       if (error) throw new Error(`DATABASE_ERROR: ${error.message}`);
       if (!data) return null;
 
-      const row = data as unknown as ProfileRow;
-      const rawPath = data.profile_photos?.[0]?.storage_path || '';
-      const photoUrl = rawPath ? await resolveCandidatePhotoUrl(rawPath) : '';
-      const dto = profileRowToDTO(row, {
-        preferences: data.profile_preferences?.[0] || undefined,
-        siblings: data.profile_siblings || [],
-        property: data.profile_property_details?.[0] || undefined,
-        photoUrl,
-      });
+      const rowData = data as unknown as ProfileWithRelationsRow;
+      const dto = await hydrateProfileRowDTO(client, rowData, isStaff);
 
       return sanitizeProfileForRole(dto, viewerRole, true);
     }
@@ -638,6 +737,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
               monthlyIncomePKR: row.monthly_income_pkr || 0,
               currentCity: row.current_city,
               status: row.status,
+              internalNotes: row.internal_notes || undefined,
               createdAt: row.created_at,
               updatedAt: row.created_at,
               photoUrl,
@@ -658,13 +758,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
       // Direct PostgREST query with count: 'exact' and .range() (staff-only path)
       let query = client
         .from('profiles')
-        .select(`
-          *,
-          profile_preferences (*),
-          profile_siblings (*),
-          profile_property_details (*),
-          profile_photos (*)
-        `, { count: 'exact' });
+        .select(PROFILE_WITH_RELATIONS_SELECT, { count: 'exact' });
 
       if (filters?.status && filters.status !== 'all') {
         query = query.eq('status', filters.status);
@@ -698,22 +792,17 @@ class ProfileRepositoryImpl implements IProfileRepository {
 
       const { data, count, error } = await query;
       if (error) throw new Error(`DATABASE_ERROR: ${error.message}`);
-      const rawRows = data || [];
+      const rawRows = (data || []) as unknown as ProfileWithRelationsRow[];
       const hasMore = rawRows.length > limit;
       const pageRows = hasMore ? rawRows.slice(0, limit) : rawRows;
+      const notesMap = await fetchStaffInternalNotesMap(
+        client,
+        pageRows.map((d) => d.id).filter(Boolean)
+      );
 
       const items: ProfileRecord[] = await Promise.all(
-        pageRows.map(async (d: any) => {
-          const row = d as ProfileRow;
-          const rawPath = d.profile_photos?.[0]?.storage_path || '';
-          const photoUrl = rawPath ? await resolveCandidatePhotoUrl(rawPath) : '';
-          const nested = {
-            preferences: d.profile_preferences?.[0] || undefined,
-            siblings: d.profile_siblings || [],
-            property: d.profile_property_details?.[0] || undefined,
-            photoUrl,
-          };
-          const dto = profileRowToDTO(row, nested);
+        pageRows.map(async (d) => {
+          const dto = await hydrateProfileRowDTO(client, d, true, notesMap);
           const isOwner = session?.user?.id && (
             session.user.id === dto.accountId ||
             session.user.id === dto.createdBy ||
@@ -841,13 +930,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
 
       let query = client
         .from('profiles')
-        .select(`
-          *,
-          profile_preferences (*),
-          profile_siblings (*),
-          profile_property_details (*),
-          profile_photos (*)
-        `);
+        .select(PROFILE_WITH_RELATIONS_SELECT);
 
       if (filters?.status && filters.status !== 'all') {
         query = query.eq('status', filters.status);
@@ -868,17 +951,14 @@ class ProfileRepositoryImpl implements IProfileRepository {
       if (error) throw new Error(`DATABASE_ERROR: ${error.message}`);
       if (!data) return [];
 
-      return Promise.all(data.map(async (d: any) => {
-        const row = d as ProfileRow;
-        const rawPath = d.profile_photos?.[0]?.storage_path || '';
-        const photoUrl = rawPath ? await resolveCandidatePhotoUrl(rawPath) : '';
-        const nested = {
-          preferences: d.profile_preferences?.[0] || undefined,
-          siblings: d.profile_siblings || [],
-          property: d.profile_property_details?.[0] || undefined,
-          photoUrl,
-        };
-        const dto = profileRowToDTO(row, nested);
+      const typedRows = data as unknown as ProfileWithRelationsRow[];
+      const notesMap = await fetchStaffInternalNotesMap(
+        client,
+        typedRows.map((d) => d.id).filter(Boolean)
+      );
+
+      return Promise.all(typedRows.map(async (d) => {
+        const dto = await hydrateProfileRowDTO(client, d, true, notesMap);
         const isOwner = session?.user?.id && (
           session.user.id === dto.accountId ||
           session.user.id === dto.createdBy ||
@@ -921,6 +1001,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
   async create(profileData: Partial<ProfileRecord>, session: AuthSession | null): Promise<ProfileRecord> {
     const isStaff = canAccessRole(session, 'nadeem');
     const isCustomer = !isStaff && !!(session?.isAuthenticated && session.user?.role === 'customer');
+    const viewerRole: Role = session?.isAuthenticated && session.user ? session.user.role : 'public';
 
     if (!isStaff && !isCustomer) {
       throw new Error('UNAUTHORIZED: Must be signed in as staff or verified customer to register candidate profiles.');
@@ -970,6 +1051,11 @@ class ProfileRepositoryImpl implements IProfileRepository {
             'UNAUTHORIZED_MATCHMAKER_ASSIGNMENT: Customer self-service intake cannot assign matchmaker identities.'
           );
         }
+        if (input.internalNotes !== undefined && input.internalNotes !== null && String(input.internalNotes).trim() !== '') {
+          throw new Error(
+            'UNAUTHORIZED_INTERNAL_NOTES: Customer self-service intake cannot set staff-only internal notes.'
+          );
+        }
         // Force self-service constraints for customer registration (P0-03, P0-15)
         input.status = 'pending_review';
         input.source = 'direct_web';
@@ -977,8 +1063,14 @@ class ProfileRepositoryImpl implements IProfileRepository {
         input.createdBy = sessionUserId;
         input.assignedMatchmakerId = undefined;
         input.assignedMatchmakerName = undefined;
+        input.internalNotes = undefined;
       }
     } else if (!isStaff && isCustomer) {
+      if (input.internalNotes !== undefined && input.internalNotes !== null && String(input.internalNotes).trim() !== '') {
+        throw new Error(
+          'UNAUTHORIZED_INTERNAL_NOTES: Customer self-service intake cannot set staff-only internal notes.'
+        );
+      }
       // Demo self-service constraints
       input.status = 'pending_review';
       input.source = 'direct_web';
@@ -986,6 +1078,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
       input.createdBy = session?.user?.id;
       input.assignedMatchmakerId = undefined;
       input.assignedMatchmakerName = undefined;
+      input.internalNotes = undefined;
     } else if (isStaff) {
       input.createdBy = session?.user?.id;
     }
@@ -1015,59 +1108,70 @@ class ProfileRepositoryImpl implements IProfileRepository {
       });
 
       if (!rpcError && bundleData && bundleData.profile) {
-        return profileRowToDTO(bundleData.profile as ProfileRow, {
+        const dto = profileRowToDTO(bundleData.profile as ProfileRow, {
           preferences: bundleData.preferences || undefined,
           property: bundleData.property || undefined,
           siblings: bundleData.siblings || [],
           photoUrl: input.photoUrl,
         });
+        return sanitizeProfileForRole(dto, viewerRole, true);
       }
 
-      if (rpcError) {
-        const isMissingRpc =
-          rpcError.code === '42883' ||
-          rpcError.code === 'PGRST202' ||
-          /could not find the function/i.test(rpcError.message || '');
-        if (!isMissingRpc) {
-          throw new Error(`DATABASE_ERROR: ${rpcError.message}`);
-        }
+      if (rpcError && !isMissingRpcError(rpcError)) {
+        throw new Error(`DATABASE_ERROR: ${rpcError.message}`);
       }
 
       // 2. Fallback direct write with transactional rollback when bundle RPC is unavailable
-      const { data: parentData, error: parentError } = await client.from('profiles').insert(parentRow).select().single();
-      if (parentError || !parentData) throw new Error(`DATABASE_ERROR: ${parentError?.message}`);
+      const fallbackParentRow = { ...parentRow };
+      if (!isStaff) {
+        delete fallbackParentRow.internal_notes;
+      }
+      const { data: parentData, error: parentError } = await client
+        .from('profiles')
+        .insert(fallbackParentRow)
+        .select(PROFILE_SAFE_SELECT_COLUMNS)
+        .single();
+      const insertedRow = parentData as unknown as ProfileRow | null;
+      if (parentError || !insertedRow) throw new Error(`DATABASE_ERROR: ${parentError?.message}`);
 
       try {
         if (prefRow) {
           const { error: prefErr } = await client
             .from('profile_preferences')
-            .insert({ ...prefRow, profile_id: parentData.id });
+            .insert({ ...prefRow, profile_id: insertedRow.id });
           if (prefErr) throw prefErr;
         }
 
         if (propRow) {
           const { error: propErr } = await client
             .from('profile_property_details')
-            .insert({ ...propRow, profile_id: parentData.id });
+            .insert({ ...propRow, profile_id: insertedRow.id });
           if (propErr) throw propErr;
         }
 
         if (sibRows && sibRows.length > 0) {
-          const siblingsPayload = sibRows.map((s) => ({ ...s, profile_id: parentData.id }));
+          const siblingsPayload = sibRows.map((s) => ({ ...s, profile_id: insertedRow.id }));
           const { error: sibErr } = await client.from('profile_siblings').insert(siblingsPayload);
           if (sibErr) throw sibErr;
         }
       } catch (childErr: any) {
-        await client.from('profiles').delete().eq('id', parentData.id);
+        await client.from('profiles').delete().eq('id', insertedRow.id);
         throw new Error(`TRANSACTION_FAILED: Child write failed, parent rolled back: ${childErr?.message || childErr}`);
       }
 
-      return profileRowToDTO(parentData as ProfileRow, {
-        preferences: input.preferences,
-        property: input.property,
-        siblings: input.siblings,
-        photoUrl: input.photoUrl,
-      });
+      const fallbackDto = profileRowToDTO(
+        {
+          ...insertedRow,
+          internal_notes: isStaff ? (parentRow.internal_notes ?? null) : null,
+        },
+        {
+          preferences: input.preferences,
+          property: input.property,
+          siblings: input.siblings,
+          photoUrl: input.photoUrl,
+        }
+      );
+      return sanitizeProfileForRole(fallbackDto, viewerRole, true);
     }
 
     // Demo Mode (explicitly isolated offline fixture identifiers)
@@ -1142,7 +1246,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
       // Fetch current profile to check state transition
       const { data: existing, error: fetchErr } = await client
         .from('profiles')
-        .select('*')
+        .select('id, status')
         .eq('reference_code', id)
         .single();
 
@@ -1160,10 +1264,11 @@ class ProfileRepositoryImpl implements IProfileRepository {
           updated_at: new Date().toISOString(),
         })
         .eq('reference_code', id)
-        .select()
+        .select(PROFILE_SAFE_SELECT_COLUMNS)
         .single();
 
-      if (updateErr || !updated) throw new Error(`DATABASE_ERROR: ${updateErr?.message}`);
+      const updatedRow = updated as unknown as ProfileRow | null;
+      if (updateErr || !updatedRow) throw new Error(`DATABASE_ERROR: ${updateErr?.message}`);
 
       // Record in profile_status_history
       await client.from('profile_status_history').insert({
@@ -1175,7 +1280,16 @@ class ProfileRepositoryImpl implements IProfileRepository {
         notes: `Status transitioned from ${existing.status} to ${newStatus}`,
       });
 
-      return profileRowToDTO(updated as ProfileRow);
+      const notesMap = await fetchStaffInternalNotesMap(client, [updatedRow.id]);
+      const staffNote = notesMap.has(updatedRow.id)
+        ? (notesMap.get(updatedRow.id) ?? null)
+        : (updatedRow.internal_notes ?? null);
+
+      return sanitizeProfileForRole(
+        profileRowToDTO({ ...updatedRow, internal_notes: staffNote }),
+        viewerRole,
+        false
+      );
     }
 
     // Demo Mode
@@ -1200,6 +1314,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
     if (!canAccessRole(session, 'nadeem') && !canAccessRole(session, 'admin')) {
       throw new Error('UNAUTHORIZED: Only bureau staff can update profile details.');
     }
+    const viewerRole: Role = session?.isAuthenticated && session.user ? session.user.role : 'public';
     const config = getClientConfig();
 
     if (config.mode === 'backend') {
@@ -1207,27 +1322,74 @@ class ProfileRepositoryImpl implements IProfileRepository {
       if (!client) throw new Error('BACKEND_NOT_CONFIGURED');
       const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
       const matchCol = isUUID ? 'id' : 'reference_code';
-      const patch: any = { updated_at: new Date().toISOString() };
-      if (updates.caste !== undefined) patch.caste = updates.caste;
-      if (updates.education !== undefined) patch.education_level = updates.education;
-      if (updates.occupation !== undefined) patch.occupation = updates.occupation;
-      if (updates.internalNotes !== undefined) patch.notes = updates.internalNotes;
-      if (updates.contactPhone !== undefined) patch.contact_phone = updates.contactPhone;
+      const patch: ProfileUpdatePatch = { updated_at: new Date().toISOString() };
+      if (updates.caste !== undefined) patch.caste = updates.caste.trim();
+      if (updates.education !== undefined) patch.education_level = updates.education.trim();
+      if (updates.occupation !== undefined) patch.occupation = updates.occupation.trim();
+      if (updates.internalNotes !== undefined) {
+        const trimmedNotes = updates.internalNotes.trim();
+        patch.internal_notes = trimmedNotes.length > 0 ? trimmedNotes : null;
+      }
+      if (updates.contactPhone !== undefined) patch.contact_phone = updates.contactPhone.trim();
 
-      const { data, error } = await client.from('profiles').update(patch).eq(matchCol, id).select().single();
-      if (error) throw new Error(`DATABASE_ERROR: ${error.message}`);
-      return profileRowToDTO(data as ProfileRow);
+      // Primary staff-only server RPC (maps internal_notes cleanly to public.profiles.internal_notes)
+      const { data: rpcData, error: rpcError } = await client.rpc('update_profile_details', {
+        p_profile_id: id,
+        p_updates: patch,
+      });
+
+      if (!rpcError && rpcData) {
+        return sanitizeProfileForRole(profileRowToDTO(rpcData as ProfileRow), viewerRole, false);
+      }
+
+      if (rpcError && !isMissingRpcError(rpcError)) {
+        throw new Error(`DATABASE_ERROR: ${rpcError.message}`);
+      }
+
+      // Fallback direct table update when RPC is absent in unit mocks/schema cache
+      const { data, error } = await client
+        .from('profiles')
+        .update(patch)
+        .eq(matchCol, id)
+        .select(PROFILE_SAFE_SELECT_COLUMNS)
+        .single();
+      const updatedRow = data as unknown as ProfileRow | null;
+      if (error || !updatedRow) throw new Error(`DATABASE_ERROR: ${error?.message || 'Update failed'}`);
+
+      let resolvedInternalNotes: string | null = null;
+      if (patch.internal_notes !== undefined) {
+        resolvedInternalNotes = patch.internal_notes;
+      } else if (updatedRow.id) {
+        const notesMap = await fetchStaffInternalNotesMap(client, [updatedRow.id]);
+        resolvedInternalNotes = notesMap.has(updatedRow.id)
+          ? (notesMap.get(updatedRow.id) ?? null)
+          : (updatedRow.internal_notes ?? null);
+      }
+
+      return sanitizeProfileForRole(
+        profileRowToDTO({ ...updatedRow, internal_notes: resolvedInternalNotes }),
+        viewerRole,
+        false
+      );
     }
 
-    const idx = demoProfilesStore.findIndex((p) => p.id === id || p.referenceCode === id);
+    const idx = demoProfilesStore.findIndex((p) => p.id === id || p.referenceCode === id || p.databaseId === id);
     if (idx === -1) throw new Error(`Profile ${id} not found.`);
+
+    const definedUpdates = Object.fromEntries(
+      Object.entries(updates).filter(([, value]) => value !== undefined)
+    ) as Partial<ProfileRecord>;
+    if (updates.internalNotes !== undefined) {
+      const trimmedNotes = updates.internalNotes.trim();
+      definedUpdates.internalNotes = trimmedNotes.length > 0 ? trimmedNotes : undefined;
+    }
 
     demoProfilesStore[idx] = {
       ...demoProfilesStore[idx],
-      ...updates,
+      ...definedUpdates,
       updatedAt: new Date().toISOString().split('T')[0],
     };
-    return { ...demoProfilesStore[idx] };
+    return sanitizeProfileForRole({ ...demoProfilesStore[idx] }, viewerRole, false);
   }
 
   async updatePreferences(

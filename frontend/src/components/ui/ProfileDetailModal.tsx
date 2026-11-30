@@ -39,7 +39,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   language,
   onFindMatch,
   onShareWhatsApp,
-  showInternalNotes = true,
+  showInternalNotes = false,
 }) => {
   if (!isOpen || !profile) return null;
 

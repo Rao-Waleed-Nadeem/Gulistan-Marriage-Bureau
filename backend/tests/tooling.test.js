@@ -131,5 +131,5 @@ test('getMigrationStatus inspects migration directory without crashing', () => {
   const status = getMigrationStatus();
   assert.ok(typeof status.count === 'number');
   assert.ok(Array.isArray(status.migrations));
-  assert.equal(status.count, 17);
+  assert.equal(status.count, 20);
 });
