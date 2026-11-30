@@ -984,17 +984,22 @@ The historical T-001–T-040 completion records are retained as history. They do
 - **Verified checks:** Executed full un-mocked `backend/tests/t044_storage_policies.test.js` (`5/5` passing, `0` skipped) with ephemeral synthetic Auth users (`customer A`, `customer B`, `matchmaker`, `admin`, `suspended staff`) against live staging Auth/Storage/PostgreSQL (`5MiB` & MIME rejections, non-UUID & path traversal rejections, in-place upsert overwrite rejection, cross-customer & suspended-staff isolation, `createSignedUrl(path, 2)` expiry wait `200 -> 400`, owner & matchmaker purge via HTTP `.remove()`, post-withdrawal cold download/sign/list/info/upload denials, and `0` leftover objects/rows/Auth users). Full checks: `npm --prefix backend run migrate:validate` (`16`), `deploy-migrations.js --verify-only` (`16/16`, `0` pending), `npm --prefix backend test` (**`200/200` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run lint` (`0` errors), `npm --prefix frontend test` (`198/198` PASS), `npm --prefix frontend run build` (`vite v8.3.5`), live & demo `smoke-test.js`, and clean staging DB counts (`0` synthetic residue). Committed directly to `main`, unblocking `T-045`.
 
 ### T-045 — Remove hardcoded matchmaker identity and enforce UUID assignment (GMB-PROF-02)
-**Status:** READY  
+**Status:** DONE  
 **Priority:** P1  
 **Dependencies:** T-044  
 **Scope:** Correct profile creation/assignment in `ProfileWizard.tsx`, repository mapping and trusted backend path. Human labels such as `nadeem` and `usr-nadeem` must never be written into UUID columns.
 
 **Acceptance criteria**
-- [ ] Backend mode derives staff assignment from verified authenticated identity/trusted server role.
-- [ ] Missing/invalid staff identity fails safely; no fabricated fallback is persisted.
-- [ ] Demo fixtures remain isolated and may use explicit demo identifiers only in demo mode.
-- [ ] UUID/reference-code distinctions are preserved.
-- [ ] Real repository integration tests cover staff, customer and missing-session paths.
+- [x] Backend mode derives staff assignment from verified authenticated identity/trusted server role.
+- [x] Missing/invalid staff identity fails safely; no fabricated fallback is persisted.
+- [x] Demo fixtures remain isolated and may use explicit demo identifiers only in demo mode.
+- [x] UUID/reference-code distinctions are preserved.
+- [x] Real repository integration tests cover staff, customer and missing-session paths.
+
+**Completion record:** Completed on 2026-11-30.
+- **Database hardening (`backend/migrations/00017_harden_profile_matchmaker_uuid_assignment.sql`):** Applied to staging PostgreSQL (`checksum: 0a21716fbb4a16e657c72907cb2fc8cfbea5a441c57e93b26be2ef979984bdd6`; verified `17/17` read-only via `--verify-only`). Added `public.validate_assigned_matchmaker_uuid(UUID)` (`SECURITY DEFINER SET search_path = public, pg_temp`), hardened `profiles_customer_insert/update` (`assigned_matchmaker_id IS NULL`) and `profiles_staff_insert/update` (`validate_assigned_matchmaker_uuid`), and replaced `public.create_profile_bundle` (`SET search_path = public, pg_temp`, `REVOKE ALL ... FROM PUBLIC, anon; GRANT EXECUTE ... TO authenticated, service_role;`) to reject unauthenticated/inactive/roleless callers (`42501`), reject non-UUID strings (`'nadeem'`, `'usr-nadeem'`, `GLS-*`) cleanly (`22023`), derive `assigned_matchmaker_id` from `auth.uid()` when omitted by active staff, block non-admin cross-staff forgery (`42501`), and enforce `NULL` `assigned_matchmaker_id` on customer self-service (`pending_review`, `direct_web`).
+- **Frontend & Repository remediation (`ProfileWizard.tsx`, `App.tsx`, `profiles.ts`, `repositories.ts`, `config.ts`):** Removed hardcoded `assignedMatchmakerId: 'nadeem'` from `ProfileWizard.tsx` (now receives `session` from `App.tsx` across all 3 wizard routes), added `isCanonicalUuid` validation and strict non-UUID rejection in `profileDTOToRow`, enforced canonical UUID identity checks and role-scoped `assignedMatchmakerId` derivation in `ProfileRepositoryImpl.create` without swallowing RPC authorization/constraint errors, kept demo identifiers strictly isolated to `demo` mode, and preserved UUID PK (`databaseId`) vs `GLS-*` `referenceCode` separation.
+- **Verified checks:** Added `backend/tests/t045_matchmaker_uuid.test.js` (`4/4` passing, `0` skipped covering offline contracts, rolled-back live SQL RLS/RPC across all roles, and live PostgREST HTTP `create_profile_bundle`) plus backend-mode repository & mapper unit tests (`repositories.test.ts`, `profiles.test.ts`). Verified `npm --prefix backend run migrate:validate` (`17`), `deploy-migrations.js --verify-only` (`17/17`, `0` pending), `npm --prefix backend test` (**`204/204` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run lint` (`0` errors), `npm --prefix frontend test` (**`200/200` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run build` (`vite v8.3.5` PASS), live & demo `smoke-test.js`, and zero leftover staging residue. Committed directly to `main`, unblocking `T-046`.
 
 ### T-046 — Fix internal-notes persistence mapping (GMB-PROF-01)
 **Status:** READY  

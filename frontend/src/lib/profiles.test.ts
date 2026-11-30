@@ -4,6 +4,7 @@ import {
   parseHeightToInches,
   formatInchesToHeight,
   generateReferenceCode,
+  isCanonicalUuid,
   validateProfileInput,
   validateSiblingRecord,
   validatePropertyDetails,
@@ -502,5 +503,34 @@ test('profileRowToDTO: strictly preserves absent property as undefined without f
   assert.equal(dtoWithoutProperty.referenceCode, 'GLS-999');
   assert.equal(dtoWithoutProperty.accountId, 'usr-customer-123');
   assert.equal(dtoWithoutProperty.createdBy, 'usr-customer-123');
+});
+
+test('isCanonicalUuid and profileDTOToRow reject non-UUID matchmaker labels and preserve reference code separation (T-045 / GMB-PROF-02)', () => {
+  const validStaffUuid = 'a1b2c3d4-e5f6-4a7b-8c9d-0123456789ab';
+  assert.equal(isCanonicalUuid(validStaffUuid), true);
+  assert.equal(isCanonicalUuid('nadeem'), false);
+  assert.equal(isCanonicalUuid('usr-nadeem'), false);
+  assert.equal(isCanonicalUuid('GLS-101'), false);
+
+  assert.throws(
+    () => profileDTOToRow({ ...sampleValidDTO, assignedMatchmakerId: 'nadeem' }, validStaffUuid),
+    /INVALID_MATCHMAKER_ID/
+  );
+  assert.throws(
+    () => profileDTOToRow({ ...sampleValidDTO, assignedMatchmakerId: 'usr-nadeem' }, validStaffUuid),
+    /INVALID_MATCHMAKER_ID/
+  );
+  assert.throws(
+    () => profileDTOToRow({ ...sampleValidDTO, assignedMatchmakerId: 'GLS-101' }, validStaffUuid),
+    /INVALID_MATCHMAKER_ID/
+  );
+
+  const rowWithUuid = profileDTOToRow(
+    { ...sampleValidDTO, referenceCode: 'GLS-T450', assignedMatchmakerId: validStaffUuid },
+    validStaffUuid
+  );
+  assert.equal(rowWithUuid.assigned_matchmaker_id, validStaffUuid);
+  assert.equal(rowWithUuid.reference_code, 'GLS-T450');
+  assert.notEqual(rowWithUuid.assigned_matchmaker_id, rowWithUuid.reference_code);
 });
 

@@ -18,6 +18,17 @@ import { getClientConfig } from './config';
 import { INITIAL_PROFILES } from '../data/mockData';
 import { convertMarlaToKanal } from '../utils/units';
 
+export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validates whether a candidate identifier is a canonical UUID string,
+ * preventing human labels ('nadeem', 'usr-nadeem') or reference codes ('GLS-101')
+ * from entering UUID database columns.
+ */
+export function isCanonicalUuid(value: unknown): value is string {
+  return typeof value === 'string' && UUID_PATTERN.test(value.trim());
+}
+
 /**
  * Database Row Model representing `public.profiles` table in PostgreSQL.
  */
@@ -453,6 +464,12 @@ export function profileDTOToRow(
   createdById?: string | null
 ): Partial<ProfileRow> {
   const heightInches = dto.height ? parseHeightToInches(dto.height) : 66;
+  const rawAssignedMatchmaker = dto.assignedMatchmakerId?.trim();
+  if (rawAssignedMatchmaker && !isCanonicalUuid(rawAssignedMatchmaker)) {
+    throw new Error(
+      'INVALID_MATCHMAKER_ID: assignedMatchmakerId must be a canonical UUID, never a human label or reference code.'
+    );
+  }
 
   return {
     reference_code: dto.referenceCode || dto.id || generateReferenceCode(),
@@ -479,7 +496,7 @@ export function profileDTOToRow(
     residence_area: dto.residenceArea?.trim(),
     status: dto.status || 'pending_review',
     source: dto.source || 'walk_in',
-    assigned_matchmaker_id: dto.assignedMatchmakerId || null,
+    assigned_matchmaker_id: rawAssignedMatchmaker || null,
     contact_person: dto.contactPerson?.trim() || dto.fullName?.trim(),
     contact_phone: dto.contactPhone?.trim(),
     contact_email: dto.contactEmail?.trim() || null,
@@ -984,7 +1001,7 @@ export async function createProfile(
     preferences: profileData.preferences || ({} as any),
     status: 'pending_review', // Always starts in pending_review
     source: profileData.source || 'walk_in',
-    assignedMatchmakerId: session?.user?.id || 'usr-nadeem',
+    assignedMatchmakerId: session?.user?.id,
     assignedMatchmakerName: session?.user?.displayName || 'Nadeem Ahmed',
     contactPerson: profileData.contactPerson!.trim(),
     contactPhone: profileData.contactPhone!.trim(),

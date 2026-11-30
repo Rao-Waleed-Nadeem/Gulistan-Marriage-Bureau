@@ -86,6 +86,8 @@ Under Migration `00015` (`T-043` / `GMB-SEC-03`), direct table writes (`INSERT`,
 
 Under Migration `00016` (`T-044` / `GMB-STOR-01`), `storage.objects` access for private bucket `candidate-photos` is reproducibly governed in source control by 4 RLS policies (`candidate_photos_objects_select`, `candidate_photos_objects_insert`, `candidate_photos_objects_update_deny`, `candidate_photos_objects_delete`) delegating to `public.can_access_candidate_photo_object()`, alongside hardened `public.profile_photos` customer policies and declarative bucket configuration in `supabase/config.toml` (`public = false`, `file_size_limit = "5MiB"`, `allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]`). Direct SQL `DELETE` on `storage.objects` remains guarded by Supabase's built-in `storage.protect_delete()` trigger so physical purges route through the Storage API under `DELETE` RLS.
 
+Under Migration `00017` (`T-045` / `GMB-PROF-02`), `public.create_profile_bundle()` (`SECURITY DEFINER SET search_path = public, pg_temp`, revoked from `PUBLIC`/`anon`) and `public.profiles` RLS policies (`profiles_customer_insert`, `profiles_customer_update`, `profiles_staff_insert`, `profiles_staff_update`) reject non-UUID matchmaker strings (`'nadeem'`, `'usr-nadeem'`, `GLS-*`), forbid customer self-assignment of `assigned_matchmaker_id` (`NULL` enforced), derive `assigned_matchmaker_id` from `auth.uid()` when omitted by active staff, and require active staff membership in `public.user_roles`/`public.user_profiles` via `public.validate_assigned_matchmaker_uuid()`.
+
 ## 3.8 Threats to test
 
 - Customer changes request body to use another profile ID.

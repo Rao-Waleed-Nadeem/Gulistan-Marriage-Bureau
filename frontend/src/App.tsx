@@ -456,6 +456,7 @@ export default function App() {
             {activeNav === 'register' && (
               <ProfileWizard
                 language={language}
+                session={session}
                 onSaveProfile={handleSaveProfile}
                 onCancel={() => setActiveNav('home')}
               />
@@ -505,6 +506,7 @@ export default function App() {
             {activeNav === 'create-profile' ? (
               <ProfileWizard
                 language={language}
+                session={session}
                 onSaveProfile={handleSaveProfile}
                 onCancel={() => setActiveNav('dashboard')}
               />
@@ -546,6 +548,7 @@ export default function App() {
             {activeNav === 'create-profile' ? (
               <ProfileWizard
                 language={language}
+                session={session}
                 onSaveProfile={handleSaveProfile}
                 onCancel={() => setActiveNav('dashboard')}
               />

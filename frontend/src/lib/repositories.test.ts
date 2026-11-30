@@ -18,6 +18,11 @@ import {
   ProfileRow,
 } from './profiles';
 import { AuthSession } from './auth';
+import { setClientConfigForTesting, resetClientConfigForTesting } from './config';
+import { setSupabaseClientForTesting, resetSupabaseClientForTesting, SupabaseClient } from './supabaseClient';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ProfileRecord, SiblingRecord, PropertyDetails, PartnerPreference } from '../types';
 
 const staffSession: AuthSession = {
@@ -1189,4 +1194,170 @@ test('Customer Portal & CRM: preferences save, customer recommendations, and dur
   assert.equal(followUp.contactPhone, '+92 300 9876543');
   assert.notEqual(followUp.contactPhone, '+92 300 0000000', 'Must not fabricate dummy phone');
   assert.equal(followUp.notificationChannel, 'whatsapp');
+});
+
+test('ProfileRepository (T-045 / GMB-PROF-02): enforces verified staff UUID assignment, customer null assignment, and missing-session denial in backend mode', async () => {
+  const staffUuid = '11111111-1111-4111-8111-111111111111';
+  const adminUuid = '22222222-2222-4222-8222-222222222222';
+  const otherStaffUuid = '33333333-3333-4333-8333-333333333333';
+  const customerUuid = '44444444-4444-4444-8444-444444444444';
+  const generatedProfileUuid = '55555555-5555-4555-8555-555555555555';
+
+  const here = dirname(fileURLToPath(import.meta.url));
+  const wizardSrc = readFileSync(join(here, '../features/matchmaker/ProfileWizard.tsx'), 'utf8');
+  assert.doesNotMatch(wizardSrc, /assignedMatchmakerId:\s*['"]nadeem['"]/);
+  assert.doesNotMatch(wizardSrc, /usr-nadeem/);
+
+  const baseInput: Partial<ProfileRecord> = {
+    fullName: 'Amina Khalid Synthetic',
+    displayName: 'Amina K.',
+    gender: 'female',
+    age: 25,
+    height: "5'4\"",
+    maritalStatus: 'never_married',
+    religion: 'Islam',
+    aqeedah: 'Sunni',
+    caste: 'Sheikh',
+    education: 'BSCS',
+    educationField: 'Computer Science',
+    occupation: 'Software Engineer',
+    jobTitle: 'Engineer',
+    hometown: 'Lahore',
+    currentCity: 'Lahore',
+    residenceArea: 'Model Town',
+    contactPerson: 'Khalid Father',
+    contactPhone: '+92 300 4545454',
+    representativeConsentCertified: true,
+  };
+
+  // Demo mode isolation: customer creation leaves assignedMatchmakerId undefined
+  resetRepositoriesForTesting();
+  const demoCustomerCreated = await profileRepository.create(baseInput, customerSession);
+  assert.equal(demoCustomerCreated.assignedMatchmakerId, undefined);
+  assert.equal(demoCustomerCreated.assignedMatchmakerName, undefined);
+
+  const rpcCalls: Array<{ fn: string; params: Record<string, any> }> = [];
+  const mockBackendClient = {
+    rpc: async (fn: string, params: Record<string, any>) => {
+      rpcCalls.push({ fn, params });
+      const p = params.p_profile || {};
+      if (p.assigned_matchmaker_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(p.assigned_matchmaker_id)) {
+        return { data: null, error: { code: '22023', message: 'INVALID_MATCHMAKER_ID' } };
+      }
+      return {
+        data: {
+          profile: {
+            ...p,
+            id: generatedProfileUuid,
+            reference_code: p.reference_code || 'GLS-T45B',
+            created_at: '2026-11-30T00:00:00Z',
+            updated_at: '2026-11-30T00:00:00Z',
+          },
+          preferences: null,
+          property: null,
+          siblings: [],
+        },
+        error: null,
+      };
+    },
+  } as unknown as SupabaseClient;
+
+  try {
+    const cfg = setClientConfigForTesting({
+      VITE_SUPABASE_URL: 'https://staging.example.supabase.co',
+      VITE_SUPABASE_ANON_KEY: 'synthetic-unit-test-public-key',
+      VITE_APP_ENV: 'staging',
+      VITE_USE_MOCK_DATA: 'false',
+    });
+    assert.equal(cfg.mode, 'backend');
+    setSupabaseClientForTesting(mockBackendClient);
+
+    const backendStaffSession: AuthSession = {
+      user: { id: staffUuid, email: 'nadeem@example.invalid', displayName: 'Nadeem Ahmed', role: 'nadeem', preferredLanguage: 'ur' },
+      role: 'nadeem',
+      token: 'jwt-staff',
+      expiresAt: Date.now() + 3600000,
+      isAuthenticated: true,
+    };
+    const backendAdminSession: AuthSession = {
+      user: { id: adminUuid, email: 'admin@example.invalid', displayName: 'System Admin', role: 'admin', preferredLanguage: 'en' },
+      role: 'admin',
+      token: 'jwt-admin',
+      expiresAt: Date.now() + 3600000,
+      isAuthenticated: true,
+    };
+    const backendCustomerSession: AuthSession = {
+      user: { id: customerUuid, email: 'cust@example.invalid', displayName: 'Family User', role: 'customer', preferredLanguage: 'en' },
+      role: 'customer',
+      token: 'jwt-customer',
+      expiresAt: Date.now() + 3600000,
+      isAuthenticated: true,
+    };
+
+    // 1. Missing session fails closed with zero DB calls
+    await assert.rejects(() => profileRepository.create(baseInput, null), /UNAUTHORIZED/);
+    assert.equal(rpcCalls.length, 0);
+
+    // 2. Non-UUID demo label in staff session fails safely in backend mode
+    await assert.rejects(() => profileRepository.create(baseInput, staffSession), /INVALID_STAFF_IDENTITY/);
+    assert.equal(rpcCalls.length, 0);
+
+    // 3. Hardcoded human labels ('nadeem', 'usr-nadeem', reference code) fail before touching DB
+    await assert.rejects(
+      () => profileRepository.create({ ...baseInput, assignedMatchmakerId: 'nadeem' }, backendStaffSession),
+      /INVALID_MATCHMAKER_ID/
+    );
+    await assert.rejects(
+      () => profileRepository.create({ ...baseInput, assignedMatchmakerId: 'usr-nadeem' }, backendStaffSession),
+      /INVALID_MATCHMAKER_ID/
+    );
+    await assert.rejects(
+      () => profileRepository.create({ ...baseInput, assignedMatchmakerId: 'GLS-101' }, backendStaffSession),
+      /INVALID_MATCHMAKER_ID/
+    );
+    assert.equal(rpcCalls.length, 0);
+
+    // 4. Non-admin staff cannot forge assignment to another staff UUID
+    await assert.rejects(
+      () => profileRepository.create({ ...baseInput, assignedMatchmakerId: otherStaffUuid }, backendStaffSession),
+      /UNAUTHORIZED_MATCHMAKER_ASSIGNMENT/
+    );
+
+    // 5. Active staff omits assignedMatchmakerId -> derived from verified session UUID; referenceCode stays distinct from UUID PK
+    const createdStaff = await profileRepository.create({ ...baseInput, referenceCode: 'GLS-STAFF-1' }, backendStaffSession);
+    assert.equal(createdStaff.databaseId, generatedProfileUuid);
+    assert.equal(createdStaff.id, 'GLS-STAFF-1');
+    assert.equal(createdStaff.referenceCode, 'GLS-STAFF-1');
+    assert.equal(createdStaff.assignedMatchmakerId, staffUuid);
+    assert.equal(rpcCalls[0].params.p_profile.assigned_matchmaker_id, staffUuid);
+
+    // 6. Admin can assign another active staff UUID
+    const createdByAdmin = await profileRepository.create({ ...baseInput, assignedMatchmakerId: otherStaffUuid }, backendAdminSession);
+    assert.equal(createdByAdmin.assignedMatchmakerId, otherStaffUuid);
+
+    // 7. Customer self-service creates pending_review/direct_web with NULL assigned_matchmaker_id & rejects forged assignment
+    await assert.rejects(
+      () => profileRepository.create({ ...baseInput, assignedMatchmakerId: staffUuid }, backendCustomerSession),
+      /UNAUTHORIZED_MATCHMAKER_ASSIGNMENT/
+    );
+    const createdCust = await profileRepository.create(baseInput, backendCustomerSession);
+    assert.equal(createdCust.status, 'pending_review');
+    assert.equal(createdCust.source, 'direct_web');
+    assert.equal(createdCust.accountId, customerUuid);
+    assert.equal(createdCust.assignedMatchmakerId, undefined);
+    assert.equal(rpcCalls[2].params.p_profile.assigned_matchmaker_id, null);
+
+    // 8. Real RPC authorization rejection is surfaced and not silently swallowed
+    setSupabaseClientForTesting({
+      rpc: async () => ({ data: null, error: { code: '42501', message: 'UNAUTHORIZED_MATCHMAKER_ASSIGNMENT' } }),
+      from: () => {
+        throw new Error('Must not fall back to direct insert after real authorization error');
+      },
+    } as unknown as SupabaseClient);
+    await assert.rejects(() => profileRepository.create(baseInput, backendStaffSession), /DATABASE_ERROR.*UNAUTHORIZED_MATCHMAKER_ASSIGNMENT/);
+  } finally {
+    resetSupabaseClientForTesting();
+    resetClientConfigForTesting();
+    resetRepositoriesForTesting();
+  }
 });

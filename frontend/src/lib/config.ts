@@ -236,6 +236,14 @@ export function resetClientConfigForTesting(): void {
 }
 
 /**
+ * Sets validated configuration overrides for unit tests cleanly via validateClientConfig.
+ */
+export function setClientConfigForTesting(rawEnv: Record<string, unknown>): ConfigValidationResult {
+  cachedResult = validateClientConfig(rawEnv);
+  return cachedResult;
+}
+
+/**
  * Returns non-sensitive health status of the backend connection boundary,
  * reporting distinct component health for configuration, gateway, auth, database, and storage (CFG-04).
  */

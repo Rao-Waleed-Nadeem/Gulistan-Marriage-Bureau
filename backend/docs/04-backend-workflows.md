@@ -22,12 +22,12 @@ For every operation, document: authenticated actor, required permission, validat
 Public intake abuse controls (rate limiting, CAPTCHA or equivalent) are OPEN until deployment/provider behavior is confirmed.
 
 ### Staff-created profile
-1. Verify staff session and role.
+1. Verify staff session and role (and valid canonical UUID identity in backend mode per `T-045` / `GMB-PROF-02`).
 2. Verify that the staff member may create on behalf of the subject and that the required authorization is recorded.
-3. Validate and normalize all fields.
-4. Create profile and related records transactionally where feasible.
+3. Validate and normalize all fields, rejecting human labels (`'nadeem'`, `'usr-nadeem'`) or reference codes (`GLS-*`) in `assigned_matchmaker_id`; server `create_profile_bundle` derives active staff UUID from `auth.uid()` when omitted and forces `NULL` for customer self-service.
+4. Create profile and related records transactionally via `public.create_profile_bundle` (propagating authorization/constraint RPC errors without silently masking them).
 5. Add an audit event.
-6. Return only fields needed by the UI.
+6. Return only fields needed by the UI, keeping database `id` (UUID) separate from human `reference_code`.
 
 ### Review transitions (Approved & Implemented in T-007)
 The permitted profile lifecycle transitions are enforced via `canTransitionStatus` and database constraints:

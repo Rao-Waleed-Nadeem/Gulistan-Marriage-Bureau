@@ -93,6 +93,7 @@ The runner enforces the following production safety guarantees:
    - `00014_harden_audit_events_and_rpc.sql` (Revocation of direct `authenticated` write/TRUNCATE access on `audit_events` and hardened trusted `record_audit_event` RPC).
    - `00015_harden_share_grants_and_approval_binding.sql` (Revocation of direct `authenticated` write/TRUNCATE access on `share_grants`/`match_decisions`, persisted Nadeem approval & consent binding, recipient binding, and server-derived disclosure snapshots).
    - `00016_reproducible_storage_and_photo_policies.sql` (Reproducible `storage.objects` RLS policies for private bucket `candidate-photos`, `can_access_candidate_photo_object` authorization helper, and hardened `profile_photos` ownership/consent policies).
+   - `00017_harden_profile_matchmaker_uuid_assignment.sql` (Hardened `create_profile_bundle`, active staff `validate_assigned_matchmaker_uuid` helper, and `profiles` insert/update RLS enforcing canonical UUID matchmaker assignment).
 5. Records migration versions, filenames, SHA-256 checksums, and execution times (ms).
 6. Rolls back transactions and fails closed on any SQL or connection error.
 

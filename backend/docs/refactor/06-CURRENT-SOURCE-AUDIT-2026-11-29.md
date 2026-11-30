@@ -155,6 +155,12 @@ The wizard contains a hardcoded human-readable identity and the repository fallb
 
 **Required remediation:** Remove fabricated identity fallbacks from backend mode, derive the assigned staff UUID from the verified session/trusted backend, and reject staff-only creation without a valid staff identity. Keep demo fixtures isolated from production writes.
 
+**Remediation Update (`T-045` / 2026-11-30):**
+- **Status:** Remediated across UI, DTO mapper, repository, and PostgreSQL RPC/RLS (`frontend/src/features/matchmaker/ProfileWizard.tsx`, `frontend/src/App.tsx`, `frontend/src/lib/profiles.ts`, `frontend/src/lib/repositories.ts`, `backend/migrations/00017_harden_profile_matchmaker_uuid_assignment.sql`).
+- **Evidence:**
+  - `Observed in source` & `Reproduced by automated test`: `ProfileWizard.tsx` no longer hardcodes `'nadeem'` or `'usr-nadeem'`, accepting `session` from `App.tsx`; `isCanonicalUuid` + `profileDTOToRow` reject non-UUID matchmaker strings; `ProfileRepositoryImpl.create` enforces canonical UUID session IDs for backend calls, derives `assignedMatchmakerId` from verified staff session UUID (never `'usr-nadeem'`), forces `null` for customer self-service, surfaces real `create_profile_bundle` RPC errors, and keeps demo fixtures strictly isolated (`repositories.test.ts`, `profiles.test.ts` — `200/200` frontend tests passing).
+  - `Verified against live staging`: Migration `00017` applied atomically (`checksum: 0a21716fbb4a16e657c72907cb2fc8cfbea5a441c57e93b26be2ef979984bdd6`) and verified read-only (`17/17`); `backend/tests/t045_matchmaker_uuid.test.js` (`4/4` passing, `0` skipped) and `npm --prefix backend test` (`204/204` passing, `0` skipped) verified live PostgreSQL role-switched RLS/RPC and live PostgREST HTTP `create_profile_bundle` across `anon`, roleless user, `suspended staff`, `customer`, `matchmaker`, and `admin` (rejecting `'nadeem'`, `'usr-nadeem'`, `GLS-*`, cross-staff forgery, customer assignment, and invalid staff UUIDs). Overall repository release verdict remains `NOT RELEASE-READY` while `T-046` and remaining P1/P2 gates remain open.
+
 ## 4. Documentation and agent workflow defects
 
 1. Root `agent-prompt.md` says migrations 00007–00012 are pending. This is stale relative to the current repository task history and the owner's latest deployment statement. GitHub source inspection cannot verify live migration history; the agent must use read-only migration verification against the configured environment.

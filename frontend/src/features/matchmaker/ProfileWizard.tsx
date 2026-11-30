@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { ProfileRecord, SiblingRecord, Language, MaritalStatus, Gender } from '../../types';
 import { translations } from '../../i18n/translations';
 import { convertMarlaToKanal } from '../../utils/units';
-import { generateReferenceCode } from '../../lib/profiles';
+import { AuthSession } from '../../lib/auth';
+import { getClientConfig } from '../../lib/config';
+import { generateReferenceCode, isCanonicalUuid } from '../../lib/profiles';
 import { 
   User, 
   Briefcase, 
@@ -22,12 +24,14 @@ import {
 
 interface ProfileWizardProps {
   language: Language;
+  session?: AuthSession | null;
   onSaveProfile: (profile: ProfileRecord) => void;
   onCancel: () => void;
 }
 
 export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   language,
+  session = null,
   onSaveProfile,
   onCancel,
 }) => {
@@ -194,9 +198,18 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
       return;
     }
 
-    const newProfileId = generateReferenceCode();
+    const newRefCode = generateReferenceCode();
+    const isStaffSession = !!(session?.isAuthenticated && (session.role === 'nadeem' || session.role === 'admin'));
+    const isDemoMode = getClientConfig().mode === 'demo';
+    const verifiedStaffUuid = isStaffSession && isCanonicalUuid(session?.user?.id) ? session!.user!.id.trim() : undefined;
+    const assignedMatchmakerId = isStaffSession
+      ? verifiedStaffUuid ?? (isDemoMode ? session?.user?.id : undefined)
+      : undefined;
+    const assignedMatchmakerName = isStaffSession ? session?.user?.displayName || undefined : undefined;
+
     const finalProfile: ProfileRecord = {
-      id: newProfileId,
+      id: newRefCode,
+      referenceCode: newRefCode,
       fullName: formData.fullName?.trim() || '',
       displayName: formData.displayName?.trim() || formData.fullName?.trim() || '',
       gender: formData.gender as Gender,
@@ -237,9 +250,9 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
       } : undefined,
       preferences: formData.preferences || ({} as any),
       status: 'pending_review',
-      source: formData.source || 'walk_in',
-      assignedMatchmakerId: 'nadeem',
-      assignedMatchmakerName: 'Nadeem Ahmed',
+      source: isStaffSession ? (formData.source || 'walk_in') : 'direct_web',
+      assignedMatchmakerId,
+      assignedMatchmakerName,
       contactPerson: formData.contactPerson?.trim() || formData.fullName?.trim() || '',
       contactPhone: formData.contactPhone?.trim() || '',
       preferredContactMethod: formData.preferredContactMethod || 'whatsapp',

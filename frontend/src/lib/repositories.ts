@@ -46,6 +46,7 @@ import {
   profilePropertyDTOToRow,
   enrichPropertyDetails,
   generateReferenceCode,
+  isCanonicalUuid,
   sanitizeProfileForRole,
   validateProfileInput,
   canTransitionStatus,
@@ -919,62 +920,120 @@ class ProfileRepositoryImpl implements IProfileRepository {
 
   async create(profileData: Partial<ProfileRecord>, session: AuthSession | null): Promise<ProfileRecord> {
     const isStaff = canAccessRole(session, 'nadeem');
-    const isCustomer = session?.isAuthenticated && session.user?.role === 'customer';
+    const isCustomer = !isStaff && !!(session?.isAuthenticated && session.user?.role === 'customer');
 
     if (!isStaff && !isCustomer) {
       throw new Error('UNAUTHORIZED: Must be signed in as staff or verified customer to register candidate profiles.');
     }
 
-    // Force self-service constraints for customer registration (P0-03, P0-15)
-    if (!isStaff && isCustomer) {
-      profileData.status = 'pending_review';
-      profileData.source = 'direct_web';
-      profileData.accountId = session?.user?.id;
-      profileData.createdBy = session?.user?.id;
+    const input: Partial<ProfileRecord> = { ...profileData };
+    const config = getClientConfig();
+
+    if (config.mode === 'backend') {
+      const sessionUserId = session?.user?.id?.trim() || '';
+      if (isStaff) {
+        if (!isCanonicalUuid(sessionUserId)) {
+          throw new Error(
+            'INVALID_STAFF_IDENTITY: Backend profile creation requires a verified canonical staff UUID.'
+          );
+        }
+
+        if (input.accountId !== undefined && input.accountId !== null && String(input.accountId).trim() !== '' && !isCanonicalUuid(input.accountId)) {
+          throw new Error('INVALID_ACCOUNT_ID: Profile accountId must be a canonical UUID.');
+        }
+
+        const rawAssigned = input.assignedMatchmakerId?.trim();
+        if (rawAssigned) {
+          if (!isCanonicalUuid(rawAssigned)) {
+            throw new Error(
+              'INVALID_MATCHMAKER_ID: Assigned matchmaker ID must be a canonical UUID, never a human label or reference code.'
+            );
+          }
+          if (session?.role === 'nadeem' && rawAssigned !== sessionUserId) {
+            throw new Error(
+              'UNAUTHORIZED_MATCHMAKER_ASSIGNMENT: Non-admin matchmakers cannot assign profiles to a different staff identity.'
+            );
+          }
+          input.assignedMatchmakerId = rawAssigned;
+        } else {
+          input.assignedMatchmakerId = sessionUserId;
+        }
+        input.createdBy = sessionUserId;
+      } else {
+        if (!isCanonicalUuid(sessionUserId)) {
+          throw new Error(
+            'INVALID_CUSTOMER_IDENTITY: Backend customer intake requires a verified canonical customer UUID.'
+          );
+        }
+        if (input.assignedMatchmakerId !== undefined && input.assignedMatchmakerId !== null && String(input.assignedMatchmakerId).trim() !== '') {
+          throw new Error(
+            'UNAUTHORIZED_MATCHMAKER_ASSIGNMENT: Customer self-service intake cannot assign matchmaker identities.'
+          );
+        }
+        // Force self-service constraints for customer registration (P0-03, P0-15)
+        input.status = 'pending_review';
+        input.source = 'direct_web';
+        input.accountId = sessionUserId;
+        input.createdBy = sessionUserId;
+        input.assignedMatchmakerId = undefined;
+        input.assignedMatchmakerName = undefined;
+      }
+    } else if (!isStaff && isCustomer) {
+      // Demo self-service constraints
+      input.status = 'pending_review';
+      input.source = 'direct_web';
+      input.accountId = session?.user?.id;
+      input.createdBy = session?.user?.id;
+      input.assignedMatchmakerId = undefined;
+      input.assignedMatchmakerName = undefined;
     } else if (isStaff) {
-      profileData.createdBy = session?.user?.id;
+      input.createdBy = session?.user?.id;
     }
 
-    const validation = validateProfileInput(profileData);
+    const validation = validateProfileInput(input);
     if (!validation.valid) {
       throw new Error(`VALIDATION_ERROR: ${validation.errors[0]?.messageEn}`);
     }
-
-    const config = getClientConfig();
 
     if (config.mode === 'backend') {
       const client = getSupabaseClient();
       if (!client) throw new Error('BACKEND_NOT_CONFIGURED');
 
-      const parentRow = profileDTOToRow(profileData, session?.user?.id);
-      const prefRow = profileData.preferences ? profilePreferencesDTOToRow(profileData.preferences) : null;
-      const propRow = profileData.property ? profilePropertyDTOToRow(profileData.property) : null;
-      const sibRows = profileData.siblings && profileData.siblings.length > 0
-        ? profileData.siblings.map((s) => profileSiblingDTOToRow(s))
+      const parentRow = profileDTOToRow(input, session?.user?.id?.trim());
+      const prefRow = input.preferences ? profilePreferencesDTOToRow(input.preferences) : null;
+      const propRow = input.property ? profilePropertyDTOToRow(input.property) : null;
+      const sibRows = input.siblings && input.siblings.length > 0
+        ? input.siblings.map((s) => profileSiblingDTOToRow(s))
         : null;
 
-      // 1. Try single atomic transactional RPC (P1-13)
-      try {
-        const { data: bundleData, error: rpcError } = await client.rpc('create_profile_bundle', {
-          p_profile: parentRow,
-          p_preferences: prefRow,
-          p_property: propRow,
-          p_siblings: sibRows,
-        });
+      // 1. Primary transactional RPC (P1-13); only fall back when function is unavailable
+      const { data: bundleData, error: rpcError } = await client.rpc('create_profile_bundle', {
+        p_profile: parentRow,
+        p_preferences: prefRow,
+        p_property: propRow,
+        p_siblings: sibRows,
+      });
 
-        if (!rpcError && bundleData && bundleData.profile) {
-          return profileRowToDTO(bundleData.profile as ProfileRow, {
-            preferences: bundleData.preferences || undefined,
-            property: bundleData.property || undefined,
-            siblings: bundleData.siblings || [],
-            photoUrl: profileData.photoUrl,
-          });
-        }
-      } catch {
-        // Fall back to direct write with transactional rollback
+      if (!rpcError && bundleData && bundleData.profile) {
+        return profileRowToDTO(bundleData.profile as ProfileRow, {
+          preferences: bundleData.preferences || undefined,
+          property: bundleData.property || undefined,
+          siblings: bundleData.siblings || [],
+          photoUrl: input.photoUrl,
+        });
       }
 
-      // 2. Direct write with rollback on child failure (P1-13)
+      if (rpcError) {
+        const isMissingRpc =
+          rpcError.code === '42883' ||
+          rpcError.code === 'PGRST202' ||
+          /could not find the function/i.test(rpcError.message || '');
+        if (!isMissingRpc) {
+          throw new Error(`DATABASE_ERROR: ${rpcError.message}`);
+        }
+      }
+
+      // 2. Fallback direct write with transactional rollback when bundle RPC is unavailable
       const { data: parentData, error: parentError } = await client.from('profiles').insert(parentRow).select().single();
       if (parentError || !parentData) throw new Error(`DATABASE_ERROR: ${parentError?.message}`);
 
@@ -999,69 +1058,68 @@ class ProfileRepositoryImpl implements IProfileRepository {
           if (sibErr) throw sibErr;
         }
       } catch (childErr: any) {
-        // Atomic compensation: delete created parent profile on child insert failure
         await client.from('profiles').delete().eq('id', parentData.id);
         throw new Error(`TRANSACTION_FAILED: Child write failed, parent rolled back: ${childErr?.message || childErr}`);
       }
 
       return profileRowToDTO(parentData as ProfileRow, {
-        preferences: profileData.preferences,
-        property: profileData.property,
-        siblings: profileData.siblings,
-        photoUrl: profileData.photoUrl,
+        preferences: input.preferences,
+        property: input.property,
+        siblings: input.siblings,
+        photoUrl: input.photoUrl,
       });
     }
 
-    // Demo Mode
+    // Demo Mode (explicitly isolated offline fixture identifiers)
     const newRefCode = generateReferenceCode();
-    const demoUUID = `00000000-0000-4000-8000-${Math.random().toString(16).substring(2, 14).padStart(12, '0')}`;
+    const demoUUID = generateCryptoUUID();
     const now = new Date().toISOString().split('T')[0];
 
     const newProfile: ProfileRecord = {
       id: newRefCode,
       databaseId: demoUUID,
       referenceCode: newRefCode,
-      accountId: isStaff ? (profileData.accountId || undefined) : session?.user?.id,
+      accountId: isStaff ? (input.accountId || undefined) : session?.user?.id,
       createdBy: session?.user?.id,
-      fullName: profileData.fullName!.trim(),
-      displayName: profileData.displayName?.trim() || profileData.fullName!.trim(),
-      gender: profileData.gender!,
-      age: profileData.age!,
-      dob: profileData.dob,
-      height: profileData.height || "5'6\"",
-      maritalStatus: profileData.maritalStatus!,
-      religion: profileData.religion?.trim() || 'Islam',
-      aqeedah: profileData.aqeedah?.trim() || '',
-      caste: profileData.caste?.trim() || '',
-      subCaste: profileData.subCaste?.trim(),
-      education: profileData.education?.trim() || '',
-      educationField: profileData.educationField?.trim() || '',
-      occupation: profileData.occupation?.trim() || '',
-      jobTitle: profileData.jobTitle?.trim() || '',
-      companyOrSector: profileData.companyOrSector?.trim(),
-      monthlyIncomePKR: profileData.monthlyIncomePKR,
-      hometown: profileData.hometown?.trim() || '',
-      currentCity: profileData.currentCity?.trim() || '',
-      residenceArea: profileData.residenceArea?.trim() || '',
-      photoUrl: profileData.photoUrl || '',
-      photoPermissionGranted: profileData.photoPermissionGranted ?? false,
-      fatherStatus: profileData.fatherStatus,
-      motherStatus: profileData.motherStatus,
-      siblings: profileData.siblings || [],
-      familyBackgroundNotes: profileData.familyBackgroundNotes || '',
-      property: profileData.property ? enrichPropertyDetails(profileData.property) : undefined,
-      preferences: profileData.preferences || ({} as any),
+      fullName: input.fullName!.trim(),
+      displayName: input.displayName?.trim() || input.fullName!.trim(),
+      gender: input.gender!,
+      age: input.age!,
+      dob: input.dob,
+      height: input.height || "5'6\"",
+      maritalStatus: input.maritalStatus!,
+      religion: input.religion?.trim() || 'Islam',
+      aqeedah: input.aqeedah?.trim() || '',
+      caste: input.caste?.trim() || '',
+      subCaste: input.subCaste?.trim(),
+      education: input.education?.trim() || '',
+      educationField: input.educationField?.trim() || '',
+      occupation: input.occupation?.trim() || '',
+      jobTitle: input.jobTitle?.trim() || '',
+      companyOrSector: input.companyOrSector?.trim(),
+      monthlyIncomePKR: input.monthlyIncomePKR,
+      hometown: input.hometown?.trim() || '',
+      currentCity: input.currentCity?.trim() || '',
+      residenceArea: input.residenceArea?.trim() || '',
+      photoUrl: input.photoUrl || '',
+      photoPermissionGranted: input.photoPermissionGranted ?? false,
+      fatherStatus: input.fatherStatus,
+      motherStatus: input.motherStatus,
+      siblings: input.siblings || [],
+      familyBackgroundNotes: input.familyBackgroundNotes || '',
+      property: input.property ? enrichPropertyDetails(input.property) : undefined,
+      preferences: input.preferences || ({} as any),
       status: 'pending_review',
-      source: isStaff ? (profileData.source || 'walk_in') : 'direct_web',
-      assignedMatchmakerId: session?.user?.id || 'usr-nadeem',
-      assignedMatchmakerName: session?.user?.displayName || 'Nadeem Ahmed',
-      contactPerson: profileData.contactPerson!.trim(),
-      contactPhone: profileData.contactPhone!.trim(),
-      contactEmail: profileData.contactEmail?.trim(),
-      preferredContactMethod: profileData.preferredContactMethod || 'whatsapp',
+      source: isStaff ? (input.source || 'walk_in') : 'direct_web',
+      assignedMatchmakerId: isStaff ? (input.assignedMatchmakerId || session?.user?.id) : undefined,
+      assignedMatchmakerName: isStaff ? (input.assignedMatchmakerName || session?.user?.displayName) : undefined,
+      contactPerson: input.contactPerson!.trim(),
+      contactPhone: input.contactPhone!.trim(),
+      contactEmail: input.contactEmail?.trim(),
+      preferredContactMethod: input.preferredContactMethod || 'whatsapp',
       createdAt: now,
       updatedAt: now,
-      internalNotes: profileData.internalNotes?.trim(),
+      internalNotes: input.internalNotes?.trim(),
     };
 
     demoProfilesStore = [newProfile, ...demoProfilesStore];
