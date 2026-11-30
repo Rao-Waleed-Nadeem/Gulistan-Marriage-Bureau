@@ -71,7 +71,7 @@ Withdrawal must block future disclosures and future protected access as policy r
 - Keep photo consent/status separate from profile status.
 - Generate short-lived signed URLs only after authorization, or proxy the request through a trusted function.
 - Treat signed URLs as bearer credentials that can be copied while valid.
-- Revoke access by disabling the share grant/consent and refusing future URL issuance; an already-issued URL may remain usable until expiry depending on storage semantics.
+- Revoke access by disabling the share grant/consent and refusing future URL issuance; live Supabase staging verification (`T-044`, 2026-11-30) confirmed uncached pre-issued signed URLs fail immediately (`HTTP 400`) after physical purge, whereas an already-fetched signed URL may remain edge-cached (`cf-cache-status: HIT`) until token expiry or edge cache eviction. Accordingly, client uploads set `cacheControl: '0'`, and `executeCandidatePrivacyErasureAsync` executes physical Storage `.remove()` while `photo_storage` `SELECT` RLS permits locating the objects immediately prior to invoking `execute_candidate_privacy_erasure` consent withdrawal (failing closed before deleting `profile_photos` if any residual binary cannot be removed).
 - Deletion and backup-retention behavior must be documented and tested.
 
 ## 3.7 Audit and logging

@@ -406,9 +406,13 @@ export async function resolveCandidatePhotoUrl(
       if (supabase) {
         // Strip bucket prefix or leading slashes
         const cleanPath = trimmed.replace(/^candidate-photos\//, '').replace(/^\/+/, '');
+        if (!cleanPath || cleanPath.includes('..')) {
+          return '';
+        }
+        const safeExpiresIn = Math.max(1, Math.min(Math.floor(expiresInSeconds || 3600), DEFAULT_PHOTO_EXPIRY_MS / 1000));
         const { data, error } = await supabase.storage
           .from('candidate-photos')
-          .createSignedUrl(cleanPath, expiresInSeconds);
+          .createSignedUrl(cleanPath, safeExpiresIn);
 
         if (!error && data?.signedUrl) {
           return data.signedUrl;
@@ -531,6 +535,7 @@ export async function uploadCandidatePhoto(
         .from('candidate-photos')
         .upload(cleanPath, file.data, {
           contentType: file.type,
+          cacheControl: '0',
           upsert: false,
         });
 
@@ -727,8 +732,77 @@ export async function executeCandidatePrivacyErasureAsync(
 
   const config = getClientConfig();
   if (config.mode === 'backend') {
+    const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(profileId);
+    if (!isUuid) {
+      return {
+        success: false,
+        purgedPhotoId: null,
+        grantsRevokedCount: 0,
+        error: {
+          code: 'INVALID_PROFILE_ID',
+          messageEn: 'Backend privacy erasure requires a canonical UUID profile identifier.',
+          messageUrdu: 'پرائیویسی مٹانے کے لیے پروفائل کی درست شناخت ضروری ہے۔',
+        },
+      };
+    }
+
     const supabase = getSupabaseClient();
     if (supabase) {
+      // Remove physical Storage objects BEFORE execute_candidate_privacy_erasure marks
+      // photo_storage consent withdrawn, because Storage HTTP .remove() requires SELECT
+      // visibility on storage.objects while SELECT is immediately revoked upon withdrawal.
+      const removedBeforeRpc = new Set<string>();
+      const { data: prePhotoRows, error: prePhotoReadError } = await supabase
+        .from('profile_photos')
+        .select('storage_path')
+        .eq('profile_id', profileId);
+
+      if (prePhotoReadError) {
+        return {
+          success: false,
+          purgedPhotoId: null,
+          grantsRevokedCount: 0,
+          error: {
+            code: 'PHOTO_METADATA_READ_FAILED',
+            messageEn: `Failed to inspect registered photos before purge: ${prePhotoReadError.message}`,
+            messageUrdu: 'تصاویر کی تفصیلات پڑھنے میں ناکامی ہوئی۔',
+          },
+        };
+      }
+
+      const prePaths: string[] = Array.isArray(prePhotoRows)
+        ? prePhotoRows
+            .map((r: { storage_path?: string }) => (typeof r?.storage_path === 'string' ? r.storage_path.replace(/^candidate-photos\//, '') : ''))
+            .filter(Boolean)
+        : [];
+
+      if (prePaths.length > 0) {
+        const { data: removedPreData, error: preRemoveError } = await supabase.storage
+          .from('candidate-photos')
+          .remove(prePaths);
+
+        if (preRemoveError) {
+          return {
+            success: false,
+            purgedPhotoId: null,
+            grantsRevokedCount: 0,
+            error: {
+              code: 'STORAGE_PURGE_FAILED',
+              messageEn: `Physical storage object removal failed: ${preRemoveError.message}`,
+              messageUrdu: 'اسٹوریج سے تصویر حذف کرنے میں ناکامی ہوئی۔',
+            },
+          };
+        }
+
+        if (Array.isArray(removedPreData)) {
+          for (const item of removedPreData) {
+            if (typeof item?.name === 'string') {
+              removedBeforeRpc.add(item.name);
+            }
+          }
+        }
+      }
+
       const { data, error } = await supabase.rpc('execute_candidate_privacy_erasure', {
         p_profile_id: profileId,
         p_erase_profile: eraseProfile,
@@ -747,22 +821,43 @@ export async function executeCandidatePrivacyErasureAsync(
         };
       }
 
-      if (data?.storage_paths_to_purge && Array.isArray(data.storage_paths_to_purge) && data.storage_paths_to_purge.length > 0) {
-        const cleanPaths = data.storage_paths_to_purge.map((p: string) => p.replace(/^candidate-photos\//, ''));
-        const { error: removeError } = await supabase.storage.from('candidate-photos').remove(cleanPaths);
-        if (removeError) {
+      const rpcPaths: string[] =
+        data?.storage_paths_to_purge && Array.isArray(data.storage_paths_to_purge)
+          ? data.storage_paths_to_purge
+              .map((p: unknown) => (typeof p === 'string' ? p.replace(/^candidate-photos\//, '') : ''))
+              .filter(Boolean)
+          : [];
+
+      const unpurgedPaths = rpcPaths.filter((p) => !removedBeforeRpc.has(p));
+      if (unpurgedPaths.length > 0) {
+        const { data: postRemovedData, error: postRemoveError } = await supabase.storage
+          .from('candidate-photos')
+          .remove(unpurgedPaths);
+
+        const postRemovedSet = new Set(
+          Array.isArray(postRemovedData)
+            ? postRemovedData.map((item: { name?: string }) => item?.name).filter((n): n is string => typeof n === 'string')
+            : []
+        );
+
+        const stillUnremoved = unpurgedPaths.filter((p) => !postRemovedSet.has(p));
+        if (postRemoveError || stillUnremoved.length > 0) {
           return {
             success: false,
             purgedPhotoId: null,
             grantsRevokedCount: data?.grants_revoked_count ?? 0,
             error: {
               code: 'STORAGE_PURGE_FAILED',
-              messageEn: `Physical storage object removal failed: ${removeError.message}`,
-              messageUrdu: 'اسٹوریج سے تصویر حذف کرنے میں ناکامی ہوئی۔',
+              messageEn: postRemoveError
+                ? `Physical storage object removal failed: ${postRemoveError.message}`
+                : 'Consent was withdrawn, but physical Storage object removal was blocked by RLS because photo consent was already revoked. Server-side cleanup is required before deleting metadata.',
+              messageUrdu: 'اسٹوریج سے تصویر مکمل طور پر حذف نہیں ہو سکی۔',
             },
           };
         }
+      }
 
+      if (rpcPaths.length > 0 || prePaths.length > 0) {
         const { error: deleteRowError } = await supabase
           .from('profile_photos')
           .delete()

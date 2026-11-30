@@ -99,6 +99,7 @@ test('T-044 Contract: supabase/config.toml declares private candidate-photos buc
   const photosTs = readFileSync(PHOTOS_TS_PATH, 'utf8');
   assert.match(photosTs, /STORAGE_PURGE_FAILED/);
   assert.match(photosTs, /INVALID_PROFILE_ID/);
+  assert.match(photosTs, /cacheControl:\s*'0'/);
   assert.match(photosTs, /Never leak raw private Storage paths/i);
 });
 
@@ -520,10 +521,10 @@ test('T-044 Live Storage HTTP: anonymous upload, download, signed URL, and publi
 // 4. Live Authenticated HTTP Storage Lifecycle (Signed URL Expiry / Purge)
 // =============================================================================
 
-test('T-044 Live Storage HTTP (Authenticated Lifecycle): owner/staff upload, signed URL expiry, and purge', async (t) => {
+test('T-044 Live Storage HTTP (Authenticated Lifecycle): owner/staff upload, signed URL expiry, revocation, and purge', async (t) => {
   const adminKey = ENV_CFG.SUPABASE_SERVICE_ROLE_KEY || ENV_CFG.SUPABASE_SECRET_KEY;
-  if (!ENV_CFG.SUPABASE_URL || !ENV_CFG.SUPABASE_ANON_KEY || !adminKey) {
-    t.skip('BLOCKED: Valid SUPABASE_SERVICE_ROLE_KEY / SUPABASE_SECRET_KEY missing in environment.');
+  if (!ENV_CFG.SUPABASE_URL || !ENV_CFG.SUPABASE_ANON_KEY || !adminKey || !ENV_CFG.DATABASE_URL) {
+    t.skip('BLOCKED: Valid SUPABASE_SERVICE_ROLE_KEY / DATABASE_URL missing in environment.');
     return;
   }
 
@@ -541,6 +542,313 @@ test('T-044 Live Storage HTTP (Authenticated Lifecycle): owner/staff upload, sig
     return;
   }
 
-  // When valid staging service-role access is supplied, execute full live HTTP verification here
-  assert.ok(storageProbe.data && storageProbe.data.public === false);
+  // Verify live bucket metadata via Storage API matches approved privacy contract
+  assert.equal(storageProbe.data.public, false, 'Live Storage bucket candidate-photos must be private');
+  assert.equal(Number(storageProbe.data.file_size_limit), 5242880, 'Live bucket size limit must be 5 MiB');
+  assert.deepEqual(
+    storageProbe.data.allowed_mime_types,
+    ['image/jpeg', 'image/png', 'image/webp'],
+    'Live bucket allowed_mime_types must strictly restrict to JPEG/PNG/WebP'
+  );
+
+  const pgClient = await createPgClient();
+  const tag = randomUUID().slice(0, 8);
+  const createdUserIds = [];
+  const uploadedPaths = [];
+  const createdProfileIds = [];
+
+  async function createSignedInSyntheticActor(role, accountStatus = 'active') {
+    const email = `t044.http.${role}.${tag}.${randomUUID().slice(0, 4)}@example.invalid`;
+    const password = `T044!${randomUUID()}`;
+    const { data, error } = await sbAdmin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+    });
+    assert.equal(error, null, `Failed creating synthetic Auth user (${role}): ${error?.message}`);
+    const userId = data.user.id;
+    createdUserIds.push(userId);
+
+    await pgClient.query(
+      `INSERT INTO public.user_profiles (id, email, display_name, preferred_language, account_status)
+       VALUES ($1, $2, $3, 'en', $4)`,
+      [userId, email, `Synth ${role}`, accountStatus]
+    );
+    await pgClient.query(
+      `INSERT INTO public.user_roles (user_id, role) VALUES ($1, $2::public.app_role)`,
+      [userId, role]
+    );
+
+    const client = createClient(ENV_CFG.SUPABASE_URL, ENV_CFG.SUPABASE_ANON_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const signIn = await client.auth.signInWithPassword({ email, password });
+    assert.equal(signIn.error, null, `Failed signing in synthetic user (${role}): ${signIn.error?.message}`);
+    return { userId, client };
+  }
+
+  try {
+    const custA = await createSignedInSyntheticActor('customer', 'active');
+    const custB = await createSignedInSyntheticActor('customer', 'active');
+    const matchmaker = await createSignedInSyntheticActor('matchmaker', 'active');
+    const admin = await createSignedInSyntheticActor('admin', 'active');
+    const suspStaff = await createSignedInSyntheticActor('matchmaker', 'suspended');
+
+    const { rows: [profA] } = await pgClient.query(
+      `INSERT INTO public.profiles (
+         reference_code, full_name, display_name, gender, age, height_inches, height_display,
+         marital_status, religion, aqeedah, caste, education_level, education_field, occupation, job_title,
+         hometown, current_city, residence_area, status, source, contact_person, contact_phone,
+         photo_permission_granted, representative_consent_certified, created_by, account_id
+       ) VALUES (
+         $1, 'Sana HTTP Synthetic', 'Sana H.', 'female', 24, 63, '5''3"',
+         'never_married', 'Islam', 'Sunni', 'Sheikh', 'BS', 'IT', 'Designer', 'UI Designer',
+         'Lahore', 'Lahore', 'Model Town', 'active', 'direct_web', 'Father', '+92 300 4441001',
+         TRUE, TRUE, $2, $2
+       ) RETURNING id`,
+      [`GLS-T44HA-${tag}`, custA.userId]
+    );
+    createdProfileIds.push(profA.id);
+
+    const { rows: [profB] } = await pgClient.query(
+      `INSERT INTO public.profiles (
+         reference_code, full_name, display_name, gender, age, height_inches, height_display,
+         marital_status, religion, aqeedah, caste, education_level, education_field, occupation, job_title,
+         hometown, current_city, residence_area, status, source, contact_person, contact_phone,
+         photo_permission_granted, representative_consent_certified, created_by, account_id
+       ) VALUES (
+         $1, 'Hina HTTP Synthetic', 'Hina H.', 'female', 26, 64, '5''4"',
+         'never_married', 'Islam', 'Sunni', 'Malik', 'MA', 'English', 'Teacher', 'Teacher',
+         'Multan', 'Multan', 'Cantt', 'active', 'direct_web', 'Self', '+92 300 4441002',
+         TRUE, TRUE, $2, $2
+       ) RETURNING id`,
+      [`GLS-T44HB-${tag}`, custB.userId]
+    );
+    createdProfileIds.push(profB.id);
+
+    await pgClient.query(
+      `INSERT INTO public.candidate_consents (profile_id, consent_type, is_granted, submitter_relationship, submitter_name, certified_at, status) VALUES
+       ($1, 'profile_intake', TRUE, 'self', 'Sana Synthetic', NOW(), 'granted'),
+       ($1, 'photo_storage', TRUE, 'self', 'Sana Synthetic', NOW(), 'granted'),
+       ($2, 'profile_intake', TRUE, 'self', 'Hina Synthetic', NOW(), 'granted'),
+       ($2, 'photo_storage', TRUE, 'self', 'Hina Synthetic', NOW(), 'granted')`,
+      [profA.id, profB.id]
+    );
+
+    const validJpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    const validPng = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const oversizedBuf = new Uint8Array(5 * 1024 * 1024 + 1024);
+
+    const pathA = `private-photos/${profA.id}/${randomUUID()}.jpg`;
+    const pathPurgeCheck = `private-photos/${profA.id}/${randomUUID()}.jpg`;
+    const pathMM = `private-photos/${profA.id}/${randomUUID()}.png`;
+    const pathBCold = `private-photos/${profB.id}/${randomUUID()}.jpg`;
+    const pathBWarm = `private-photos/${profB.id}/${randomUUID()}.jpg`;
+    const pathBadName = `private-photos/${profA.id}/Sana-Leaked-Name.jpg`;
+    const pathTraversal = `private-photos/${profA.id}/../escape.jpg`;
+    const pathWrongFolder = `private-photos/${profB.id}/${randomUUID()}.jpg`;
+    uploadedPaths.push(pathA, pathPurgeCheck, pathMM, pathBCold, pathBWarm, pathBadName, pathWrongFolder);
+
+    // 1. Negative MIME, size limit, and path validation via live Storage HTTP
+    const badMime = await custA.client.storage
+      .from('candidate-photos')
+      .upload(`private-photos/${profA.id}/${randomUUID()}.jpg`, new TextEncoder().encode('plain-text'), { contentType: 'text/plain' });
+    assert.ok(badMime.error, 'Live bucket must reject unsupported MIME type');
+
+    const badSize = await custA.client.storage
+      .from('candidate-photos')
+      .upload(`private-photos/${profA.id}/${randomUUID()}.jpg`, oversizedBuf, { contentType: 'image/jpeg' });
+    assert.ok(badSize.error, 'Live bucket must reject objects larger than 5 MiB');
+
+    const badName = await custA.client.storage
+      .from('candidate-photos')
+      .upload(pathBadName, validJpg, { contentType: 'image/jpeg' });
+    assert.ok(badName.error, 'Live Storage RLS must reject non-UUID object filenames');
+
+    const badTraversal = await custA.client.storage
+      .from('candidate-photos')
+      .upload(pathTraversal, validJpg, { contentType: 'image/jpeg' });
+    assert.ok(badTraversal.error, 'Live Storage must reject path traversal object names');
+
+    const wrongFolder = await custA.client.storage
+      .from('candidate-photos')
+      .upload(pathWrongFolder, validJpg, { contentType: 'image/jpeg' });
+    assert.ok(wrongFolder.error, 'Customer A must be denied HTTP upload into Customer B profile folder');
+
+    // 2. Owner upload (no-cache), metadata write, overwrite denial, download & signed URL expiry wait
+    const upA = await custA.client.storage
+      .from('candidate-photos')
+      .upload(pathA, validJpg, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
+    assert.equal(upA.error, null, `Owner upload failed: ${upA.error?.message}`);
+
+    const upPurgeCheck = await custA.client.storage
+      .from('candidate-photos')
+      .upload(pathPurgeCheck, validJpg, { contentType: 'image/jpeg', cacheControl: '0', upsert: false });
+    assert.equal(upPurgeCheck.error, null, `Owner second upload failed: ${upPurgeCheck.error?.message}`);
+
+    const metaInsert = await custA.client.from('profile_photos').insert([
+      { profile_id: profA.id, storage_bucket: 'candidate-photos', storage_path: pathA, file_name: 'a.jpg', mime_type: 'image/jpeg', file_size_bytes: validJpg.length },
+      { profile_id: profA.id, storage_bucket: 'candidate-photos', storage_path: pathPurgeCheck, file_name: 'purge.jpg', mime_type: 'image/jpeg', file_size_bytes: validJpg.length },
+    ]);
+    assert.equal(metaInsert.error, null, `Owner profile_photos insert failed: ${metaInsert.error?.message}`);
+
+    const overwriteRes = await custA.client.storage
+      .from('candidate-photos')
+      .upload(pathA, validJpg, { contentType: 'image/jpeg', cacheControl: '0', upsert: true });
+    assert.ok(overwriteRes.error, 'In-place upsert overwrite must fail under immutable update-deny RLS');
+
+    const dlA = await custA.client.storage.from('candidate-photos').download(pathA);
+    assert.equal(dlA.error, null, `Owner download failed: ${dlA.error?.message}`);
+    assert.equal(dlA.data.size, validJpg.length);
+
+    const shortSign = await custA.client.storage.from('candidate-photos').createSignedUrl(pathA, 2);
+    assert.equal(shortSign.error, null, `Signed URL issuance failed: ${shortSign.error?.message}`);
+    assert.ok(shortSign.data?.signedUrl);
+
+    const beforeExpResp = await fetch(shortSign.data.signedUrl);
+    assert.equal(beforeExpResp.status, 200, 'Signed URL must serve bytes before expiry');
+    const beforeExpBytes = new Uint8Array(await beforeExpResp.arrayBuffer());
+    assert.equal(beforeExpBytes.length, validJpg.length);
+
+    await new Promise((resolve) => setTimeout(resolve, 3200));
+    const afterExpResp = await fetch(shortSign.data.signedUrl);
+    assert.ok([400, 401, 403, 404].includes(afterExpResp.status), `Expired signed URL must fail (got ${afterExpResp.status})`);
+
+    // 3. Cross-customer (Customer B) and suspended staff HTTP denials
+    const custBDl = await custB.client.storage.from('candidate-photos').download(pathA);
+    assert.ok(custBDl.error, 'Customer B must not download Customer A object');
+    const custBSign = await custB.client.storage.from('candidate-photos').createSignedUrl(pathA, 60);
+    assert.ok(custBSign.error || !custBSign.data?.signedUrl, 'Customer B must not mint signed URL for Customer A object');
+    const custBList = await custB.client.storage.from('candidate-photos').list(`private-photos/${profA.id}`);
+    assert.equal(custBList.error, null);
+    assert.deepEqual(custBList.data, [], 'Customer B must list zero objects under Customer A folder');
+    const custBRemove = await custB.client.storage.from('candidate-photos').remove([pathA]);
+    assert.equal(custBRemove.data?.length ?? 0, 0, 'Customer B must remove zero Customer A objects');
+
+    const suspDl = await suspStaff.client.storage.from('candidate-photos').download(pathA);
+    assert.ok(suspDl.error, 'Suspended staff must not download candidate photos');
+    const suspSign = await suspStaff.client.storage.from('candidate-photos').createSignedUrl(pathA, 60);
+    assert.ok(suspSign.error || !suspSign.data?.signedUrl, 'Suspended staff must not create signed URLs');
+    const suspUp = await suspStaff.client.storage
+      .from('candidate-photos')
+      .upload(`private-photos/${profA.id}/${randomUUID()}.jpg`, validJpg, { contentType: 'image/jpeg' });
+    assert.ok(suspUp.error, 'Suspended staff must not upload candidate photos');
+    const suspRemove = await suspStaff.client.storage.from('candidate-photos').remove([pathA]);
+    assert.equal(suspRemove.data?.length ?? 0, 0, 'Suspended staff must remove zero objects');
+
+    // 4. Active matchmaker & admin HTTP operations
+    const mmDl = await matchmaker.client.storage.from('candidate-photos').download(pathA);
+    assert.equal(mmDl.error, null, `Matchmaker download failed: ${mmDl.error?.message}`);
+    const mmUp = await matchmaker.client.storage
+      .from('candidate-photos')
+      .upload(pathMM, validPng, { contentType: 'image/png', cacheControl: '0', upsert: false });
+    assert.equal(mmUp.error, null, `Matchmaker upload failed: ${mmUp.error?.message}`);
+    const mmMetaInsert = await matchmaker.client.from('profile_photos').insert({
+      profile_id: profA.id,
+      storage_bucket: 'candidate-photos',
+      storage_path: pathMM,
+      file_name: 'mm.png',
+      mime_type: 'image/png',
+      file_size_bytes: validPng.length,
+    });
+    assert.equal(mmMetaInsert.error, null, `Matchmaker metadata insert failed: ${mmMetaInsert.error?.message}`);
+
+    const admDl = await admin.client.storage.from('candidate-photos').download(pathMM);
+    assert.equal(admDl.error, null, `Admin download failed: ${admDl.error?.message}`);
+    assert.equal(admDl.data.size, validPng.length);
+
+    const pubUrlResp = await fetch(admin.client.storage.from('candidate-photos').getPublicUrl(pathMM).data.publicUrl);
+    assert.ok([400, 401, 403, 404].includes(pubUrlResp.status), 'Public URL must remain denied on private bucket');
+
+    // 5. Full OPEN-008 Privacy Erasure & Purge HTTP flow (matching photos.ts order: owner & staff remove -> RPC withdraw -> metadata delete)
+    const signBeforePurgeFetched = await matchmaker.client.storage.from('candidate-photos').createSignedUrl(pathPurgeCheck, 120);
+    const signBeforePurgeCold = await matchmaker.client.storage.from('candidate-photos').createSignedUrl(pathPurgeCheck, 120);
+    assert.equal(signBeforePurgeFetched.error, null);
+    assert.equal(signBeforePurgeCold.error, null);
+    assert.equal((await fetch(signBeforePurgeFetched.data.signedUrl)).status, 200);
+
+    // Owner self-delete succeeds for own object
+    const ownerRemoveRes = await custA.client.storage.from('candidate-photos').remove([pathA]);
+    assert.equal(ownerRemoveRes.error, null, `Owner Storage delete failed: ${ownerRemoveRes.error?.message}`);
+    assert.equal(ownerRemoveRes.data?.length, 1, 'Owner self-delete must remove 1 object over HTTP');
+
+    const preRows = await matchmaker.client.from('profile_photos').select('storage_path').eq('profile_id', profA.id);
+    assert.equal(preRows.error, null);
+    assert.equal(preRows.data.length, 3);
+
+    const remainingPathsToPurge = preRows.data.map((r) => r.storage_path).filter((p) => p !== pathA);
+    const purgeRes = await matchmaker.client.storage
+      .from('candidate-photos')
+      .remove(remainingPathsToPurge);
+    assert.equal(purgeRes.error, null, `Matchmaker Storage purge failed: ${purgeRes.error?.message}`);
+    assert.equal(purgeRes.data?.length, 2, 'Remaining 2 profile A Storage objects must physically purge over HTTP');
+
+    const eraseRpc = await matchmaker.client.rpc('execute_candidate_privacy_erasure', {
+      p_profile_id: profA.id,
+      p_erase_profile: false,
+    });
+    assert.equal(eraseRpc.error, null, `Privacy erasure RPC failed: ${eraseRpc.error?.message}`);
+    assert.equal(eraseRpc.data?.success, true);
+
+    const metaDel = await matchmaker.client.from('profile_photos').delete().eq('profile_id', profA.id);
+    assert.equal(metaDel.error, null);
+
+    // Uncached pre-issued signed URL & new signed URL/download must immediately fail after physical object purge
+    const postPurgeColdSignedResp = await fetch(signBeforePurgeCold.data.signedUrl);
+    assert.ok(
+      [400, 401, 403, 404].includes(postPurgeColdSignedResp.status),
+      `Uncached signed URL issued before object purge must fail immediately (got ${postPurgeColdSignedResp.status})`
+    );
+    const postPurgeNewSign = await matchmaker.client.storage.from('candidate-photos').createSignedUrl(pathPurgeCheck, 60);
+    assert.ok(postPurgeNewSign.error || !postPurgeNewSign.data?.signedUrl, 'New signed URL after purge must fail');
+    const postPurgeDl = await matchmaker.client.storage.from('candidate-photos').download(pathPurgeCheck);
+    assert.ok(postPurgeDl.error, 'Authenticated download after purge must fail');
+
+    const { rows: [remainingA] } = await pgClient.query(
+      `SELECT
+         (SELECT count(*) FROM storage.objects WHERE bucket_id = 'candidate-photos' AND name LIKE $1)::int AS objects_left,
+         (SELECT count(*) FROM public.profile_photos WHERE profile_id = $2)::int AS rows_left`,
+      [`private-photos/${profA.id}/%`, profA.id]
+    );
+    assert.equal(remainingA.objects_left, 0, 'Zero storage.objects must remain for purged Profile A');
+    assert.equal(remainingA.rows_left, 0, 'Zero profile_photos metadata must remain for purged Profile A');
+
+    // 6. Consent withdrawal immediately revokes Storage read/sign/list/info/upload on existing objects
+    await custB.client.storage.from('candidate-photos').upload(pathBWarm, validJpg, { contentType: 'image/jpeg', cacheControl: '0' });
+    await custB.client.storage.from('candidate-photos').upload(pathBCold, validJpg, { contentType: 'image/jpeg', cacheControl: '0' });
+    const warmSignBefore = await custB.client.storage.from('candidate-photos').createSignedUrl(pathBWarm, 60);
+    assert.equal(warmSignBefore.error, null);
+
+    const withdrawB = await custB.client.rpc('execute_candidate_privacy_erasure', {
+      p_profile_id: profB.id,
+      p_erase_profile: false,
+    });
+    assert.equal(withdrawB.error, null, `Customer B withdrawal RPC failed: ${withdrawB.error?.message}`);
+
+    const dlColdPost = await custB.client.storage.from('candidate-photos').download(pathBCold);
+    assert.ok(dlColdPost.error, 'Cold authenticated download must immediately fail after consent withdrawal');
+    const signWarmPost = await custB.client.storage.from('candidate-photos').createSignedUrl(pathBWarm, 60);
+    assert.ok(signWarmPost.error || !signWarmPost.data?.signedUrl, 'Signed URL minting must fail immediately after consent withdrawal');
+    const listPost = await custB.client.storage.from('candidate-photos').list(`private-photos/${profB.id}`);
+    assert.equal(listPost.error, null);
+    assert.deepEqual(listPost.data, [], 'Storage folder listing must return zero objects after consent withdrawal');
+    const infoPost = await matchmaker.client.storage.from('candidate-photos').info(pathBWarm);
+    assert.ok(infoPost.error, 'Storage metadata lookup must fail after consent withdrawal');
+    const upPostWithdraw = await custB.client.storage
+      .from('candidate-photos')
+      .upload(`private-photos/${profB.id}/${randomUUID()}.jpg`, validJpg, { contentType: 'image/jpeg', cacheControl: '0' });
+    assert.ok(upPostWithdraw.error, 'New upload must immediately fail after consent withdrawal');
+  } finally {
+    await sbAdmin.storage.from('candidate-photos').remove(uploadedPaths).catch(() => {});
+    for (const pid of createdProfileIds) {
+      await pgClient.query(`DELETE FROM public.profiles WHERE id = $1`, [pid]).catch(() => {});
+    }
+    for (const uid of createdUserIds) {
+      await pgClient.query(`DELETE FROM public.audit_events WHERE actor_id = $1`, [uid]).catch(() => {});
+      await pgClient.query(`DELETE FROM public.user_roles WHERE user_id = $1`, [uid]).catch(() => {});
+      await pgClient.query(`DELETE FROM public.user_profiles WHERE id = $1`, [uid]).catch(() => {});
+      await sbAdmin.auth.admin.deleteUser(uid).catch(() => {});
+    }
+    await pgClient.end().catch(() => {});
+  }
 });

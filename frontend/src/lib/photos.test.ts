@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   validatePhotoFile,
   generateIsolatedStoragePath,
@@ -388,4 +391,15 @@ test('executeCandidatePrivacyErasureAsync performs end-to-end erasure (P0-07, P1
   const tokenCheck = validateSignedPhotoAccess(grant.grant!.token, true);
   assert.equal(tokenCheck.valid, false);
   assert.equal(tokenCheck.reason, 'revoked');
+});
+
+test('photos backend Storage boundary uses no-cache uploads and purges Storage before withdrawing consent', () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const src = readFileSync(join(here, 'photos.ts'), 'utf8');
+
+  assert.match(src, /cacheControl:\s*'0'/);
+  const preRemoveIdx = src.search(/from\('candidate-photos'\)\s*\.remove\(prePaths\)/);
+  const rpcIdx = src.search(/rpc\('execute_candidate_privacy_erasure'/);
+  assert.ok(preRemoveIdx > 0 && rpcIdx > preRemoveIdx, 'Physical Storage removal must precede consent withdrawal RPC');
+  assert.match(src, /stillUnremoved\.length > 0/);
 });
