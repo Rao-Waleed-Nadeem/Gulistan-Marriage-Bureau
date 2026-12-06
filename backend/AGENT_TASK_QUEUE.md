@@ -1028,17 +1028,22 @@ The historical T-001–T-040 completion records are retained as history. They do
 The Product Owner has approved implementation of all existing recorded DECIDED/Approved requirements. See [Owner Approval and Execution Mandate](docs/refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md), [Remaining Workplan](docs/refactor/08-REMAINING-REFACTORING-WORKPLAN.md), [Manual Owner Actions](docs/refactor/09-MANUAL-OWNER-ACTIONS.md), and [Public Launch Acceptance](docs/refactor/10-PUBLIC-LAUNCH-ACCEPTANCE.md). The 2026-11-29 audit is historical and must be reconciled with T-041–T-046 by a dated evidence addendum. Re-inspect each task before acting; close it only if current reproducible evidence already satisfies it.
 
 ### T-047 — Repair GitHub Actions CI and prove a green run
-**Status:** READY  
+**Status:** DONE  
 **Priority:** P0  
 **Dependencies:** T-046  
 **Scope:** Inspect the latest workflow and run. Fix the invalid job-level use of the `secrets` context in `if:` expressions. Ensure CI performs lint/typecheck, backend/frontend tests, build, migration validation and safe secret/dependency checks. Trigger and inspect a real workflow run.
 
 **Acceptance criteria**
-- [ ] Workflow YAML validates and GitHub creates/runs expected jobs.
-- [ ] No unsupported job-level secrets context reference remains.
-- [ ] Required CI checks pass on the exact commit; record workflow run URL and SHA.
-- [ ] Secrets are never printed or exposed to untrusted pull-request contexts.
-- [ ] CI documentation and this queue reflect actual evidence.
+- [x] Workflow YAML validates and GitHub creates/runs expected jobs.
+- [x] No unsupported job-level secrets context reference remains.
+- [x] Required CI checks pass on the exact commit; record workflow run URL and SHA.
+- [x] Secrets are never printed or exposed to untrusted pull-request contexts.
+- [x] CI documentation and this queue reflect actual evidence.
+
+**Completion record:** Completed on 2026-12-06.
+- **Root-cause diagnosis (`Observed on live GitHub Actions`):** Run `47650747513` on `249683d` failed workflow parsing at `.github/workflows/ci.yml` line 78 because `jobs.staging-integration.if` referenced `secrets.STAGING_SUPABASE_URL` and `secrets.STAGING_SUPABASE_ANON_KEY`, which GitHub Actions rejects in job-level conditionals.
+- **CI Remediation (`.github/workflows/ci.yml`, `backend/tests/ci_workflow.test.js`):** Added least-privilege `permissions: contents: read`; removed all job-level `secrets.*` conditionals; gated `staging-integration` strictly to `github.event_name == 'push' || github.event_name == 'workflow_dispatch'` (never `pull_request`); moved `STAGING_*` checks to step-level `env:`/`if:` without echoing values; switched installs to `npm --prefix ... ci`; hardened secret/bundle hygiene scans across tracked files and `frontend/dist/`; added `npm --prefix backend audit --audit-level=high` (`0` vulnerabilities) and `npm --prefix frontend audit --audit-level=critical` (`0` critical; non-blocking warning for transitive `ws@8.22.0` high advisory under `@google/genai@2.31.0`); and added structural contract tests in `backend/tests/ci_workflow.test.js` (`2/2` PASS).
+- **Verified Live CI Run:** Commit `ff5ad07f16d96e0eb950adbe0ea07394ddaf26f8` triggered live GitHub Actions run **`https://github.com/Rao-Waleed-Nadeem/Gulistan-Marriage-Bureau/actions/runs/47662529985`**, which **completed successfully** in `40s` (`Verify Quality Gates (Lint, Tests, Build, Migrations, Security)` `25s` PASS; `Staging Cloud Verification (Gated by Owner Credentials)` `8s` PASS with notice where optional `STAGING_*` GitHub repository secrets are not yet configured). Local parity checks passed cleanly (`ci_workflow.test.js` `2/2`, `validate-migrations.js` `20/20`, `tsc --noEmit` `0` errors, `frontend test` `201/201`, `vite build`, `smoke-test.js --demo`, `capacity-benchmark.js`).
 
 ### T-048 — Benchmark 100,000+ active synthetic profiles in PostgreSQL
 **Status:** READY  

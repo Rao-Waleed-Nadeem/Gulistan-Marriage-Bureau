@@ -116,6 +116,8 @@ export CANDIDATE_PHOTO_BUCKET="candidate-photos"
 npm --prefix backend run smoke:test
 ```
 
+*GitHub Actions CI note (`T-047`):* `.github/workflows/ci.yml` gates `staging-integration` strictly to `push`/`workflow_dispatch` (excluding `pull_request`) and checks optional repository secrets (`STAGING_DATABASE_URL`, `STAGING_SUPABASE_URL`, `STAGING_SUPABASE_ANON_KEY`) at step level without job-level `secrets.*` expressions. When unconfigured in GitHub settings, `staging-integration` logs a notice and exits cleanly after `quality-gate` passes.
+
 **Verification criteria checked by smoke-test:**
 - Public config sanity (valid HTTPS URL, non-empty anon key).
 - Zero service-role leakage into client `VITE_` variables.

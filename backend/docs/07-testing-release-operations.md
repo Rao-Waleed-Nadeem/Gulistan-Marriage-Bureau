@@ -79,3 +79,10 @@ A backup that has not been restored and verified is not a proven recovery plan. 
 ## 7.7 Monitoring and incidents
 
 Production plan should cover availability/error monitoring, database/storage usage and quota alerts, failed login patterns, unexpected exports, Edge Function errors and backup failures. Avoid telemetry that collects profile contents. Establish an incident response contact/process before a public launch.
+
+## 7.8 GitHub Actions CI Gate (`T-047`)
+
+- `.github/workflows/ci.yml` runs with least-privilege `permissions: contents: read`.
+- `quality-gate` executes deterministic `npm ci`, secret hygiene scans across tracked files and `frontend/dist/`, dependency audits (`backend audit --audit-level=high`, `frontend audit --audit-level=critical`, plus warning report for transitive high advisories), `validate-migrations.js`, `tsc --noEmit`, `frontend test`, `backend test`, `vite build`, `smoke-test.js --demo`, and `capacity-benchmark.js`.
+- `staging-integration` runs strictly on `push` / `workflow_dispatch` (never `pull_request`) without job-level `secrets.*` conditionals; optional `STAGING_*` repository secrets are checked at step level without printing secret values.
+- Verified green CI run (`2026-12-06`): `https://github.com/Rao-Waleed-Nadeem/Gulistan-Marriage-Bureau/actions/runs/47662529985` on commit `ff5ad07f16d96e0eb950adbe0ea07394ddaf26f8` (`Verify Quality Gates` + `Staging Cloud Verification` both passed).

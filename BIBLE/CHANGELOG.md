@@ -1,5 +1,10 @@
 # Project Changelog
 
+## 2026-12-06 — T-047: Repair GitHub Actions CI workflow and verify green run
+- **CI Workflow & Contract Tests (`.github/workflows/ci.yml`, `backend/tests/ci_workflow.test.js`):**
+  - Removed invalid job-level `secrets.*` conditional on `staging-integration` (which previously caused GitHub workflow parse failure on run `47650747513`), added `permissions: contents: read`, gated `staging-integration` strictly to `push`/`workflow_dispatch` (never `pull_request`), switched to `npm ci`, added built `frontend/dist/` bundle secret scans and dependency audits (`backend audit --audit-level=high`, `frontend audit --audit-level=critical`), and added `backend/tests/ci_workflow.test.js` (`2/2` PASS).
+- **Verified Live CI Evidence:** Commit `ff5ad07f16d96e0eb950adbe0ea07394ddaf26f8` passed live GitHub Actions run `https://github.com/Rao-Waleed-Nadeem/Gulistan-Marriage-Bureau/actions/runs/47662529985` (`40s`; both `Verify Quality Gates` and `Staging Cloud Verification` succeeded). Updated `T-047` to `DONE` in `backend/AGENT_TASK_QUEUE.md`.
+
 ## 2026-11-30 — T-046 (GMB-PROF-01): Fix internal-notes persistence mapping and enforce staff-only isolation
 - **Database Migrations (`00018_protect_internal_notes_staff_only.sql`, `00019_revoke_excess_profiles_privileges.sql`, `00020_allow_postgres_owner_in_notes_trigger.sql`):**
   - Applied sequentially and checksum-verified (`20/20` read-only via `--verify-only`, `0` pending) on live staging PostgreSQL.
