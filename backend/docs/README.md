@@ -57,9 +57,11 @@ Never silently resolve a business ambiguity by inventing a policy. Record it in 
 - The repository contains 12 sequential SQL migrations, backend tooling, repositories and security functions. Their presence does not prove that a particular live environment has applied them or that live authorization works.
 - Supabase is the documented architecture baseline; verify environment configuration, migration history, RLS and Storage against the intended project before claiming live integration.
 
-## Current source audit and refactoring programme (2026-11-29)
+## Current owner-approved public-launch programme (2026-12-06)
 
-The current source findings and ordered remediation programme are maintained in [backend/docs/refactor/README.md](refactor/README.md). Start with [the current-source audit](refactor/06-CURRENT-SOURCE-AUDIT-2026-11-29.md). The only reusable Antigravity prompt is the repository-root `agent-prompt.md`; task status and dependencies are maintained in `backend/AGENT_TASK_QUEUE.md`.
+The owner has approved implementation of the business/product decisions already recorded as Approved/DECIDED. Start with [the owner approval mandate](refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md), then [the remaining refactoring workplan](refactor/08-REMAINING-REFACTORING-WORKPLAN.md), [manual owner actions](refactor/09-MANUAL-OWNER-ACTIONS.md), and [public launch acceptance checklist](refactor/10-PUBLIC-LAUNCH-ACCEPTANCE.md). The 2026-11-29 audit remains historical; Antigravity must add a dated evidence reconciliation after inspecting T-041–T-046.
+
+The only reusable Antigravity prompt is the repository-root `agent-prompt.md`; task status and dependencies are maintained in `backend/AGENT_TASK_QUEUE.md`. T-047 is the first READY task. Do not ask the owner to repeat decisions already recorded as Approved/DECIDED.
 
 ## Core rule
 
