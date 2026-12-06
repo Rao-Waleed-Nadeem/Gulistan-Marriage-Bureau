@@ -1,3 +1,17 @@
+# Superseded Owner Actions and Environment Notes
+
+**Status:** HISTORICAL / SUPERSEDED on 2026-12-06  
+**Canonical current document:** [09-MANUAL-OWNER-ACTIONS.md](09-MANUAL-OWNER-ACTIONS.md)  
+**Owner approval:** [07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md](07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md)
+
+This document is retained to preserve its original technical environment notes and history. Its former list of pending owner business approvals is superseded: the Product Owner has approved implementation of decisions already recorded as Approved/DECIDED in the current Project Bible, SRS, decision register and backend decision log.
+
+Do not ask the owner to repeat those decisions. Use the current manual-action register for genuinely human/provider-only work, including production account credentials, billing, domain/DNS, legal review, physical Android acceptance, real-data batch selection/consent, and final go-live approval.
+
+The prior document content is retained below for historical reference. Where it conflicts with the 2026-12-06 owner mandate or current approved decision records, the newer approved record governs.
+
+---
+
 # 4. Owner Actions and Environment Setup
 
 Antigravity can write code, migrations, tests, templates and runbooks. It cannot independently create/approve your provider account, know private credentials, agree to billing/legal terms, verify your identity or make business decisions requiring you.
