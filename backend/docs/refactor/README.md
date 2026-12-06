@@ -1,16 +1,21 @@
 # Gulistan Marriage Bureau — Refactoring Programme
 
 **Status:** Active, evidence-driven remediation programme.  
-**Current source baseline:** GitHub `main`, commit `010479be7a284bb829072f9274d1bf4b9eb623b2`, inspected 2026-11-29.  
-**Current verdict:** NOT RELEASE-READY. See the dated current-source audit.
+**Programme baseline:** GitHub `main`, commit `7c3cea41bc62c0cc042041fae33dfdcdc4f84e9b` (latest source inspected before this programme update; 2026-11-30).  
+**Current verdict:** NOT RELEASE-READY. T-041–T-046 are recorded complete; public-production gates remain. See the 2026-12-06 owner mandate and workplan.
 
 ## Start here
 
-1. [06-CURRENT-SOURCE-AUDIT-2026-11-29.md](06-CURRENT-SOURCE-AUDIT-2026-11-29.md) — current source findings, evidence limits and ordered remediation tasks.
-2. [02-IMPLEMENTATION-BLUEPRINT.md](02-IMPLEMENTATION-BLUEPRINT.md) — target boundaries, workstreams, sequencing, data integrity and compatibility rules.
-3. [03-ACCEPTANCE-AND-RELEASE-GATES.md](03-ACCEPTANCE-AND-RELEASE-GATES.md) — measurable completion and release evidence.
-4. [04-OWNER-ACTIONS-AND-ENVIRONMENT.md](04-OWNER-ACTIONS-AND-ENVIRONMENT.md) — work requiring owner/provider access or approval.
-5. [01-COMPREHENSIVE-AUDIT.md](01-COMPREHENSIVE-AUDIT.md) and [05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md](05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md) — historical audits; preserve their original dates and evidence limits.
+0. [07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md](07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md) — current owner approval for implementing recorded decisions; no repeated approval requests.
+1. [08-REMAINING-REFACTORING-WORKPLAN.md](08-REMAINING-REFACTORING-WORKPLAN.md) — detailed T-047–T-056 implementation and public launch programme.
+2. [09-MANUAL-OWNER-ACTIONS.md](09-MANUAL-OWNER-ACTIONS.md) — provider, legal, physical-device, business and final cutover steps requiring a human.
+3. [10-PUBLIC-LAUNCH-ACCEPTANCE.md](10-PUBLIC-LAUNCH-ACCEPTANCE.md) — final public-production release evidence checklist.
+
+4. [06-CURRENT-SOURCE-AUDIT-2026-11-29.md](06-CURRENT-SOURCE-AUDIT-2026-11-29.md) — current source findings, evidence limits and ordered remediation tasks.
+5. [02-IMPLEMENTATION-BLUEPRINT.md](02-IMPLEMENTATION-BLUEPRINT.md) — target boundaries, workstreams, sequencing, data integrity and compatibility rules.
+6. [03-ACCEPTANCE-AND-RELEASE-GATES.md](03-ACCEPTANCE-AND-RELEASE-GATES.md) — measurable completion and release evidence.
+7. [04-OWNER-ACTIONS-AND-ENVIRONMENT.md](04-OWNER-ACTIONS-AND-ENVIRONMENT.md) — work requiring owner/provider access or approval.
+8. [01-COMPREHENSIVE-AUDIT.md](01-COMPREHENSIVE-AUDIT.md) and [05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md](05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md) — historical audits; preserve their original dates and evidence limits.
 
 ## Canonical Antigravity entry point
 
@@ -44,3 +49,8 @@ Use the authority order in [`backend/docs/README.md`](../README.md). Current exp
 Evidence labels: **Observed in source**, **Reproduced by automated test**, **Verified against local PostgreSQL**, **Verified against live staging**, **Documented claim**, **Not tested**, **Owner action required**.
 
 A build or unit-test pass does not make the application ready. Completion requires applicable P0/P1 workstreams, live staging integration and security tests, real 100k-active-profile database evidence, owner acceptance, operational backup/restore evidence, Android and bilingual validation, and an explicit release decision.
+
+
+## Current owner approval and launch sequence (2026-12-06)
+
+The owner has approved implementation of decisions already recorded as Approved/DECIDED. Follow the mandate, not older owner-action wording. The canonical human-only action register is `09-MANUAL-OWNER-ACTIONS.md`. Task execution order and dependencies are in `backend/AGENT_TASK_QUEUE.md`; T-047 is the first READY task. The old 2026-11-29 audit remains historical and must be reconciled by a dated evidence addendum, not rewritten.
