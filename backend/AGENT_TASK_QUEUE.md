@@ -1019,3 +1019,145 @@ The historical T-001–T-040 completion records are retained as history. They do
 - **Frontend & Repository remediation (`repositories.ts`, `ProfileWizard.tsx`, `ProfileDetailModal.tsx`):** Fixed `patch.notes` -> `patch.internal_notes` in `ProfileRepositoryImpl.updateProfileDetails()` (zero `any`, whitespace normalized/cleared cleanly to `null`), routed backend updates through `public.update_profile_details` preserving unrelated fields in both backend and demo modes, replaced `*` selects on `profiles` with explicit non-sensitive column list `PROFILE_SAFE_SELECT_COLUMNS`, hydrated staff internal notes cleanly via `get_staff_profile_internal_notes` / `search_profiles_paginated`, rejected customer `create()` internal-note payloads, restricted `ProfileWizard.tsx` default `internalNotes` to staff sessions only, and defaulted `ProfileDetailModal.tsx` `showInternalNotes = false`.
 - **Verified checks:** Added `backend/tests/t046_internal_notes.test.js` (`4/4` passing, `0` skipped covering migration/source contracts, live PostgreSQL role-switched privileges/trigger/RPCs across `anon`, roleless user, `suspended staff`, `customer A/B`, `matchmaker`, `admin`, and live PostgREST HTTP round-trip/denials) plus unit & mock-backend tests in `frontend/src/lib/repositories.test.ts` and updated migration counts (`20`) in `deploy_migrations.test.js` / `tooling.test.js`. Verified `npm --prefix backend run migrate:validate` (`20`), `deploy-migrations.js --verify-only` (`20/20`, `0` pending), `npm --prefix backend test` (**`208/208` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run lint` (`0` errors), `npm --prefix frontend test` (**`201/201` PASS, `0` failed, `0` skipped**), `npm --prefix frontend run build` (`vite v8.3.5` PASS), live & demo `smoke-test.js`, zero leftover staging residue, and clean `graphify update .`.
 
+
+
+---
+
+# Public-production completion programme (owner-approved 2026-12-06)
+
+The Product Owner has approved implementation of all existing recorded DECIDED/Approved requirements. See [Owner Approval and Execution Mandate](docs/refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md), [Remaining Workplan](docs/refactor/08-REMAINING-REFACTORING-WORKPLAN.md), [Manual Owner Actions](docs/refactor/09-MANUAL-OWNER-ACTIONS.md), and [Public Launch Acceptance](docs/refactor/10-PUBLIC-LAUNCH-ACCEPTANCE.md). The 2026-11-29 audit is historical and must be reconciled with T-041–T-046 by a dated evidence addendum. Re-inspect each task before acting; close it only if current reproducible evidence already satisfies it.
+
+### T-047 — Repair GitHub Actions CI and prove a green run
+**Status:** READY  
+**Priority:** P0  
+**Dependencies:** T-046  
+**Scope:** Inspect the latest workflow and run. Fix the invalid job-level use of the `secrets` context in `if:` expressions. Ensure CI performs lint/typecheck, backend/frontend tests, build, migration validation and safe secret/dependency checks. Trigger and inspect a real workflow run.
+
+**Acceptance criteria**
+- [ ] Workflow YAML validates and GitHub creates/runs expected jobs.
+- [ ] No unsupported job-level secrets context reference remains.
+- [ ] Required CI checks pass on the exact commit; record workflow run URL and SHA.
+- [ ] Secrets are never printed or exposed to untrusted pull-request contexts.
+- [ ] CI documentation and this queue reflect actual evidence.
+
+### T-048 — Benchmark 100,000+ active synthetic profiles in PostgreSQL
+**Status:** READY  
+**Priority:** P0  
+**Dependencies:** T-047  
+**Scope:** Load at least 100,000 currently active synthetic records into isolated staging PostgreSQL and benchmark actual search/filter/pagination and relevant matching query paths. Collect query plans, buffers, concurrency, throughput, errors, and p50/p95/p99. Tune only from measured evidence; add additive migrations if needed. Keep fixtures isolated and prove cleanup.
+
+**Acceptance criteria**
+- [ ] Dataset is present in PostgreSQL, not merely Node memory.
+- [ ] Actual SQL/RPC paths and keyset pagination are exercised.
+- [ ] Query plans and index use are reviewed.
+- [ ] Concurrency and p50/p95/p99 measurements are reproducible.
+- [ ] Sanitized report records environment class, workload, result and limitations.
+- [ ] Synthetic rows are removed or permanently isolated and clearly labelled.
+
+### T-049 — Perform an actual isolated database and private-media restore
+**Status:** READY  
+**Priority:** P0  
+**Dependencies:** T-047  
+**Scope:** Back up isolated staging database and private media, restore into a separate recovery target, and verify migration checksums, relationships, consent, grants, finance/audit integrity and media access. Confirm withdrawn consent cannot be resurrected. Measure actual RPO/RTO; never overwrite source.
+
+**Acceptance criteria**
+- [ ] Actual database backup/export and checksum verified.
+- [ ] Restore completed in a separate isolated target.
+- [ ] Profiles, consent, grants, finance, audit and media reconcile.
+- [ ] Withdrawn/restricted photos remain inaccessible after restore.
+- [ ] Actual RPO/RTO and cleanup evidence recorded.
+
+### T-050 — Prepare and verify production infrastructure/configuration
+**Status:** READY  
+**Priority:** P0  
+**Dependencies:** T-047  
+**Scope:** Prepare environment separation, hosting configuration, secret inventory/validation, Auth email/redirect setup, domain/HTTPS, CORS/headers/rate limits, health checks, backup and rollback. Verify production rejects demo/mock mode and privileged secrets never reach the client. Use owner-provisioned accounts/secrets only; do not create paid accounts or incur charges.
+
+**Acceptance criteria**
+- [ ] Reproducible production configuration and preflight documented.
+- [ ] Dev/staging/production isolation verified.
+- [ ] Missing production config fails closed.
+- [ ] Secret scan and browser bundle checks pass.
+- [ ] Provider/account/DNS/billing blockers itemized for owner, if any.
+- [ ] Production is not called ready without live verification.
+
+### T-051 — Verify end-to-end business workflows and partner finance
+**Status:** READY  
+**Priority:** P1  
+**Dependencies:** T-047  
+**Scope:** Verify assisted and self-service intake, pending review, corrections, Nadeem review, matching, controlled sharing, consent withdrawal, follow-ups, partner attribution and partner-specific financial arrangements against staging using synthetic data. Verify Net = Receivable - Payable, immutable ledger, reversals and reconciliation. Prepare owner-witnessed acceptance scenarios.
+
+**Acceptance criteria**
+- [ ] All critical workflows persist through trusted backend boundaries.
+- [ ] No customer bypasses review/approval/consent.
+- [ ] Partner-specific agreement terms and finance calculations are correct.
+- [ ] Negative role/ownership and failure cases pass.
+- [ ] Owner acceptance is recorded only after owner actually reviews scenarios.
+
+### T-052 — Execute a consented staged legacy-data migration pilot
+**Status:** READY  
+**Priority:** P1  
+**Dependencies:** T-050, T-051  
+**Scope:** Verify migration pipeline and prepare a safe operator guide for WhatsApp/phone-gallery inputs. Dry-run first. Real source material may be transferred only via private approved channel after batch-specific consent/provenance and owner authorization. Reconcile imports, duplicates, quarantine, rejects, photo mappings and rollback.
+
+**Acceptance criteria**
+- [ ] Dry-run and reconciliation conservation pass.
+- [ ] Every imported item has valid provenance/consent evidence.
+- [ ] Uncertain records are quarantined, never guessed.
+- [ ] Owner approves the batch reconciliation and go/no-go.
+- [ ] Rollback is verified and originals are handled per approved retention policy.
+- [ ] No PII appears in GitHub, prompts, logs, public tickets or tests.
+
+### T-053 — Complete real Android, bilingual and accessibility acceptance
+**Status:** READY  
+**Priority:** P1  
+**Dependencies:** T-047  
+**Scope:** Verify actual Android/browser flows, touch/navigation, photo upload, authentication return, slow network/session expiry, Urdu RTL, English LTR, mixed scripts, keyboard/focus, contrast, semantics and screen-reader behavior. Preserve the established UI and 300-frame animation.
+
+**Acceptance criteria**
+- [ ] Device/browser/OS and actual test evidence recorded.
+- [ ] Critical flows pass on real Android hardware.
+- [ ] Urdu RTL and English LTR layouts and mixed-content rendering pass.
+- [ ] Accessibility checks pass and defects are retested.
+- [ ] Any physical owner action is clearly recorded.
+
+### T-054 — Configure and test monitoring, alert delivery and incident response
+**Status:** READY  
+**Priority:** P1  
+**Dependencies:** T-050  
+**Scope:** Verify privacy-safe telemetry, error reporting, database/storage health, rate limits, backup status, alert routing and incident runbooks. Configure alert destinations only with owner-provisioned integrations/secrets. Exercise safe tabletop scenarios.
+
+**Acceptance criteria**
+- [ ] Alerts are delivered to configured owner-controlled destination.
+- [ ] Logs contain no PII, tokens, signed URLs or message bodies.
+- [ ] Escalation, incident owner and response runbook are tested.
+- [ ] Tabletop exercise and outcomes are recorded.
+
+### T-055 — Independent security and release audit
+**Status:** READY  
+**Priority:** P0  
+**Dependencies:** T-048, T-049, T-051, T-053, T-054  
+**Scope:** Independently review current code, migrations, RLS/grants/RPCs, Storage, Auth, APIs, dependencies, CI, headers, rate limits, secrets, privacy, consent, retention, deletion, restore and public routes. Run live negative tests against isolated staging. Re-run all required suites and classify findings.
+
+**Acceptance criteria**
+- [ ] All required anon/customer A/customer B/matchmaker/admin/suspended tests pass.
+- [ ] No unresolved critical/high security/privacy finding.
+- [ ] Medium/low findings have documented disposition and owner visibility.
+- [ ] Evidence references exact commit, environment and test output.
+- [ ] Audit is independent of implementation claims and does not self-approve release.
+
+### T-056 — Deploy production and launch public entry points
+**Status:** READY  
+**Priority:** P0  
+**Dependencies:** T-050, T-052, T-054, T-055  
+**Scope:** Only after all applicable gates pass and manual owner actions are complete: pre-deployment backup, migration checksum verification, production migrations, app deployment, production synthetic smoke/security tests, public marketing/intake verification, private-surface denial, monitoring and rollback proof. Record production URL and deployment SHA. Final go-live remains a Product Owner decision.
+
+**Acceptance criteria**
+- [ ] Production account, approved region/plan, domain/HTTPS and Auth/email are verified.
+- [ ] Pre-deployment backup and rollback are proven.
+- [ ] Production migrations and deployment commit SHA are recorded.
+- [ ] Production synthetic smoke/security tests pass.
+- [ ] Public entry points work; candidate registry and staff-only data remain private.
+- [ ] Monitoring and recovery are active.
+- [ ] Final owner go-live decision is explicitly recorded; agent does not sign on owner's behalf.
+
