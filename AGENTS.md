@@ -2,6 +2,10 @@
 
 Read this file before making any change. The owner expects small, detailed, verifiable tasks. The agent implements; it must not invent product decisions.
 
+## Owner approval and current execution mandate
+
+The Product Owner approved implementation of decisions already recorded as Approved/DECIDED. Read `backend/docs/refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md`, the detailed workplan `08-REMAINING-REFACTORING-WORKPLAN.md`, manual owner actions `09-MANUAL-OWNER-ACTIONS.md`, and public launch checklist `10-PUBLIC-LAUNCH-ACCEPTANCE.md`. Do not repeatedly ask the owner to reconfirm settled decisions. When a provider credential, legal certification, physical-device action, batch-specific consent or final cutover is required, record the exact human action and continue independent READY engineering tasks where safe. The final go-live remains an owner decision.
+
 ## Start every run
 
 1. Read `AGENTS.md`, `agent-prompt.md`, and `backend/AGENT_TASK_QUEUE.md`.
