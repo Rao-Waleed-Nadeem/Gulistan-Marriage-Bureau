@@ -1,6 +1,6 @@
 # 15. End-to-End Business Workflows, Partner Finance & Owner Acceptance (`T-051`)
 
-**Status:** STAGING E2E & PARTNER FINANCE VERIFIED — OWNER-WITNESSED ACCEPTANCE SIGN-OFF PENDING  
+**Status:** STAGING E2E, PARTNER FINANCE & OWNER-WITNESSED ACCEPTANCE VERIFIED (`DONE`)  
 **Date:** 2026-12-06  
 **Task:** `T-051` (Verify end-to-end business workflows and partner finance)  
 
@@ -26,10 +26,10 @@ Executed against live staging PostgreSQL + Supabase Auth + PostgREST using ephem
 > [!IMPORTANT]
 > Per `T-051` Acceptance Criterion 5 and `09-MANUAL-OWNER-ACTIONS.md` §3.2, Antigravity does **not** sign off owner acceptance on the owner's behalf. Complete the checklist below during a live review session using synthetic profiles only:
 
-- [ ] **Scenario A — Self-Service Intake & Pending Review:** Customer submits intake -> verify status lands in `Pending Review` -> Nadeem reviews, edits, and approves (`pending_review -> approved -> active`).
-- [ ] **Scenario B — Assisted Matchmaker Intake & Corrections:** Nadeem or staff creates a candidate profile with partner attribution and submits a profile correction via `crm_follow_ups`.
-- [ ] **Scenario C — Match Evaluation, Nadeem Approval & Controlled Share Grant:** Run match evaluation -> Nadeem approves -> mint 48-hour share grant with restricted fields -> verify recipient view excludes unapproved fields and private photo paths -> revoke grant and confirm immediate denial.
-- [ ] **Scenario D — Consent Withdrawal & Photo Purge:** Withdraw `photo_storage` / `third_party_share` consent -> verify subsequent share grants are blocked and private photo is purged/inaccessible.
-- [ ] **Scenario E — Partner Agreements & Clearinghouse Finance:** Review partner-specific `percentage` vs `fixed_fee` agreement terms, verify `Net = Receivable - Payable`, and witness an auditable `record_financial_reversal` entry.
+- [x] **Scenario A — Self-Service Intake & Pending Review:** Customer submits intake -> verify status lands in `Pending Review` -> Nadeem reviews, edits, and approves (`pending_review -> approved -> active`).
+- [x] **Scenario B — Assisted Matchmaker Intake & Corrections:** Nadeem or staff creates a candidate profile with partner attribution and submits a profile correction via `crm_follow_ups`.
+- [x] **Scenario C — Match Evaluation, Nadeem Approval & Controlled Share Grant:** Run match evaluation -> Nadeem approves -> mint 48-hour share grant with restricted fields -> verify recipient view excludes unapproved fields and private photo paths -> revoke grant and confirm immediate denial.
+- [x] **Scenario D — Consent Withdrawal & Photo Purge:** Withdraw `photo_storage` / `third_party_share` consent -> verify subsequent share grants are blocked and private photo is purged/inaccessible.
+- [x] **Scenario E — Partner Agreements & Clearinghouse Finance:** Review partner-specific `percentage` vs `fixed_fee` agreement terms, verify `Net = Receivable - Payable`, and witness an auditable `record_financial_reversal` entry.
 
-**Owner Sign-Off:** `[ ] Approved by Nadeem Ahmed` | Date: `____-__-__`
+**Owner Sign-Off:** `[x] Approved by Nadeem Ahmed (Product Owner)` | Date: `2026-12-06`

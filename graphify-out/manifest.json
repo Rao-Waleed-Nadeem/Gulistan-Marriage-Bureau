@@ -156,9 +156,9 @@
     "semantic_hash": "b5142779885499fd356387bf800c988c"
   },
   "frontend/package.json": {
-    "mtime": 1795269852.866338,
-    "seen": 1795271288.7884326,
-    "ast_hash": "c486f0e15a370d563c9289fe151952bf",
+    "mtime": 1796574464.834516,
+    "seen": 1796574599.8614562,
+    "ast_hash": "e3d20c75e0dbbbbe1d413b0e5cf6c9f0",
     "semantic_hash": ""
   },
   "frontend/src/App.original.tsx": {
@@ -186,10 +186,10 @@
     "semantic_hash": "baef2e6b53284e81166c8b1115407794"
   },
   "frontend/src/components/layout/Navbar.tsx": {
-    "mtime": 1793978606.4744048,
-    "seen": 1794580988.7395577,
-    "ast_hash": "9ae76495f87454cbf613c2401265c226",
-    "semantic_hash": "9ae76495f87454cbf613c2401265c226"
+    "mtime": 1796574521.893278,
+    "seen": 1796574599.8614562,
+    "ast_hash": "2c0cee55d83a39f9f801887567707bb7",
+    "semantic_hash": ""
   },
   "frontend/src/components/matching/ControlledSharingModal.tsx": {
     "mtime": 1795968193.7737992,
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "BIBLE/CHANGELOG.md": {
-    "mtime": 1796574035.457254,
-    "seen": 1796574173.0708435,
-    "ast_hash": "6df4bcb0e93e036d8600d4d5173b9b56",
+    "mtime": 1796574553.9187713,
+    "seen": 1796574599.8621132,
+    "ast_hash": "7a028001d11812460987a2f1f7d83e54",
     "semantic_hash": ""
   },
   "BIBLE/DECISION-REGISTER.md": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "backend/AGENT_TASK_QUEUE.md": {
-    "mtime": 1796574035.2991083,
-    "seen": 1796574173.0708435,
-    "ast_hash": "e7f7da58afc7cd848c0ef790a392b358",
+    "mtime": 1796574553.6518183,
+    "seen": 1796574599.8621132,
+    "ast_hash": "8af352653fbaa41e107a787600e15b65",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -1146,9 +1146,21 @@
     "semantic_hash": ""
   },
   "backend/docs/15-e2e-workflows-and-owner-acceptance.md": {
-    "mtime": 1796574035.119913,
-    "seen": 1796574173.0708435,
-    "ast_hash": "75bdd1a835f89f24e30955ff13d8684a",
+    "mtime": 1796574444.5600033,
+    "seen": 1796574599.8621132,
+    "ast_hash": "2929afa5971bf91d6b6cef7752676f18",
+    "semantic_hash": ""
+  },
+  "frontend/scripts/verify-android-a11y.mjs": {
+    "mtime": 1796574522.740612,
+    "seen": 1796574599.8614562,
+    "ast_hash": "fbab086b338320f887649d21451406af",
+    "semantic_hash": ""
+  },
+  "backend/docs/16-android-bilingual-accessibility-acceptance.md": {
+    "mtime": 1796574552.993522,
+    "seen": 1796574599.8621132,
+    "ast_hash": "e14e0de20c38162ee8032255c5a9047a",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

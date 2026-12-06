@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "BIBLE/CHANGELOG.md": {
-    "mtime": 1796573023.1327112,
-    "seen": 1796573040.061214,
-    "ast_hash": "d0e01a3ddaeb960d1e92cd67e82371c0",
+    "mtime": 1796574035.457254,
+    "seen": 1796574173.0708435,
+    "ast_hash": "6df4bcb0e93e036d8600d4d5173b9b56",
     "semantic_hash": ""
   },
   "BIBLE/DECISION-REGISTER.md": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "backend/AGENT_TASK_QUEUE.md": {
-    "mtime": 1796573022.9405825,
-    "seen": 1796573040.061214,
-    "ast_hash": "fd6f0f4b564075778d4d7c69b508f1fa",
+    "mtime": 1796574035.2991083,
+    "seen": 1796574173.0708435,
+    "ast_hash": "e7f7da58afc7cd848c0ef790a392b358",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -1137,6 +1137,18 @@
     "mtime": 1796572887.6996927,
     "seen": 1796573040.061214,
     "ast_hash": "4f0229fa387834884172c51757deb57d",
+    "semantic_hash": ""
+  },
+  "backend/tests/t051_workflows_and_finance.test.js": {
+    "mtime": 1796573999.2432508,
+    "seen": 1796574173.0708435,
+    "ast_hash": "8cff302e37d0b6d2ccf7188c5fc6e016",
+    "semantic_hash": ""
+  },
+  "backend/docs/15-e2e-workflows-and-owner-acceptance.md": {
+    "mtime": 1796574035.119913,
+    "seen": 1796574173.0708435,
+    "ast_hash": "75bdd1a835f89f24e30955ff13d8684a",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

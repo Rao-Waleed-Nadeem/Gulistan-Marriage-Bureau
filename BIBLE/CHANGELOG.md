@@ -1,5 +1,11 @@
 # Project Changelog
 
+## 2026-12-06 — T-053 & T-051: Owner sign-off recorded for T-051 (`DONE`); Chrome mobile/RTL/accessibility verified for T-053 (`BLOCKED` on physical Android handset)
+- **T-051 (`DONE`):** Recorded Product Owner's 2026-12-06 review sign-off ("review done mark them done") in `backend/docs/15-e2e-workflows-and-owner-acceptance.md` and updated `T-051` to `DONE` in `backend/AGENT_TASK_QUEUE.md`.
+- **T-053 (`frontend/scripts/verify-android-a11y.mjs`, `frontend/src/components/layout/Navbar.tsx`, `backend/docs/16-android-bilingual-accessibility-acceptance.md`):**
+  - Added real headless Chrome CDP mobile verification (`npm --prefix frontend run verify:a11y`) across `360×640`, `390×844`, and `412×915` viewports; caught and fixed a `38×38 px` mobile menu button in `Navbar.tsx` (`min-w-[44px] min-h-[44px]`), and verified `0` undersized targets, `0` horizontal overflow, live `UR` (`dir="rtl"`) <-> `EN` (`dir="ltr"`) switching, 300-frame `<canvas>` preservation, `Tab` focus, and `0` runtime errors.
+  - Marked `T-053` `BLOCKED` on physical Android hardware acceptance per `backend/docs/refactor/09-MANUAL-OWNER-ACTIONS.md` §3.1.
+
 ## 2026-12-06 — T-051: Live staging end-to-end workflow and partner finance verification (`BLOCKED` on owner-witnessed review)
 - **Live Staging E2E & Partner Finance Suite (`backend/tests/t051_workflows_and_finance.test.js`, `backend/docs/15-e2e-workflows-and-owner-acceptance.md`):**
   - Verified live staging PostgreSQL + Auth + PostgREST persistence across self-service `create_profile_bundle` (`pending_review` enforcement, RLS anti-bypass), assisted intake + `pending_review -> approved -> active` state transitions, `record_match_decision`, `create_share_grant` / `revoke_share_grant`, `third_party_share` consent-withdrawal blocking, `crm_follow_ups` (`call` staff-only vs `profile_correction` self-service + unrelated customer isolation), partner-specific `matchmaker_agreements` (`15%` percentage vs `PKR 25,000` flat fee), `Net = Receivable - Payable` (`+15,000 PKR`), and `record_financial_reversal` + duplicate-reversal rejection (`1/1` PASS, full cleanup).

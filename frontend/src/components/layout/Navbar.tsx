@@ -325,7 +325,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                className="rounded-full bg-white/60 hover:bg-white/90 border border-[#182848]/15 p-2 text-[#182848] transition-colors cursor-pointer"
+                className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-full bg-white/60 hover:bg-white/90 border border-[#182848]/15 p-2.5 text-[#182848] transition-colors cursor-pointer"
                 aria-label="Toggle navigation menu"
               >
                 {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
