@@ -1,5 +1,10 @@
 # Project Changelog
 
+## 2026-12-06 — T-051: Live staging end-to-end workflow and partner finance verification (`BLOCKED` on owner-witnessed review)
+- **Live Staging E2E & Partner Finance Suite (`backend/tests/t051_workflows_and_finance.test.js`, `backend/docs/15-e2e-workflows-and-owner-acceptance.md`):**
+  - Verified live staging PostgreSQL + Auth + PostgREST persistence across self-service `create_profile_bundle` (`pending_review` enforcement, RLS anti-bypass), assisted intake + `pending_review -> approved -> active` state transitions, `record_match_decision`, `create_share_grant` / `revoke_share_grant`, `third_party_share` consent-withdrawal blocking, `crm_follow_ups` (`call` staff-only vs `profile_correction` self-service + unrelated customer isolation), partner-specific `matchmaker_agreements` (`15%` percentage vs `PKR 25,000` flat fee), `Net = Receivable - Payable` (`+15,000 PKR`), and `record_financial_reversal` + duplicate-reversal rejection (`1/1` PASS, full cleanup).
+  - Documented owner-witnessed acceptance scenarios in `backend/docs/15-e2e-workflows-and-owner-acceptance.md` and marked `T-051` `BLOCKED` pending Nadeem Ahmed's actual review of Criterion 5.
+
 ## 2026-12-06 — T-050: Production hosting config, environment isolation preflight, and owner blocker register (`BLOCKED` on live owner provisioning)
 - **Hosting & Security Headers (`frontend/vercel.json`):** Added reproducible Vercel hosting config with SPA fallback rewrite, immutable caching on `/assets/*` and `/frames/*`, `no-store` on `/index.html`, and strict security headers (`Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`).
 - **Production Preflight & Tests (`backend/scripts/production-preflight.js`, `backend/tests/production_preflight.test.js`, `backend/docs/14-production-infrastructure-and-preflight.md`):**

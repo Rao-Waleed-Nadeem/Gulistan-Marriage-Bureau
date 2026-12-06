@@ -1102,17 +1102,22 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - **Exact Owner Blocker:** Live production verification requires owner-provisioned separate production Supabase project (`PRODUCTION_SUPABASE_URL`, `PRODUCTION_SUPABASE_ANON_KEY`, `PRODUCTION_SUPABASE_SERVICE_ROLE_KEY`, `PRODUCTION_DATABASE_URL`), hosting project + custom domain/DNS (`PRODUCTION_APP_URL`), and Auth SMTP configuration per [09-MANUAL-OWNER-ACTIONS.md](docs/refactor/09-MANUAL-OWNER-ACTIONS.md). Continue independent `READY` tasks (`T-051`, `T-053`) meanwhile.
 
 ### T-051 — Verify end-to-end business workflows and partner finance
-**Status:** READY  
+**Status:** BLOCKED  
 **Priority:** P1  
 **Dependencies:** T-047  
 **Scope:** Verify assisted and self-service intake, pending review, corrections, Nadeem review, matching, controlled sharing, consent withdrawal, follow-ups, partner attribution and partner-specific financial arrangements against staging using synthetic data. Verify Net = Receivable - Payable, immutable ledger, reversals and reconciliation. Prepare owner-witnessed acceptance scenarios.
 
 **Acceptance criteria**
-- [ ] All critical workflows persist through trusted backend boundaries.
-- [ ] No customer bypasses review/approval/consent.
-- [ ] Partner-specific agreement terms and finance calculations are correct.
-- [ ] Negative role/ownership and failure cases pass.
+- [x] All critical workflows persist through trusted backend boundaries.
+- [x] No customer bypasses review/approval/consent.
+- [x] Partner-specific agreement terms and finance calculations are correct.
+- [x] Negative role/ownership and failure cases pass.
 - [ ] Owner acceptance is recorded only after owner actually reviews scenarios.
+
+**Implementation & Blocker Record (2026-12-06):**
+- **Live Staging E2E & Finance Suite (`backend/tests/t051_workflows_and_finance.test.js`):** Executed against live staging PostgreSQL + Auth + PostgREST (`1/1` PASS, `15.55 s`) covering self-service `create_profile_bundle` (`pending_review` enforcement, RLS anti-self-approve), assisted intake & `pending_review -> approved -> active` state machine, `match_cases`/`match_evaluations`/`record_match_decision`, `create_share_grant`/`revoke_share_grant`, `third_party_share` consent-withdrawal blocking, `crm_follow_ups` staff lifecycle + customer `profile_correction` + Customer B isolation, partner-specific `matchmaker_agreements` (`15%` vs `PKR 25,000`), `Net = Receivable - Payable` (`40,000 - 25,000 = +15,000 PKR`), and `record_financial_reversal` + double-reversal rejection, with full `finally` cleanup.
+- **Documentation & Owner Acceptance Script:** Recorded evidence and owner-witnessed acceptance scenarios in [15-e2e-workflows-and-owner-acceptance.md](docs/15-e2e-workflows-and-owner-acceptance.md).
+- **Exact Owner Blocker:** Final sign-off of Criterion 5 requires Nadeem Ahmed to physically witness/review the synthetic acceptance scenarios in [15-e2e-workflows-and-owner-acceptance.md](docs/15-e2e-workflows-and-owner-acceptance.md) and [09-MANUAL-OWNER-ACTIONS.md](docs/refactor/09-MANUAL-OWNER-ACTIONS.md) §3.2. Continue independent `READY` task `T-053` meanwhile.
 
 ### T-052 — Execute a consented staged legacy-data migration pilot
 **Status:** READY  

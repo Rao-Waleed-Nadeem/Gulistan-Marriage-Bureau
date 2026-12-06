@@ -24,9 +24,9 @@
     "semantic_hash": "8a835785f51cd5f3479cd7d888f6d260"
   },
   "backend/package.json": {
-    "mtime": 1795956539.7997766,
-    "seen": 1795956659.27581,
-    "ast_hash": "f719879a32c163b0c6608bfa94ace550",
+    "mtime": 1796572887.2090685,
+    "seen": 1796573040.061214,
+    "ast_hash": "3dcd6f86711e6f34021f9f4847f75353",
     "semantic_hash": ""
   },
   "backend/scripts/capacity-benchmark.js": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "BIBLE/CHANGELOG.md": {
-    "mtime": 1796572748.4207306,
-    "seen": 1796572764.1993263,
-    "ast_hash": "942f8e708e2f5c76c73461058d105a56",
+    "mtime": 1796573023.1327112,
+    "seen": 1796573040.061214,
+    "ast_hash": "d0e01a3ddaeb960d1e92cd67e82371c0",
     "semantic_hash": ""
   },
   "BIBLE/DECISION-REGISTER.md": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "backend/AGENT_TASK_QUEUE.md": {
-    "mtime": 1796572748.1580758,
-    "seen": 1796572764.1993263,
-    "ast_hash": "b29279c68b0de2ea7ef40c496068e822",
+    "mtime": 1796573022.9405825,
+    "seen": 1796573040.061214,
+    "ast_hash": "fd6f0f4b564075778d4d7c69b508f1fa",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -1113,6 +1113,30 @@
     "mtime": 1796568822.305977,
     "seen": 1796569010.1660519,
     "ast_hash": "1c1677df6d9db1f8a2cdb05c1e457b4e",
+    "semantic_hash": ""
+  },
+  "backend/scripts/production-preflight.js": {
+    "mtime": 1796572868.382371,
+    "seen": 1796573040.061214,
+    "ast_hash": "6f0996d7aaf73194165a11e353f3c265",
+    "semantic_hash": ""
+  },
+  "backend/tests/production_preflight.test.js": {
+    "mtime": 1796572887.4509928,
+    "seen": 1796573040.061214,
+    "ast_hash": "f1ed82e56540feaf06af03e3b7aae362",
+    "semantic_hash": ""
+  },
+  "frontend/vercel.json": {
+    "mtime": 1796572868.2193258,
+    "seen": 1796573040.061214,
+    "ast_hash": "c8010ffad970b0ffc7beb2f56b3360ea",
+    "semantic_hash": ""
+  },
+  "backend/docs/14-production-infrastructure-and-preflight.md": {
+    "mtime": 1796572887.6996927,
+    "seen": 1796573040.061214,
+    "ast_hash": "4f0229fa387834884172c51757deb57d",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
