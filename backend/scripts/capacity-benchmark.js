@@ -7,6 +7,7 @@
  */
 
 import { performance } from 'node:perf_hooks';
+import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 
 // Synthetic demographic distributions
@@ -524,30 +525,350 @@ export async function runFullCapacityBenchmark(totalProfiles = 100000, options =
   return report;
 }
 
+function summarizeExplainPlan(jsonPlan) {
+  const root = jsonPlan?.Plan || {};
+  const nodeTypes = [];
+  const indexesUsed = [];
+  function walk(node) {
+    if (!node || typeof node !== 'object') return;
+    if (node['Node Type']) nodeTypes.push(node['Node Type']);
+    if (node['Index Name']) indexesUsed.push(node['Index Name']);
+    if (Array.isArray(node.Plans)) {
+      for (const child of node.Plans) walk(child);
+    }
+  }
+  walk(root);
+  return {
+    executionTimeMs: Number((jsonPlan?.['Execution Time'] ?? root['Actual Total Time'] ?? 0).toFixed(3)),
+    planningTimeMs: Number((jsonPlan?.['Planning Time'] ?? 0).toFixed(3)),
+    actualRows: root['Actual Rows'] ?? 0,
+    nodeTypes: [...new Set(nodeTypes)],
+    indexesUsed: [...new Set(indexesUsed)],
+    sharedHitBlocks: root['Shared Hit Blocks'] ?? 0,
+    sharedReadBlocks: root['Shared Read Blocks'] ?? 0,
+    usedSeqScan: nodeTypes.includes('Seq Scan'),
+  };
+}
+
+async function runLiveConcurrentWorkload(pool, totalRequests, concurrency, fnFactory) {
+  const latencies = [];
+  let errorCount = 0;
+  let nextIndex = 0;
+  const wallStart = performance.now();
+
+  async function worker() {
+    while (true) {
+      const idx = nextIndex++;
+      if (idx >= totalRequests) break;
+      const t0 = performance.now();
+      try {
+        await fnFactory(pool, idx);
+        latencies.push(performance.now() - t0);
+      } catch {
+        errorCount += 1;
+      }
+    }
+  }
+
+  const workers = Array.from({ length: concurrency }, () => worker());
+  await Promise.all(workers);
+  const totalDurationMs = performance.now() - wallStart;
+  const percentiles = calculatePercentiles(latencies);
+  return {
+    totalRequests,
+    concurrency,
+    succeeded: latencies.length,
+    errorCount,
+    totalDurationMs: Number(totalDurationMs.toFixed(2)),
+    throughputRps: Number(((latencies.length / Math.max(totalDurationMs, 1)) * 1000).toFixed(2)),
+    ...percentiles,
+  };
+}
+
+/**
+ * Loads 100,000+ currently active synthetic profiles into an isolated PostgreSQL
+ * database, benchmarks real SQL/RPC search, filters, keyset pagination, and
+ * matching queries with EXPLAIN (ANALYZE, BUFFERS) and concurrency percentiles,
+ * and cleans up all synthetic benchmark rows before returning.
+ * @param {object} options
+ */
+export async function runLivePostgresCapacityBenchmark(options = {}) {
+  const databaseUrl = options.databaseUrl || process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
+  if (!databaseUrl) {
+    throw new Error('LIVE_BENCHMARK_CONFIG_ERROR: DATABASE_URL or SUPABASE_DB_URL is required for --live benchmark.');
+  }
+
+  const totalProfiles = options.totalProfiles ?? 100000;
+  const batchSize = options.batchSize ?? 10000;
+  const poolMax = options.poolMax ?? 16;
+  const isLocal = databaseUrl.includes('localhost') || databaseUrl.includes('127.0.0.1');
+  const tag = randomBytes(2).toString('hex').toUpperCase();
+  const refPrefix = `SB-${tag}-`;
+
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    ssl: isLocal ? false : { rejectUnauthorized: false },
+    max: poolMax,
+  });
+
+  let preExistingRows = 0;
+  let postCleanupRows = 0;
+  let cleanupDeletedRows = 0;
+
+  try {
+    const preRes = await pool.query(
+      `SELECT count(*)::int AS total, pg_size_pretty(pg_database_size(current_database())) AS db_size FROM public.profiles`
+    );
+    preExistingRows = preRes.rows[0].total;
+    const preDbSize = preRes.rows[0].db_size;
+
+    const loadStart = performance.now();
+    for (let start = 1; start <= totalProfiles; start += batchSize) {
+      const end = Math.min(start + batchSize - 1, totalProfiles);
+      await pool.query(
+        `INSERT INTO public.profiles (
+          reference_code, full_name, display_name, gender, age, height_inches, height_display,
+          marital_status, religion, aqeedah, caste, education_level, education_field,
+          occupation, job_title, monthly_income_pkr, hometown, current_city, residence_area,
+          status, source, contact_person, contact_phone, preferred_contact_method,
+          photo_permission_granted, representative_consent_certified, created_at, updated_at
+        )
+        SELECT
+          $1 || lpad(gs::text, 6, '0'),
+          'Synthetic Candidate ' || gs::text,
+          'Candidate ' || gs::text,
+          CASE WHEN gs % 2 = 0 THEN 'female' ELSE 'male' END,
+          20 + (gs % 35),
+          60 + (gs % 16),
+          '5''6"',
+          (ARRAY['never_married','never_married','never_married','divorced','widowed'])[1 + (gs % 5)],
+          (ARRAY['Islam','Islam','Islam','Islam','Christianity','Hinduism'])[1 + (gs % 6)],
+          (ARRAY['Sunni','Sunni','Sunni','Shia','Ahle Hadith','Other'])[1 + (gs % 6)],
+          (ARRAY['Rajput','Arain','Jatt','Syed','Sheikh','Gujjar','Mughal','Malik','Qureshi','Ansari'])[1 + (gs % 10)],
+          (ARRAY['Bachelors','Masters','Doctorate','Intermediate','Matric'])[1 + (gs % 5)],
+          'General Studies',
+          'Professional',
+          'Specialist',
+          50000 + ((gs * 31) % 450000),
+          (ARRAY['Lahore','Karachi','Islamabad','Rawalpindi','Faisalabad','Multan','Gujranwala','Sialkot','Peshawar','Quetta'])[1 + (gs % 10)],
+          (ARRAY['Lahore','Karachi','Islamabad','Rawalpindi','Faisalabad','Multan','Gujranwala','Sialkot','Peshawar','Quetta'])[1 + (gs % 10)],
+          'Sector ' || ((gs % 20) + 1)::text,
+          'active',
+          'walk_in',
+          'Guardian Synthetic',
+          '+92 300 ' || lpad((1000000 + (gs % 8999999))::text, 7, '0'),
+          'whatsapp',
+          FALSE,
+          FALSE,
+          timezone('utc'::text, now()) - ((gs % 525600) * interval '1 minute'),
+          timezone('utc'::text, now())
+        FROM generate_series($2::int, $3::int) AS gs`,
+        [refPrefix, start, end]
+      );
+    }
+    await pool.query(`ANALYZE public.profiles`);
+    const loadDurationMs = Number((performance.now() - loadStart).toFixed(2));
+
+    const loadedRes = await pool.query(`
+      SELECT
+        count(*) FILTER (WHERE status = 'active')::int AS active_total,
+        count(*) FILTER (WHERE reference_code LIKE $1 AND status = 'active')::int AS active_synthetic,
+        pg_size_pretty(pg_total_relation_size('public.profiles')) AS table_plus_indexes_size,
+        pg_size_pretty(pg_database_size(current_database())) AS db_size
+      FROM public.profiles
+    `, [`${refPrefix}%`]);
+    const datasetStats = loadedRes.rows[0];
+
+    // Sample cursor from page 1 of search_profiles_paginated for keyset page-2 benchmarks
+    const cursorClient = await pool.connect();
+    let sampleCursor = { created_at: new Date().toISOString(), id: '00000000-0000-0000-0000-000000000000' };
+    try {
+      await cursorClient.query('BEGIN');
+      await cursorClient.query(`SET LOCAL ROLE service_role`);
+      await cursorClient.query(`SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true)`);
+      await cursorClient.query(`SELECT set_config('request.jwt.claim.role', 'service_role', true)`);
+      const p1 = await cursorClient.query(
+        `SELECT public.search_profiles_paginated(p_status => 'active', p_limit => 20, p_offset => 0) AS page`
+      );
+      await cursorClient.query('COMMIT');
+      if (p1.rows[0]?.page?.next_cursor) {
+        sampleCursor = p1.rows[0].page.next_cursor;
+      }
+    } catch (e) {
+      await cursorClient.query('ROLLBACK').catch(() => {});
+      throw e;
+    } finally {
+      cursorClient.release();
+    }
+
+    // EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) across real query paths
+    const explainQueries = {
+      compositeSearch: {
+        sql: `SELECT id, reference_code, full_name, gender, age, marital_status, religion, aqeedah, caste, current_city, status
+              FROM public.profiles
+              WHERE gender = $1 AND religion = $2 AND aqeedah = $3 AND status = $4 AND marital_status = $5 AND age BETWEEN $6 AND $7
+              ORDER BY created_at DESC, id DESC
+              LIMIT 20`,
+        params: ['female', 'Islam', 'Sunni', 'active', 'never_married', 22, 28],
+      },
+      locationCasteExact: {
+        sql: `SELECT id, reference_code, full_name, current_city, caste, age, status
+              FROM public.profiles
+              WHERE current_city = $1 AND caste = $2
+              ORDER BY created_at DESC, id DESC
+              LIMIT 20`,
+        params: ['Lahore', 'Rajput'],
+      },
+      rpcSearchCityCasteIlike: {
+        sql: `SELECT p.id, p.reference_code, p.created_at
+              FROM public.profiles p
+              WHERE p.status = $1
+                AND p.current_city ILIKE '%' || $2 || '%'
+                AND p.caste ILIKE '%' || $3 || '%'
+              ORDER BY p.created_at DESC, p.id DESC
+              LIMIT 21`,
+        params: ['active', 'Lahore', 'Rajput'],
+      },
+      rpcCountCityCasteIlike: {
+        sql: `SELECT COUNT(*)
+              FROM public.profiles p
+              WHERE p.status = $1
+                AND p.current_city ILIKE '%' || $2 || '%'
+                AND p.caste ILIKE '%' || $3 || '%'`,
+        params: ['active', 'Lahore', 'Rajput'],
+      },
+      keysetPagination: {
+        sql: `SELECT id, reference_code, full_name, gender, age, status, created_at
+              FROM public.profiles
+              WHERE status = $3
+                AND (created_at < $1::timestamptz OR (created_at = $1::timestamptz AND id < $2::uuid))
+              ORDER BY created_at DESC, id DESC
+              LIMIT 20`,
+        params: [sampleCursor.created_at, sampleCursor.id, 'active'],
+      },
+      matchingCandidatePool: {
+        sql: `SELECT id, reference_code, gender, age, religion, aqeedah, marital_status, current_city, caste, education_level, monthly_income_pkr
+              FROM public.profiles
+              WHERE status = 'active'
+                AND gender = $1
+                AND religion = $2
+                AND aqeedah = $3
+                AND marital_status = $4
+                AND age BETWEEN $5 AND $6
+              ORDER BY created_at DESC, id DESC
+              LIMIT 50`,
+        params: ['female', 'Islam', 'Sunni', 'never_married', 22, 30],
+      },
+    };
+
+    const liveQueryPlans = {};
+    for (const [name, q] of Object.entries(explainQueries)) {
+      const expRes = await pool.query(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${q.sql}`, q.params);
+      liveQueryPlans[name] = summarizeExplainPlan(expRes.rows[0]['QUERY PLAN'][0]);
+    }
+
+    async function execRpcAsServiceRole(p, sql, params) {
+      const client = await p.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL ROLE service_role`);
+        await client.query(`SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true)`);
+        await client.query(`SELECT set_config('request.jwt.claim.role', 'service_role', true)`);
+        const res = await client.query(sql, params);
+        await client.query('COMMIT');
+        return res;
+      } catch (err) {
+        await client.query('ROLLBACK').catch(() => {});
+        throw err;
+      } finally {
+        client.release();
+      }
+    }
+
+    const concurrencyBenchmarks = {
+      rpcCompositeSearch_c10: await runLiveConcurrentWorkload(pool, 60, 10, (p) =>
+        execRpcAsServiceRole(
+          p,
+          `SELECT public.search_profiles_paginated(p_status => 'active', p_gender => 'female', p_min_age => 22, p_max_age => 30, p_limit => 20, p_offset => 0)`,
+          []
+        )
+      ),
+      rpcCityCasteFilter_c10: await runLiveConcurrentWorkload(pool, 60, 10, (p) =>
+        execRpcAsServiceRole(
+          p,
+          `SELECT public.search_profiles_paginated(p_status => 'active', p_city => 'Lahore', p_caste => 'Rajput', p_limit => 20, p_offset => 0)`,
+          []
+        )
+      ),
+      rpcKeysetPage2_c15: await runLiveConcurrentWorkload(pool, 75, 15, (p) =>
+        execRpcAsServiceRole(
+          p,
+          `SELECT public.search_profiles_paginated(p_status => 'active', p_limit => 20, p_cursor_created_at => $1::timestamptz, p_cursor_id => $2::uuid)`,
+          [sampleCursor.created_at, sampleCursor.id]
+        )
+      ),
+      sqlMatchingPool_c15: await runLiveConcurrentWorkload(pool, 75, 15, (p) =>
+        p.query(explainQueries.matchingCandidatePool.sql, explainQueries.matchingCandidatePool.params)
+      ),
+    };
+
+    // Cleanup synthetic benchmark rows inside try/finally
+    const delRes = await pool.query(`DELETE FROM public.profiles WHERE reference_code LIKE $1`, [`${refPrefix}%`]);
+    cleanupDeletedRows = delRes.rowCount ?? 0;
+    await pool.query(`ANALYZE public.profiles`);
+
+    const postRes = await pool.query(`SELECT count(*)::int AS total FROM public.profiles`);
+    postCleanupRows = postRes.rows[0].total;
+
+    return {
+      mode: 'LIVE_POSTGRESQL_100K_BENCHMARK',
+      environmentClass: isLocal ? 'local_postgresql' : 'isolated_staging_supabase_postgresql',
+      targetActiveSyntheticProfiles: totalProfiles,
+      loadDurationMs,
+      preExistingRows,
+      preDbSize,
+      datasetStats,
+      liveQueryPlans,
+      concurrencyBenchmarks,
+      cleanup: {
+        refPrefix,
+        deletedRows: cleanupDeletedRows,
+        postCleanupRows,
+        cleanlyRestored: postCleanupRows === preExistingRows,
+      },
+    };
+  } finally {
+    if (cleanupDeletedRows === 0) {
+      await pool.query(`DELETE FROM public.profiles WHERE reference_code LIKE $1`, [`${refPrefix}%`]).catch(() => {});
+      await pool.query(`ANALYZE public.profiles`).catch(() => {});
+    }
+    await pool.end().catch(() => {});
+  }
+}
+
 // Direct CLI execution
 if (process.argv[1] && process.argv[1].endsWith('capacity-benchmark.js')) {
   const isLive = process.argv.includes('--live');
   const databaseUrl = process.env.DATABASE_URL || process.env.SUPABASE_DB_URL;
 
-  console.log('=== Running Gulistan Capacity Benchmark (100,000 Synthetic Profiles) ===');
   if (isLive) {
-    console.log(`[Mode] Live PostgreSQL benchmark requested against: ${databaseUrl ? 'configured DATABASE_URL' : 'UNCONFIGURED'}`);
+    console.log('=== Running Gulistan LIVE PostgreSQL Capacity Benchmark (100,000 Active Synthetic Profiles) ===');
+    runLivePostgresCapacityBenchmark({ databaseUrl }).then((report) => {
+      console.log(JSON.stringify(report, null, 2));
+      console.log('=== Live Benchmark Complete ===');
+    }).catch((err) => {
+      console.error('Live benchmark failed:', err);
+      process.exit(1);
+    });
   } else {
+    console.log('=== Running Gulistan Capacity Benchmark (100,000 Synthetic Profiles) ===');
     console.log('[Mode] Offline simulation benchmark (PostgreSQL query plans & local 100k memory synthesis)');
+    runFullCapacityBenchmark(100000, { dbClient: null }).then(report => {
+      console.log(JSON.stringify(report, null, 2));
+      console.log('=== Benchmark Complete ===');
+    }).catch(err => {
+      console.error('Benchmark failed:', err);
+      process.exit(1);
+    });
   }
-
-  let livePool = null;
-  if (isLive && databaseUrl) {
-    livePool = new pg.Pool({ connectionString: databaseUrl });
-  }
-
-  runFullCapacityBenchmark(100000, { dbClient: livePool }).then(report => {
-    console.log(JSON.stringify(report, null, 2));
-    console.log('=== Benchmark Complete ===');
-    if (livePool) livePool.end();
-  }).catch(err => {
-    console.error('Benchmark failed:', err);
-    if (livePool) livePool.end();
-    process.exit(1);
-  });
 }

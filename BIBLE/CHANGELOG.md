@@ -1,5 +1,11 @@
 # Project Changelog
 
+## 2026-12-06 — T-048: Live PostgreSQL 100,000-active-profile capacity benchmark and trigram/keyset index tuning
+- **Live PostgreSQL Benchmark & Tuning (`backend/scripts/capacity-benchmark.js`, `backend/migrations/00021_add_trigram_search_indexes.sql`):**
+  - Added `runLivePostgresCapacityBenchmark` (`--live`) to load `100,000` `status = 'active'` synthetic profiles into isolated staging PostgreSQL (`101 MB` table+indexes), execute real `EXPLAIN (ANALYZE, BUFFERS)` query plans and concurrent `search_profiles_paginated` RPC / matching-pool workloads, and delete all synthetic rows cleanly (`postCleanupRows: 0`).
+  - Baseline measurement identified a `Seq Scan` in `COUNT(*)` for `ILIKE '%...%'` filters (`p50: 2250.86 ms`) and `Incremental Sort` on keyset order; applied `00021_add_trigram_search_indexes.sql` (`SHA-256: 7c1dfa7d135369331b3c0077b3edbc38df46874b048341aaf7c52c51a89ca290`, `21/21` verified read-only), adding `pg_trgm` GIN indexes and `idx_profiles_keyset_desc`.
+  - Post-tuning live measurements achieved `usedSeqScan: false` across all 6 query plans (`keysetPagination: 0.088 ms`, `rpcSearchCityCasteIlike: 0.576 ms`, `compositeSearch: 1.562 ms`, `matchingCandidatePool: 2.051 ms`, `rpcCountCityCasteIlike: 57.74 ms`), reduced `rpcCityCasteFilter_c10` `p50` to `1207.13 ms` (`p95: 1547.39 ms`, `0` errors), and recorded `sqlMatchingPool_c15` at `p50: 179.04 ms`, `p95: 202.38 ms`, `79.17 rps`, `0` errors. Updated `backend/docs/12-capacity-and-load-report.md`, `backend/tests/capacity_benchmark.test.js`, and `backend/AGENT_TASK_QUEUE.md` (`T-048` -> `DONE`).
+
 ## 2026-12-06 — T-047: Repair GitHub Actions CI workflow and verify green run
 - **CI Workflow & Contract Tests (`.github/workflows/ci.yml`, `backend/tests/ci_workflow.test.js`):**
   - Removed invalid job-level `secrets.*` conditional on `staging-integration` (which previously caused GitHub workflow parse failure on run `47650747513`), added `permissions: contents: read`, gated `staging-integration` strictly to `push`/`workflow_dispatch` (never `pull_request`), switched to `npm ci`, added built `frontend/dist/` bundle secret scans and dependency audits (`backend audit --audit-level=high`, `frontend audit --audit-level=critical`), and added `backend/tests/ci_workflow.test.js` (`2/2` PASS).

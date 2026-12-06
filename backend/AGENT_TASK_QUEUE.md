@@ -1046,18 +1046,23 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - **Verified Live CI Run:** Commit `ff5ad07f16d96e0eb950adbe0ea07394ddaf26f8` triggered live GitHub Actions run **`https://github.com/Rao-Waleed-Nadeem/Gulistan-Marriage-Bureau/actions/runs/47662529985`**, which **completed successfully** in `40s` (`Verify Quality Gates (Lint, Tests, Build, Migrations, Security)` `25s` PASS; `Staging Cloud Verification (Gated by Owner Credentials)` `8s` PASS with notice where optional `STAGING_*` GitHub repository secrets are not yet configured). Local parity checks passed cleanly (`ci_workflow.test.js` `2/2`, `validate-migrations.js` `20/20`, `tsc --noEmit` `0` errors, `frontend test` `201/201`, `vite build`, `smoke-test.js --demo`, `capacity-benchmark.js`).
 
 ### T-048 — Benchmark 100,000+ active synthetic profiles in PostgreSQL
-**Status:** READY  
+**Status:** DONE  
 **Priority:** P0  
 **Dependencies:** T-047  
 **Scope:** Load at least 100,000 currently active synthetic records into isolated staging PostgreSQL and benchmark actual search/filter/pagination and relevant matching query paths. Collect query plans, buffers, concurrency, throughput, errors, and p50/p95/p99. Tune only from measured evidence; add additive migrations if needed. Keep fixtures isolated and prove cleanup.
 
 **Acceptance criteria**
-- [ ] Dataset is present in PostgreSQL, not merely Node memory.
-- [ ] Actual SQL/RPC paths and keyset pagination are exercised.
-- [ ] Query plans and index use are reviewed.
-- [ ] Concurrency and p50/p95/p99 measurements are reproducible.
-- [ ] Sanitized report records environment class, workload, result and limitations.
-- [ ] Synthetic rows are removed or permanently isolated and clearly labelled.
+- [x] Dataset is present in PostgreSQL, not merely Node memory.
+- [x] Actual SQL/RPC paths and keyset pagination are exercised.
+- [x] Query plans and index use are reviewed.
+- [x] Concurrency and p50/p95/p99 measurements are reproducible.
+- [x] Sanitized report records environment class, workload, result and limitations.
+- [x] Synthetic rows are removed or permanently isolated and clearly labelled.
+
+**Completion record:** Completed on 2026-12-06.
+- **Live Benchmark Harness (`backend/scripts/capacity-benchmark.js`):** Added `runLivePostgresCapacityBenchmark` (`--live`) supporting SSL pooler connections, deterministic bulk loading of `100,000` `status = 'active'` synthetic rows tagged `SB-<hex>-000001..100000`, `ANALYZE public.profiles`, live `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` across 6 query paths, concurrent `search_profiles_paginated` RPC & matching-pool workloads, and guaranteed cleanup restoring `0` rows.
+- **Measured Tuning (`backend/migrations/00021_add_trigram_search_indexes.sql`):** Baseline live 100k run revealed a `Seq Scan` in `search_profiles_paginated`'s `COUNT(*)` under `ILIKE '%...%'` (`rpcCityCasteFilter_c10` `p50: 2250.86 ms`, `p95: 2759.31 ms`) and `Incremental Sort` on `(created_at DESC, id)`. Applied `00021` (`SHA-256: 7c1dfa7d135369331b3c0077b3edbc38df46874b048341aaf7c52c51a89ca290`; `21/21` verified read-only via `--verify-only`), enabling `pg_trgm` GIN indexes (`idx_profiles_current_city_trgm`, `idx_profiles_caste_trgm`) and `idx_profiles_keyset_desc`.
+- **Post-Tuning Verified Measurements (`100,000` active rows, `101 MB` relation+indexes):** Zero `Seq Scan` across all 6 `EXPLAIN` plans (`keysetPagination` `0.088 ms` / `5` hits; `locationCasteExact` `0.181 ms`; `rpcSearchCityCasteIlike` `0.576 ms`; `compositeSearch` `1.562 ms`; `matchingCandidatePool` `2.051 ms`; `rpcCountCityCasteIlike` `57.74 ms` via `BitmapAnd` trigram GIN). Concurrency `errorCount = 0` across all 4 workloads (`rpcCityCasteFilter_c10` `p50: 1207.13 ms`, `p95: 1547.39 ms`; `sqlMatchingPool_c15` `p50: 179.04 ms`, `p95: 202.38 ms`, `79.17 rps`). Cleanup verified (`deletedRows: 100000`, `postCleanupRows: 0`). Updated [12-capacity-and-load-report.md](docs/12-capacity-and-load-report.md) and `backend/tests/capacity_benchmark.test.js`.
 
 ### T-049 — Perform an actual isolated database and private-media restore
 **Status:** READY  

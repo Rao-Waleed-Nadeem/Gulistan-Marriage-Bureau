@@ -15,8 +15,12 @@ import {
   benchmarkConcurrency,
   benchmarkPayloadSizes,
   evaluateQueryPlan,
-  runFullCapacityBenchmark
+  runFullCapacityBenchmark,
+  runLivePostgresCapacityBenchmark
 } from '../scripts/capacity-benchmark.js';
+import { readFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 test('Capacity Benchmark: generateSyntheticProfile produces realistic Pakistani demographics', () => {
   const profile0 = generateSyntheticProfile(0);
@@ -156,4 +160,20 @@ test('Capacity Benchmark: 100,000 profile capacity benchmark completes with memo
   assert.equal(report.payloadBenchmark.safetyVerdict, 'BOUNDED_SAFE');
   assert.ok(report.queryPlans.compositeSearch);
   assert.ok(report.queryPlans.keysetPagination);
+});
+
+test('Capacity Benchmark: live PostgreSQL 100k runner fails closed without DATABASE_URL and Migration 00021 provisions trigram/keyset indexes (T-048)', async () => {
+  await assert.rejects(
+    () => runLivePostgresCapacityBenchmark({ databaseUrl: '' }),
+    /LIVE_BENCHMARK_CONFIG_ERROR/
+  );
+
+  const __dirname = dirname(fileURLToPath(import.meta.url));
+  const mig021Path = join(__dirname, '..', 'migrations', '00021_add_trigram_search_indexes.sql');
+  assert.ok(existsSync(mig021Path), '00021_add_trigram_search_indexes.sql must exist');
+  const sql = readFileSync(mig021Path, 'utf8');
+  assert.match(sql, /CREATE\s+EXTENSION\s+IF\s+NOT\s+EXISTS\s+pg_trgm/i);
+  assert.match(sql, /idx_profiles_current_city_trgm/);
+  assert.match(sql, /idx_profiles_caste_trgm/);
+  assert.match(sql, /idx_profiles_keyset_desc/);
 });

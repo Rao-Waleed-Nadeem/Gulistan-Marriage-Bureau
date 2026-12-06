@@ -97,6 +97,7 @@ The runner enforces the following production safety guarantees:
    - `00018_protect_internal_notes_staff_only.sql` (Column-level `profiles` privileges excluding `internal_notes`, customer RLS/trigger guards, hardened `create_profile_bundle`, and staff-only `update_profile_details` / `get_staff_profile_internal_notes` / `search_profiles_paginated` RPCs).
    - `00019_revoke_excess_profiles_privileges.sql` (Revocation of residual table-wide default privileges from `PUBLIC`, `anon`, and `authenticated` on `public.profiles` while preserving column-scoped grants excluding `internal_notes`).
    - `00020_allow_postgres_owner_in_notes_trigger.sql` (`SECURITY INVOKER` trigger update on `guard_profiles_internal_notes_mutation()` preserving privileged DB maintenance/`postgres`-owned RPC execution while rejecting non-staff direct writes).
+   - `00021_add_trigram_search_indexes.sql` (`pg_trgm` GIN indexes `idx_profiles_current_city_trgm` / `idx_profiles_caste_trgm` and descending keyset index `idx_profiles_keyset_desc` tuned from live 100k PostgreSQL benchmark).
 5. Records migration versions, filenames, SHA-256 checksums, and execution times (ms).
 6. Rolls back transactions and fails closed on any SQL or connection error.
 

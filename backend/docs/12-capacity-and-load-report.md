@@ -127,3 +127,43 @@ Per ADR-002 and OPEN-013:
      - 100 GB private object storage for encrypted candidate photos.
      - Zero project pausing or inactivity timeouts.
      - Dedicated compute prevents noisy-neighbor latency spikes.
+
+---
+
+## 5. Dated Evidence Addendum — Live PostgreSQL 100,000-Active-Profile Benchmark (`T-048`, 2026-12-06)
+
+**Status:** `Verified against live staging`  
+**Environment Class:** `isolated_staging_supabase_postgresql` (`PostgreSQL 17.11`, Supabase Free Tier `aws-0-ap-northeast-1` session pooler; client benchmark executed from Pakistan over WAN, ~180 ms RTT)  
+**Harness Command:** `node --env-file=backend/.env backend/scripts/capacity-benchmark.js --live`
+
+### 5.1 Dataset & Storage Footprint
+- **Active Synthetic Rows Loaded:** `100,000` rows in `public.profiles` (`status = 'active'`, tagged `SB-<hex>-000001..100000`, `loadDurationMs = 15592.03 ms`, followed by `ANALYZE public.profiles`)
+- **Relation + Index Size (`public.profiles`):** `101 MB` (total database size `115 MB`, up from `43 MB` baseline with `0` rows)
+- **Cleanup Verification:** All `100,000` synthetic rows deleted (`deletedRows: 100000`, `postCleanupRows: 0`, `cleanlyRestored: true`)
+
+### 5.2 Measured Bottleneck & Additive Index Tuning (`00021_add_trigram_search_indexes.sql`)
+- **Baseline Observation:** Initial live 100k run showed `search_profiles_paginated` with `p_city` / `p_caste` `ILIKE '%...%'` filters taking `p50: 2250.86 ms` / `p95: 2759.31 ms` (`c=10`) due to a `Seq Scan` inside `SELECT COUNT(*)` caused by leading `'%'` wildcards, and `Incremental Sort` on `(created_at DESC, id)` vs `ORDER BY created_at DESC, id DESC`. Also, `c=20` exceeded Free Tier session-pooler concurrent client limits (`29`/`9` pooler errors).
+- **Remediation Applied:** Migration `00021_add_trigram_search_indexes.sql` (`SHA-256: 7c1dfa7d135369331b3c0077b3edbc38df46874b048341aaf7c52c51a89ca290`) enabled `pg_trgm` and added `idx_profiles_current_city_trgm`, `idx_profiles_caste_trgm`, and `idx_profiles_keyset_desc (created_at DESC, id DESC)`.
+
+### 5.3 Post-Tuning `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` Results (100,000 Active Rows)
+| Query Path | Execution Time | Planning Time | Actual Rows | Plan / Indexes Used | Shared Hits / Reads | Seq Scan? |
+|---|---|---|---|---|---|---|
+| `compositeSearch` | `1.562 ms` | `0.377 ms` | `20` | `Limit -> Index Scan` (`idx_profiles_keyset_desc`) | `25` / `0` | No |
+| `locationCasteExact` | `0.181 ms` | `2.908 ms` | `20` | `Limit -> Index Scan` (`idx_profiles_keyset_desc`) | `11` / `0` | No |
+| `rpcSearchCityCasteIlike` | `0.576 ms` | `1.587 ms` | `21` | `Limit -> Index Scan` (`idx_profiles_keyset_desc`) | `13` / `0` | No |
+| `rpcCountCityCasteIlike` | `57.74 ms` | `0.252 ms` | `1` | `Aggregate -> Bitmap Heap Scan -> BitmapAnd -> Bitmap Index Scan` (`idx_profiles_caste_trgm`, `idx_profiles_current_city_trgm`) | `4273` / `0` | No |
+| `keysetPagination` | `0.088 ms` | `0.311 ms` | `20` | `Limit -> Index Scan` (`idx_profiles_keyset_desc`) | `5` / `0` | No |
+| `matchingCandidatePool` | `2.051 ms` | `0.285 ms` | `50` | `Limit -> Index Scan` (`idx_profiles_keyset_desc`) | `49` / `0` | No |
+
+### 5.4 Post-Tuning Live Concurrency Latencies (End-to-End WAN Client -> Staging Pooler)
+| Workload | Requests / Concurrency | Errors | Throughput | p50 | p90 | p95 | p99 |
+|---|---|---|---|---|---|---|---|
+| `rpcCompositeSearch_c10` (`search_profiles_paginated`) | `60` / `10` | `0` | `7.51 rps` | `1079.28 ms` | `2410.36 ms` | `2431.36 ms` | `2475.43 ms` |
+| `rpcCityCasteFilter_c10` (`search_profiles_paginated` `ILIKE`) | `60` / `10` | `0` | `7.69 rps` | `1207.13 ms` | `1533.11 ms` | `1547.39 ms` | `1559.29 ms` |
+| `rpcKeysetPage2_c15` (`search_profiles_paginated` cursor) | `75` / `15` | `0` | `10.82 rps` | `1219.36 ms` | `1365.61 ms` | `2398.64 ms` | `2759.48 ms` |
+| `sqlMatchingPool_c15` (single-roundtrip candidate pool) | `75` / `15` | `0` | `79.17 rps` | `179.04 ms` | `192.87 ms` | `202.38 ms` | `208.17 ms` |
+
+*Notes & Limitations:*
+- `rpcCityCasteFilter_c10` `p50` improved from `2250.86 ms` to `1207.13 ms` and `p95` from `2759.31 ms` to `1547.39 ms` after `00021`.
+- Each `execRpcAsServiceRole` call executes 6 sequential SQL statements (`BEGIN`, `SET LOCAL ROLE`, `set_config` x2, `SELECT`, `COMMIT`) over ~180 ms WAN RTT (~1,080 ms network round-trip floor), whereas single-roundtrip `sqlMatchingPool_c15` reflects 1 WAN RTT (`p50: 179.04 ms`) plus `2.05 ms` DB execution.
+- Free Tier session pooler rejects `>=20` simultaneous client connections; production must run on Supabase Pro (`ap-southeast-1` / `me-central-1`) with PgBouncer transaction pooling configured appropriately.

@@ -440,6 +440,14 @@ Safety and atomicity guarantees enforced by `backend/scripts/deploy-migrations.j
 * **Rollback Procedure:**
   Do not revert trigger security mode in a way that blocks table-owner migrations or re-allows non-staff `internal_notes` writes.
 
+### `00021_add_trigram_search_indexes.sql`
+* **Status:** Implemented under Task `T-048`. Applied and checksum-verified on configured staging PostgreSQL (`7c1dfa7d135369331b3c0077b3edbc38df46874b048341aaf7c52c51a89ca290`).
+* **Scope:**
+  * Enables `pg_trgm` (`CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA public`) and adds GIN trigram indexes `idx_profiles_current_city_trgm` and `idx_profiles_caste_trgm` alongside descending keyset index `idx_profiles_keyset_desc (created_at DESC, id DESC)` to eliminate sequential scans in `search_profiles_paginated` `ILIKE` / `COUNT(*)` queries and eliminate `Incremental Sort` on keyset pagination.
+* **Rollback Procedure:**
+  Drop the three additive indexes (`DROP INDEX IF EXISTS ...`) only if replacing them with equivalent search indexing; zero table data or RLS policies are altered.
+
+
 
 
 
