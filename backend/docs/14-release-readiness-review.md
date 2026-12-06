@@ -154,3 +154,22 @@ All technical, security, architectural, and quality gates for Refactor Workstrea
 
 **Owner Release Gate:**  
 Live cloud provisioning, deploying to production hosting (Vercel/Cloudflare Pages), setting production secrets, and processing real customer data remain strictly reserved for explicit **Product Owner Authorization** following the Pre-Launch Owner Authorization Checklist above. No simulated test is claimed as live provider deployment.
+
+
+---
+
+## 8. Dated owner-approval and current public-launch status — 2026-12-06
+
+**Owner approval:** The Product Owner approved implementation of all product/business decisions already recorded as Approved/DECIDED in the current Project Bible, SRS, decision register and backend decision log. This supersedes old statements that those already-decided items await owner approval. It does not certify provider provisioning, legal review, physical-device acceptance, real-data migration, production deployment or final go-live.
+
+**Repository baseline reviewed for this update:** main commit `7c3cea41bc62c0cc042041fae33dfdcdc4f84e9b` (2026-11-30), followed by documentation-only programme commits on 2026-12-06. T-041–T-046 are marked DONE in the task ledger. Their completion records report migrations through 00020 and 208 backend / 201 frontend tests; these are historical repository claims and were not rerun as part of this documentation update.
+
+**Current release verdict: NOT RELEASE-READY.** The owner-approved programme is now recorded in:
+- `refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md`
+- `refactor/08-REMAINING-REFACTORING-WORKPLAN.md`
+- `refactor/09-MANUAL-OWNER-ACTIONS.md`
+- `refactor/10-PUBLIC-LAUNCH-ACCEPTANCE.md`
+
+The canonical execution queue adds T-047 through T-056. T-047 is the first READY task: repair GitHub Actions CI and prove a green run. Remaining known evidence gaps to re-check include actual PostgreSQL 100k-active-profile benchmark, actual isolated database/private-media restore, production project/configuration/deployment, consented legacy-data pilot, Android and bilingual physical acceptance, production alert delivery, business/finance acceptance, and independent security audit. The agent must verify whether any have since been completed before doing duplicate work.
+
+**Public means public entry points only.** Candidate registry, profile data, photographs, family details, CRM, match decisions, audit and finance remain private. The final release checklist and explicit owner go-live decision are mandatory. No agent may self-certify production readiness.
