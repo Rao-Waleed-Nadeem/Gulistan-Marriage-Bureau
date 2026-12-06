@@ -78,3 +78,10 @@ Per explicit owner directive ("choose yourself and read agent-prompt.md and foll
 1. **`T-044` / `GMB-STOR-01` — Live Authenticated HTTP Storage Lifecycle Verification (`RESOLVED` on 2026-11-30):**
    - **Previous blocker (2026-11-29):** Staging `SUPABASE_SECRET_KEY` was rejected (`401 Invalid API key` / `Invalid Compact JWS`) with `0` `auth.users`.
    - **Resolution (`Verified against live staging`):** Owner provisioned valid `SUPABASE_SERVICE_ROLE_KEY` in isolated staging environment. Executed full un-mocked `backend/tests/t044_storage_policies.test.js` (`5/5` passing, `0` skipped) across ephemeral synthetic Auth users (`customer A`, `customer B`, `matchmaker`, `admin`, `suspended staff`), fixed no-cache uploads and purge-before-withdrawal ordering in `frontend/src/lib/photos.ts`, and verified `T-044` `DONE`, unblocking and completing `T-045` (`00017`) and `T-046` (`00018`–`00020`) against live staging. Remaining open policy item is `OPEN-015` (AI processing) and release-level owner acceptance / operational P1/P2 gates.
+
+
+## 9.6 Owner implementation authorization — 2026-12-06
+
+The Product Owner approved implementation of all business/product decisions already recorded as DECIDED in this file and as Approved in `BIBLE/DECISION-REGISTER.md`. Antigravity must not ask the owner to reconfirm those decisions. The binding scope and limits are in `backend/docs/refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md` (GMB-DEC-006).
+
+This approval does not silently close unresolved technical/provider matters. In particular, OPEN-015 remains OPEN: external AI processing of candidate PII stays disabled until provider, data categories, purpose, notice/consent, retention, region and deletion behavior are explicitly decided. MFA enforcement, exact public signup/auth provisioning behavior, legal wording, production account/credentials, domain, billing, real-data batch consent and final production go-live require their documented technical or human steps. Antigravity must implement already-approved behavior and identify exact blockers without reopening settled business decisions.
