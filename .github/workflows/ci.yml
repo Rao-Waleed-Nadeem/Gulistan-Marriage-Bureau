@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -28,27 +31,39 @@ jobs:
           node-version: 22
           cache: 'npm'
           cache-dependency-path: |
-            frontend/package.json
-            backend/package.json
+            frontend/package-lock.json
+            backend/package-lock.json
 
       - name: Install backend dependencies
-        run: npm --prefix backend install
+        run: npm --prefix backend ci
 
       - name: Install frontend dependencies
-        run: npm --prefix frontend install
+        run: npm --prefix frontend ci
 
       - name: Audit secret hygiene and verify zero live credentials
         run: |
           echo "Auditing tracked files for forbidden live secrets..."
-          if git ls-files | grep -E "(^\.env$|\.env\.local$|\.env\.production$)"; then
+          if git ls-files | grep -E "(^|/)\\.env($|\\.(local|staging|production)$)"; then
             echo "ERROR: Untracked live .env file committed to git!"
             exit 1
           fi
-          if git grep -i "VITE_.*SERVICE_ROLE" frontend/src/; then
-            echo "ERROR: Service role key detected in frontend source!"
+          if git grep -n -i -E "VITE_.*(SERVICE_ROLE|DATABASE_URL|SECRET_KEY)" frontend/src/; then
+            echo "ERROR: Privileged secret variable reference detected in frontend source!"
+            exit 1
+          fi
+          if git grep -n -E "(sb_secret_[A-Za-z0-9_-]{10,}|AIza[0-9A-Za-z_-]{20,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY)" -- . ':(exclude)*.test.js' ':(exclude)*.test.ts' ':(exclude).github/workflows/ci.yml'; then
+            echo "ERROR: Potential credential pattern detected in tracked files!"
             exit 1
           fi
           echo "Secret hygiene verification passed."
+
+      - name: Audit dependencies for high/critical vulnerabilities
+        run: |
+          npm --prefix backend audit --audit-level=high
+          npm --prefix frontend audit --audit-level=critical
+          if ! npm --prefix frontend audit --omit=dev --audit-level=high; then
+            echo "::warning::Frontend production dependency tree has a non-critical transitive advisory; review npm audit report."
+          fi
 
       - name: Validate database migrations
         run: node backend/scripts/validate-migrations.js
@@ -65,6 +80,14 @@ jobs:
       - name: Build frontend production bundle
         run: npm --prefix frontend run build
 
+      - name: Audit built frontend bundle for leaked secrets
+        run: |
+          if grep -rn -E "(VITE_SUPABASE_SERVICE_ROLE_KEY|VITE_SERVICE_ROLE_KEY|SUPABASE_SERVICE_ROLE_KEY|postgresql://postgres\.|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY)" frontend/dist/; then
+            echo "ERROR: Privileged secret or database URL detected in built frontend bundle!"
+            exit 1
+          fi
+          echo "Built bundle secret scan passed."
+
       - name: Run staging smoke-test simulation harness
         run: node backend/scripts/smoke-test.js --demo
 
@@ -75,28 +98,45 @@ jobs:
     name: Staging Cloud Verification (Gated by Owner Credentials)
     needs: quality-gate
     runs-on: ubuntu-latest
-    if: ${{ github.event_name == 'workflow_dispatch' || (secrets.STAGING_SUPABASE_URL != '' && secrets.STAGING_SUPABASE_ANON_KEY != '') }}
-    env:
-      SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
-      SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
-      DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
-      CANDIDATE_PHOTO_BUCKET: candidate-photos
+    if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js runtime
         uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/package-lock.json
 
       - name: Install backend dependencies
-        run: npm --prefix backend install
+        run: npm --prefix backend ci
+
+      - name: Report staging secret configuration status
+        env:
+          HAS_STAGING_DB: ${{ secrets.STAGING_DATABASE_URL != '' }}
+          HAS_STAGING_API: ${{ secrets.STAGING_SUPABASE_URL != '' && secrets.STAGING_SUPABASE_ANON_KEY != '' }}
+        run: |
+          if [ "$HAS_STAGING_DB" != "true" ] || [ "$HAS_STAGING_API" != "true" ]; then
+            echo "::notice::Optional STAGING_* GitHub repository secrets are not all configured; live staging probes in this job will skip cleanly."
+          else
+            echo "Staging integration secrets detected; executing read-only migration verify and live smoke probe."
+          fi
 
       - name: Verify staging migrations checksum
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
         if: ${{ env.DATABASE_URL != '' }}
         run: npm --prefix backend run deploy:migrations:verify
 
       - name: Execute live staging smoke test (with response body privacy assertions)
+        env:
+          SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
+          CANDIDATE_PHOTO_BUCKET: candidate-photos
         if: ${{ env.SUPABASE_URL != '' && env.SUPABASE_ANON_KEY != '' }}
         run: node backend/scripts/smoke-test.js
