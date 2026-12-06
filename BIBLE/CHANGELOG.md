@@ -1,5 +1,10 @@
 # Project Changelog
 
+## 2026-12-06 — T-052: Live staging synthetic legacy-migration pilot & operator guide (`BLOCKED` on owner real-data batch)
+- **Live Staging Synthetic Pilot (`backend/tests/t052_migration_pilot.test.js`, `backend/docs/17-legacy-migration-pilot-and-operator-guide.md`):**
+  - Verified live staging PostgreSQL + Auth + PostgREST `migration_batches`, `migration_staged_records`, `import_migration_batch`, and `rollback_migration_batch` (`1/1` PASS, `8.20s`) using synthetic `SYN-MIG-*` records: customer denial, `MIGRATION_BLOCKED` before owner approval, quarantine of incomplete/uncertain rows without guessing, rejection of unconsented rows, reconciliation conservation (`total 3 = imported 1 + quarantined 1 + rejected 1`), atomic rollback (`status = 'restricted'`), and full cleanup.
+  - Documented the safe private-transfer & retention operator guide in `backend/docs/17-legacy-migration-pilot-and-operator-guide.md` and marked `T-052` `BLOCKED` pending owner-supplied consented real batch & go/no-go approval per `backend/docs/refactor/09-MANUAL-OWNER-ACTIONS.md` §4.
+
 ## 2026-12-06 — T-053 & T-051: Owner sign-off recorded for T-051 (`DONE`); Chrome mobile/RTL/accessibility verified for T-053 (`BLOCKED` on physical Android handset)
 - **T-051 (`DONE`):** Recorded Product Owner's 2026-12-06 review sign-off ("review done mark them done") in `backend/docs/15-e2e-workflows-and-owner-acceptance.md` and updated `T-051` to `DONE` in `backend/AGENT_TASK_QUEUE.md`.
 - **T-053 (`frontend/scripts/verify-android-a11y.mjs`, `frontend/src/components/layout/Navbar.tsx`, `backend/docs/16-android-bilingual-accessibility-acceptance.md`):**

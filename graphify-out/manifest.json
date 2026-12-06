@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "BIBLE/CHANGELOG.md": {
-    "mtime": 1796574553.9187713,
-    "seen": 1796574599.8621132,
-    "ast_hash": "7a028001d11812460987a2f1f7d83e54",
+    "mtime": 1796574888.8725238,
+    "seen": 1796575046.4194305,
+    "ast_hash": "dd2a618367112fa2af4ea4d363c4a81e",
     "semantic_hash": ""
   },
   "BIBLE/DECISION-REGISTER.md": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "backend/AGENT_TASK_QUEUE.md": {
-    "mtime": 1796574553.6518183,
-    "seen": 1796574599.8621132,
-    "ast_hash": "8af352653fbaa41e107a787600e15b65",
+    "mtime": 1796574888.576542,
+    "seen": 1796575046.4194305,
+    "ast_hash": "e6b37e4fe3c062ae09e25cd0bb1b65eb",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -1161,6 +1161,18 @@
     "mtime": 1796574552.993522,
     "seen": 1796574599.8621132,
     "ast_hash": "e14e0de20c38162ee8032255c5a9047a",
+    "semantic_hash": ""
+  },
+  "backend/tests/t052_migration_pilot.test.js": {
+    "mtime": 1796574863.4834485,
+    "seen": 1796575046.4194305,
+    "ast_hash": "8b80016cbdcf252103fccc6eb7aa1843",
+    "semantic_hash": ""
+  },
+  "backend/docs/17-legacy-migration-pilot-and-operator-guide.md": {
+    "mtime": 1796574863.7582066,
+    "seen": 1796575046.4194305,
+    "ast_hash": "20c3c630659f794804239232dd3e9f5c",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

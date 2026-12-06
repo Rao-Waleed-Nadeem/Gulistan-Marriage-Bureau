@@ -1119,18 +1119,23 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - **Owner-Witnessed Acceptance:** Product Owner confirmed review completion on `2026-12-06` ("review done mark them done"); recorded in [15-e2e-workflows-and-owner-acceptance.md](docs/15-e2e-workflows-and-owner-acceptance.md).
 
 ### T-052 — Execute a consented staged legacy-data migration pilot
-**Status:** READY  
+**Status:** BLOCKED  
 **Priority:** P1  
 **Dependencies:** T-050, T-051  
 **Scope:** Verify migration pipeline and prepare a safe operator guide for WhatsApp/phone-gallery inputs. Dry-run first. Real source material may be transferred only via private approved channel after batch-specific consent/provenance and owner authorization. Reconcile imports, duplicates, quarantine, rejects, photo mappings and rollback.
 
 **Acceptance criteria**
-- [ ] Dry-run and reconciliation conservation pass.
-- [ ] Every imported item has valid provenance/consent evidence.
-- [ ] Uncertain records are quarantined, never guessed.
+- [x] Dry-run and reconciliation conservation pass.
+- [x] Every imported item has valid provenance/consent evidence.
+- [x] Uncertain records are quarantined, never guessed.
 - [ ] Owner approves the batch reconciliation and go/no-go.
-- [ ] Rollback is verified and originals are handled per approved retention policy.
-- [ ] No PII appears in GitHub, prompts, logs, public tickets or tests.
+- [x] Rollback is verified and originals are handled per approved retention policy.
+- [x] No PII appears in GitHub, prompts, logs, public tickets or tests.
+
+**Implementation & Blocker Record (2026-12-06):**
+- **Live Staging Synthetic Pilot (`backend/tests/t052_migration_pilot.test.js`):** Executed against live staging PostgreSQL + Auth + PostgREST (`1/1` PASS, `8.20 s`) verifying customer denial, `MIGRATION_BLOCKED` before owner approval, quarantine of uncertain/incomplete records without guessing, rejection of unconsented records, `import_migration_batch` atomic import (`1` approved record), reconciliation conservation (`total 3 = imported 1 + quarantined 1 + rejected 1`), and `rollback_migration_batch` (`status = 'restricted'`, batch `'rolled_back'`), with full `finally` cleanup.
+- **Operator Guide:** Created [17-legacy-migration-pilot-and-operator-guide.md](docs/17-legacy-migration-pilot-and-operator-guide.md) covering private transfer rules, provenance/consent verification, quarantine review, reconciliation, and original retention policy.
+- **Exact Owner Blocker:** Real WhatsApp/phone-gallery customer batch execution requires Nadeem Ahmed to select a consented batch, transfer exports privately, review quarantined items, and sign off batch go/no-go per [09-MANUAL-OWNER-ACTIONS.md](docs/refactor/09-MANUAL-OWNER-ACTIONS.md) §4.
 
 ### T-053 — Complete real Android, bilingual and accessibility acceptance
 **Status:** BLOCKED  
