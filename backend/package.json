@@ -13,6 +13,7 @@
     "deploy:migrations:live": "node scripts/deploy-migrations.js --live",
     "deploy:migrations:verify": "node scripts/deploy-migrations.js --verify-only",
     "smoke:test": "node scripts/smoke-test.js --demo",
+    "preflight:prod": "node scripts/production-preflight.js",
     "migrate:validate": "node scripts/validate-migrations.js",
     "migrate:status": "node scripts/migration-status.js"
   },

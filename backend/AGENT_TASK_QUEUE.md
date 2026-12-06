@@ -1083,18 +1083,23 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - **Tests & Docs:** Added 3 unit tests in `backend/tests/backup_restore.test.js` (`214/214` backend PASS, `201/201` frontend PASS, `frontend` `tsc --noEmit` & `vite build` PASS, `smoke:test --demo` PASS) and recorded full evidence in [13-backup-restore-drill.md](docs/13-backup-restore-drill.md).
 
 ### T-050 — Prepare and verify production infrastructure/configuration
-**Status:** READY  
+**Status:** BLOCKED  
 **Priority:** P0  
 **Dependencies:** T-047  
 **Scope:** Prepare environment separation, hosting configuration, secret inventory/validation, Auth email/redirect setup, domain/HTTPS, CORS/headers/rate limits, health checks, backup and rollback. Verify production rejects demo/mock mode and privileged secrets never reach the client. Use owner-provisioned accounts/secrets only; do not create paid accounts or incur charges.
 
 **Acceptance criteria**
-- [ ] Reproducible production configuration and preflight documented.
-- [ ] Dev/staging/production isolation verified.
-- [ ] Missing production config fails closed.
-- [ ] Secret scan and browser bundle checks pass.
-- [ ] Provider/account/DNS/billing blockers itemized for owner, if any.
+- [x] Reproducible production configuration and preflight documented.
+- [x] Dev/staging/production isolation verified.
+- [x] Missing production config fails closed.
+- [x] Secret scan and browser bundle checks pass.
+- [x] Provider/account/DNS/billing blockers itemized for owner, if any.
 - [ ] Production is not called ready without live verification.
+
+**Implementation & Blocker Record (2026-12-06):**
+- **Engineering & Hosting Artifacts Completed:** Added [frontend/vercel.json](../../frontend/vercel.json) (SPA rewrite, immutable `/assets/*` and `/frames/*` caching, `no-store` on `/index.html`, HSTS, CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`), [backend/scripts/production-preflight.js](scripts/production-preflight.js) (`npm --prefix backend run preflight:prod`), [backend/tests/production_preflight.test.js](tests/production_preflight.test.js), and [14-production-infrastructure-and-preflight.md](docs/14-production-infrastructure-and-preflight.md).
+- **Verified Checks:** `backend` `218/218` PASS, `frontend` `tsc --noEmit` PASS, `frontend` `201/201` PASS, `vite build` PASS, `smoke:test --demo` PASS, `preflight:prod` confirmed `hosting.valid: true`, `bundle.clean: true` (`3` built files scanned, `0` leaks), and `readyForProduction: false` (fail-closed).
+- **Exact Owner Blocker:** Live production verification requires owner-provisioned separate production Supabase project (`PRODUCTION_SUPABASE_URL`, `PRODUCTION_SUPABASE_ANON_KEY`, `PRODUCTION_SUPABASE_SERVICE_ROLE_KEY`, `PRODUCTION_DATABASE_URL`), hosting project + custom domain/DNS (`PRODUCTION_APP_URL`), and Auth SMTP configuration per [09-MANUAL-OWNER-ACTIONS.md](docs/refactor/09-MANUAL-OWNER-ACTIONS.md). Continue independent `READY` tasks (`T-051`, `T-053`) meanwhile.
 
 ### T-051 — Verify end-to-end business workflows and partner finance
 **Status:** READY  

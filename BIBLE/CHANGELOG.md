@@ -1,5 +1,11 @@
 # Project Changelog
 
+## 2026-12-06 — T-050: Production hosting config, environment isolation preflight, and owner blocker register (`BLOCKED` on live owner provisioning)
+- **Hosting & Security Headers (`frontend/vercel.json`):** Added reproducible Vercel hosting config with SPA fallback rewrite, immutable caching on `/assets/*` and `/frames/*`, `no-store` on `/index.html`, and strict security headers (`Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Content-Security-Policy`).
+- **Production Preflight & Tests (`backend/scripts/production-preflight.js`, `backend/tests/production_preflight.test.js`, `backend/docs/14-production-infrastructure-and-preflight.md`):**
+  - Enforces dev/staging/production Supabase project ref and `DATABASE_URL` isolation, rejects `VITE_USE_MOCK_DATA=true` and `VITE_*` privileged secrets, scans built `frontend/dist/` assets (`3` files, `0` leaks), and fails closed (`readyForProduction: false`) when owner production credentials are absent.
+  - Verified `backend` `218/218` PASS, `frontend` `tsc --noEmit` & `201/201` PASS, `vite build` PASS, and `smoke:test --demo` PASS. Marked `T-050` `BLOCKED` on owner provisioning of production Supabase project, hosting/DNS, SMTP, and secrets per `backend/docs/refactor/09-MANUAL-OWNER-ACTIONS.md`.
+
 ## 2026-12-06 — T-049: Live isolated PostgreSQL and private-media backup/restore drill
 - **Live Isolated Restore Harness (`backend/scripts/restore-drill.js`):**
   - Added `runLiveRestoreDrill` (`--live`), `deriveRecoveryDatabaseUrl`, `computeBinaryChecksum`, and `validateStoragePhotoRestore` to execute non-destructive live backups and isolated restores against PostgreSQL 17.11 and private Supabase Storage (`candidate-photos`).
