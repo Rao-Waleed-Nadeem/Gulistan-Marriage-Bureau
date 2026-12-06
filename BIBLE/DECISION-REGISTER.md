@@ -8,6 +8,9 @@
 | GMB-DEC-004 | 2026-11-13 | Assisted & Self-Service Intake Workflow: Support assisted staff intake and self-service registration. Self-service intake strictly creates records in `pending_review` with `source: direct_web` and cannot bypass Nadeem verification/approval. | Approved | Resolves PROF-03 and clarifies OPEN-003. |
 | GMB-DEC-005 | 2026-11-14 | Matchmaker Finance Accounting Model & Semantics: Matrimonial partner clearinghouse sub-ledger with double-entry bureau conventions. Formula: Net Balance = Total Pending Receivable - Total Pending Payable. Sign semantics: positive = net asset (partner owes bureau), negative = net liability (bureau owes partner), zero = settled. Immutable append-only ledger with traceable reversals referencing original transaction. Computed reconciliation with mismatch detection. | Approved | Resolves OPEN-010, FIN-01, FIN-02, and FIN-05. |
 
+
+| GMB-DEC-006 | 2026-12-06 | Owner authorization to implement all existing recorded Approved/DECIDED product and business decisions and complete the documented public-production work programme. | Approved | See `backend/docs/refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md`. This removes the need to ask the owner to reconfirm decisions already recorded as approved. It does not itself resolve still-open technical/provider/legal questions, provision accounts or credentials, approve new charges, authorize unconsented real-data processing, or constitute final production go-live approval. |
+
 ## Open decisions — do not assume
 
 1. Whether customer magic-link flow may create a new Auth user or must be restricted to existing/provisioned accounts.
