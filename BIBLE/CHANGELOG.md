@@ -175,3 +175,12 @@
 - Authored formal design theme review in `backend/docs/17-design-theme-review.md` specifying Gulistan Heritage (active baseline), Modern Trust, and Warm Elegance palettes with zero-disruption CSS token mapping.
 - Appended Section 7 (Dated Release Evidence Addendum 2026-11-14) to `backend/docs/14-release-readiness-review.md` verifying 100% completion of Refactor Workstreams W0 through W9 across all release gates A through J.
 - Verified with 149 frontend tests, 85 backend tests (234 total passing), `tsc --noEmit` clean (0 errors), and production build passing in 3.90s.
+
+
+## 2026-12-06 — Owner approval and public-production execution programme
+- Recorded Product Owner implementation authorization as `GMB-DEC-006` in `BIBLE/DECISION-REGISTER.md`. Existing Approved/DECIDED business requirements are approved for implementation; agents must not repeatedly ask the owner to reconfirm them.
+- Added the detailed mandate, T-047–T-056 workplan, manual owner action register, and public launch acceptance checklist under `backend/docs/refactor/` (documents 07–10).
+- Updated the canonical root `agent-prompt.md` to read these documents, select the next eligible task, continue independent work around blocked provider/manual actions, and stop after exactly one task.
+- Added T-047–T-056 to `backend/AGENT_TASK_QUEUE.md`. T-047 is the first READY task: fix GitHub Actions CI and prove a green run.
+- Updated documentation indexes and appended a dated release-status addendum. Historical audits and test claims were preserved; the application remains NOT RELEASE-READY until real capacity, recovery, production, operational, device, security and owner go-live gates are evidenced.
+- No application code, database migration, production environment, customer data or credentials were changed in this documentation programme.
