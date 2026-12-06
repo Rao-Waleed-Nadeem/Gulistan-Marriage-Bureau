@@ -31,7 +31,9 @@ On every invocation, the agent must choose the first eligible READY task, execut
 12. [Capacity, scale and load report](12-capacity-and-load-report.md) — historical 100,000-record benchmark report; distinguish synthetic/in-memory results from required live PostgreSQL capacity evidence.
 13. [Backup and restore drill](13-backup-restore-drill.md) — recovery procedures, simulations and live restore commands; consult the report's evidence labels to determine what was actually executed.
 14. [Release readiness and security review](14-release-readiness-review.md) — historical release review; current not-release-ready status and source audit notice are at the top.
-15. [Staging and production deployment runbook](15-staging-deployment-runbook.md) — provisioning, read-only migration verification, migration runner and smoke-testing guide.\n16. [Monitoring and incident runbook](16-monitoring-and-incident-runbook.md) — monitoring, incident response and operational recovery procedures.\n17. [Design and theme review](17-design-theme-review.md) — design, Android, Urdu RTL, English LTR and accessibility review evidence.
+15. [Staging and production deployment runbook](15-staging-deployment-runbook.md) — provisioning, read-only migration verification, migration runner and smoke-testing guide.
+16. [Monitoring and incident runbook](16-monitoring-and-incident-runbook.md) — monitoring, incident response and operational recovery procedures.
+17. [Design and theme review](17-design-theme-review.md) — design, Android, Urdu RTL, English LTR and accessibility review evidence.
 
 ## Authority and conflict resolution
 
@@ -52,9 +54,9 @@ Never silently resolve a business ambiguity by inventing a policy. Record it in 
 - Existing UI uses local React state and synthetic records from `frontend/src/data/mockData.ts`.
 - UI/domain types are in `frontend/src/types/index.ts`.
 - Matching, finance, units and WhatsApp formatting helpers exist under `frontend/src/utils/`.
-- The current role switcher is a prototype persona switcher, not authentication or authorization.
+- Supabase Auth integration and trusted database role mapping are recorded in T-019; verify current deployed provider behavior and never treat UI role labels as authorization.
 - The 300-frame scroll animation currently lives under `frontend/public/frames/`; do not remove or rework it as part of backend tasks.
-- The repository contains 12 sequential SQL migrations, backend tooling, repositories and security functions. Their presence does not prove that a particular live environment has applied them or that live authorization works.
+- The repository contains 20 sequential SQL migrations through 00020, backend tooling, repositories and security functions. Their presence does not prove that a particular live environment has applied them or that live authorization works.
 - Supabase is the documented architecture baseline; verify environment configuration, migration history, RLS and Storage against the intended project before claiming live integration.
 
 ## Current owner-approved public-launch programme (2026-12-06)
