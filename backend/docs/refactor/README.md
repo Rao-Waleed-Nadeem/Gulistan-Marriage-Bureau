@@ -11,7 +11,7 @@
 2. [09-MANUAL-OWNER-ACTIONS.md](09-MANUAL-OWNER-ACTIONS.md) — provider, legal, physical-device, business and final cutover steps requiring a human.
 3. [10-PUBLIC-LAUNCH-ACCEPTANCE.md](10-PUBLIC-LAUNCH-ACCEPTANCE.md) — final public-production release evidence checklist.
 
-4. [06-CURRENT-SOURCE-AUDIT-2026-11-29.md](06-CURRENT-SOURCE-AUDIT-2026-11-29.md) — current source findings, evidence limits and ordered remediation tasks.
+4. [06-CURRENT-SOURCE-AUDIT-2026-11-29.md](06-CURRENT-SOURCE-AUDIT-2026-11-29.md) — dated 2026-11-29 source findings; historical baseline to reconcile against T-041–T-046, not a current-state assertion.
 5. [02-IMPLEMENTATION-BLUEPRINT.md](02-IMPLEMENTATION-BLUEPRINT.md) — target boundaries, workstreams, sequencing, data integrity and compatibility rules.
 6. [03-ACCEPTANCE-AND-RELEASE-GATES.md](03-ACCEPTANCE-AND-RELEASE-GATES.md) — measurable completion and release evidence.
 7. [04-OWNER-ACTIONS-AND-ENVIRONMENT.md](04-OWNER-ACTIONS-AND-ENVIRONMENT.md) — work requiring owner/provider access or approval.
