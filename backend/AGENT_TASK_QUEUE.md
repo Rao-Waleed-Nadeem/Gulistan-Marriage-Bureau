@@ -1065,17 +1065,22 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - **Post-Tuning Verified Measurements (`100,000` active rows, `101 MB` relation+indexes):** Zero `Seq Scan` across all 6 `EXPLAIN` plans (`keysetPagination` `0.088 ms` / `5` hits; `locationCasteExact` `0.181 ms`; `rpcSearchCityCasteIlike` `0.576 ms`; `compositeSearch` `1.562 ms`; `matchingCandidatePool` `2.051 ms`; `rpcCountCityCasteIlike` `57.74 ms` via `BitmapAnd` trigram GIN). Concurrency `errorCount = 0` across all 4 workloads (`rpcCityCasteFilter_c10` `p50: 1207.13 ms`, `p95: 1547.39 ms`; `sqlMatchingPool_c15` `p50: 179.04 ms`, `p95: 202.38 ms`, `79.17 rps`). Cleanup verified (`deletedRows: 100000`, `postCleanupRows: 0`). Updated [12-capacity-and-load-report.md](docs/12-capacity-and-load-report.md) and `backend/tests/capacity_benchmark.test.js`.
 
 ### T-049 — Perform an actual isolated database and private-media restore
-**Status:** READY  
+**Status:** DONE  
 **Priority:** P0  
 **Dependencies:** T-047  
 **Scope:** Back up isolated staging database and private media, restore into a separate recovery target, and verify migration checksums, relationships, consent, grants, finance/audit integrity and media access. Confirm withdrawn consent cannot be resurrected. Measure actual RPO/RTO; never overwrite source.
 
 **Acceptance criteria**
-- [ ] Actual database backup/export and checksum verified.
-- [ ] Restore completed in a separate isolated target.
-- [ ] Profiles, consent, grants, finance, audit and media reconcile.
-- [ ] Withdrawn/restricted photos remain inaccessible after restore.
-- [ ] Actual RPO/RTO and cleanup evidence recorded.
+- [x] Actual database backup/export and checksum verified.
+- [x] Restore completed in a separate isolated target.
+- [x] Profiles, consent, grants, finance, audit and media reconcile.
+- [x] Withdrawn/restricted photos remain inaccessible after restore.
+- [x] Actual RPO/RTO and cleanup evidence recorded.
+
+**Completion record:** Completed on 2026-12-06.
+- **Live Isolated Restore Harness (`backend/scripts/restore-drill.js`):** Added `runLiveRestoreDrill` (`--live`), `deriveRecoveryDatabaseUrl`, `computeBinaryChecksum`, and `validateStoragePhotoRestore` while preserving all existing simulation exports.
+- **Live Run Evidence (`bkp-1796572556612`, `runTag: syn-drill-1796572548421_a3c5c8`):** Backed up synthetic staging fixtures (`SHA-256: cc921946ca234c7ff3b761789c28acf1f4c41784e8529e93594d8971be8869c9`, `backupDurationMs: 4457.42 ms`), provisioned isolated PostgreSQL recovery DB (`gulistan_recovery_1796572548421_a3c5c8`) and isolated private Storage bucket (`recovery-drill-1796572548421-a3c5c8`), applied and verified `21/21` migration checksums, restored and reconciled all 13 tables (`profiles: 2`, `candidate_consents: 4`, `share_grants: 1`, `financial_transactions: 3` with `netBalance: -10000`, `audit_events: 2`, `profile_photos: 1`), confirmed `withdrawnPhotoStatus: 400` and `anonPublicAccessStatus: 400` (`resurrectedInBucket: 0`, `resurrectedInDb: 0`, `checksumMismatches: 0`), measured **RPO = `0 s`** and **RTO = `33608.47 ms`**, and verified full cleanup (`recoveryDbDropped: true`, `recoveryBucketDeleted: true`, `stagingRestoredToBaseline: true`).
+- **Tests & Docs:** Added 3 unit tests in `backend/tests/backup_restore.test.js` (`214/214` backend PASS, `201/201` frontend PASS, `frontend` `tsc --noEmit` & `vite build` PASS, `smoke:test --demo` PASS) and recorded full evidence in [13-backup-restore-drill.md](docs/13-backup-restore-drill.md).
 
 ### T-050 — Prepare and verify production infrastructure/configuration
 **Status:** READY  

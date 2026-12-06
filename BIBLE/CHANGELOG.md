@@ -1,5 +1,11 @@
 # Project Changelog
 
+## 2026-12-06 — T-049: Live isolated PostgreSQL and private-media backup/restore drill
+- **Live Isolated Restore Harness (`backend/scripts/restore-drill.js`):**
+  - Added `runLiveRestoreDrill` (`--live`), `deriveRecoveryDatabaseUrl`, `computeBinaryChecksum`, and `validateStoragePhotoRestore` to execute non-destructive live backups and isolated restores against PostgreSQL 17.11 and private Supabase Storage (`candidate-photos`).
+  - Executed `node --env-file=.env scripts/restore-drill.js --live` (`bkp-1796572556612`, `SHA-256: cc921946ca234c7ff3b761789c28acf1f4c41784e8529e93594d8971be8869c9`): backed up synthetic `SYN-DRILL-*` rows and private media in `4457.42 ms`, provisioned isolated `gulistan_recovery_1796572548421_a3c5c8` and private `recovery-drill-1796572548421-a3c5c8`, verified `21/21` migration checksums, reconciled all 13 tables (`profiles: 2`, `candidate_consents: 4`, `share_grants: 1`, `financial_transactions: 3` with `netBalance: -10000`, `audit_events: 2`, `profile_photos: 1`), confirmed `withdrawnPhotoInaccessible: true` (`HTTP 400`) and `privateBucketEnforced: true` (`HTTP 400`, `0` resurrected photos, `0` checksum mismatches), measured **RPO = `0 s`** and **RTO = `33608.47 ms`**, and verified full cleanup (`recoveryDbDropped: true`, `recoveryBucketDeleted: true`, `stagingRestoredToBaseline: true`).
+  - Added 3 unit tests in `backend/tests/backup_restore.test.js`, updated `backend/docs/13-backup-restore-drill.md` and `backend/AGENT_TASK_QUEUE.md` (`T-049` -> `DONE`), and verified `backend` (`214/214` PASS), `frontend` (`tsc --noEmit`, `201/201` PASS, `vite build`), and `smoke:test --demo`.
+
 ## 2026-12-06 — T-048: Live PostgreSQL 100,000-active-profile capacity benchmark and trigram/keyset index tuning
 - **Live PostgreSQL Benchmark & Tuning (`backend/scripts/capacity-benchmark.js`, `backend/migrations/00021_add_trigram_search_indexes.sql`):**
   - Added `runLivePostgresCapacityBenchmark` (`--live`) to load `100,000` `status = 'active'` synthetic profiles into isolated staging PostgreSQL (`101 MB` table+indexes), execute real `EXPLAIN (ANALYZE, BUFFERS)` query plans and concurrent `search_profiles_paginated` RPC / matching-pool workloads, and delete all synthetic rows cleanly (`postCleanupRows: 0`).

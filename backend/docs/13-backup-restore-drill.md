@@ -1,9 +1,30 @@
 # 13. Backup, Disaster Recovery and Media Restore Drill
 
-**Status:** DATA STRUCTURE SIMULATION VERIFIED — LIVE CLOUD RESTORE GATED ON OWNER PROVISIONING  
-**Date:** 2026-11-21  
-**Task:** `T-040` (Real RLS/Storage/Auth integration suite, browser E2E, real backup/restore, monitoring, Android/RTL matrix, documentation reconciliation and final release evidence)  
+**Status:** LIVE ISOLATED DATABASE & PRIVATE-MEDIA RESTORE VERIFIED (`T-049`)  
+**Date:** 2026-12-06  
+**Task:** `T-049` (Perform an actual isolated database and private-media restore; extends `T-040` simulation/runbook)  
 **Governing Specification:** [`07-testing-release-operations.md#75-backup-and-recovery`](07-testing-release-operations.md)
+
+---
+
+## 0. Live Isolated Database & Private-Media Restore Results (`T-049`, 2026-12-06)
+
+Executed `node --env-file=.env scripts/restore-drill.js --live` (`runLiveRestoreDrill`) against live staging PostgreSQL (`PostgreSQL 17.11`) and Supabase private Storage (`candidate-photos`), restoring into a completely separate isolated recovery database (`gulistan_recovery_1796572548421_a3c5c8`) and isolated private recovery bucket (`recovery-drill-1796572548421-a3c5c8`), without ever overwriting source staging data.
+
+| Metric / Verification Gate | Observed Live Result |
+|---|---|
+| **Execution Mode** | `LIVE_ISOLATED_DATABASE_AND_MEDIA_RESTORE` (`isSimulated: false`) |
+| **Backup Snapshot ID & Timestamp** | `bkp-1796572556612` (`2026-12-06T15:55:56.612Z`) |
+| **Backup Payload SHA-256 Checksum** | `cc921946ca234c7ff3b761789c28acf1f4c41784e8529e93594d8971be8869c9` (verified pre-restore) |
+| **Measured Backup Duration** | `4457.42 ms` (~4.46 s) |
+| **Measured Actual RPO** | `0 s` (synchronous snapshot export at `backupTimestamp`) |
+| **Measured Actual RTO** | `33608.47 ms` (~33.61 s, including isolated DB creation, 21-migration DDL/checksum verification, full table restore, and private media restore/verification) |
+| **Migrations & Checksums Verified** | `21 / 21` (`checksumValid: true`, verified via `verifyChecksums`) |
+| **Restored Table Row Parity** | `external_matchmakers: 1`, `profiles: 2`, `profile_preferences: 1`, `profile_siblings: 1`, `profile_property_details: 1`, `candidate_consents: 4`, `profile_photos: 1`, `match_cases: 1`, `match_evaluations: 1`, `match_decisions: 1`, `share_grants: 1`, `financial_transactions: 3`, `audit_events: 2` |
+| **Relational FK Integrity** | `valid_match_cases: 1`, `valid_share_grants: 1`, `valid_photos: 1` |
+| **Financial Ledger Reconciliation (`OPEN-010`)** | `totalPayable: 25000`, `totalReceivable: 15000`, `totalReversal: 5000`, `netBalance: -10000` (`reconciled: true`) |
+| **Private Media & Withdrawn Consent (`OPEN-008`)** | `restoredObjectCount: 1`, `checksumMismatches: 0`, `resurrectedInBucket: 0`, `resurrectedInDb: 0`, `anonPublicAccessStatus: 400`, `withdrawnPhotoStatus: 400`, `privateBucketEnforced: true`, `withdrawnPhotoInaccessible: true` |
+| **Post-Drill Cleanup Verification** | `recoveryDbDropped: true`, `recoveryBucketDeleted: true`, `stagingRestoredToBaseline: true` (`0` synthetic rows/objects remaining on staging) |
 
 ---
 

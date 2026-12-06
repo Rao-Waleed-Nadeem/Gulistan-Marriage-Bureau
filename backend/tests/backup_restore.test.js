@@ -17,6 +17,10 @@ import {
   generatePostgresRestoreCommand,
   generateStorageBackupCommand,
   generateStorageRestoreCommand,
+  computeBinaryChecksum,
+  deriveRecoveryDatabaseUrl,
+  validateStoragePhotoRestore,
+  runLiveRestoreDrill,
 } from '../scripts/restore-drill.js';
 
 test('Restore Drill: computeChecksum produces deterministic SHA-256 hash', () => {
@@ -150,4 +154,54 @@ test('Restore Drill: generates authoritative live PostgreSQL & Storage backup/re
 
   const storageRestore = generateStorageRestoreCommand('candidate-photos', './storage_bkp');
   assert.ok(storageRestore.includes('supabase storage upload candidate-photos'));
+});
+
+test('Restore Drill (T-049): deriveRecoveryDatabaseUrl enforces isolated database name', () => {
+  const src = 'postgresql://postgres:secret@db.example.invalid:5432/postgres';
+  const isolated = deriveRecoveryDatabaseUrl(src, 'gulistan_recovery_test');
+  assert.equal(isolated, 'postgresql://postgres:secret@db.example.invalid:5432/gulistan_recovery_test');
+
+  assert.throws(() => deriveRecoveryDatabaseUrl(src, 'postgres'), /ISOLATION_VIOLATION/);
+  assert.throws(() => deriveRecoveryDatabaseUrl(src, 'bad-name;drop'), /alphanumeric/);
+});
+
+test('Restore Drill (T-049): computeBinaryChecksum and validateStoragePhotoRestore enforce OPEN-008 and checksum parity', () => {
+  const bytes = Buffer.from('synthetic-photo-bytes');
+  const sha = computeBinaryChecksum(bytes);
+  assert.equal(sha.length, 64);
+
+  const consents = [
+    { profile_id: 'p1', consent_type: 'photo_storage', status: 'granted' },
+    { profile_id: 'p2', consent_type: 'photo_storage', status: 'withdrawn' },
+  ];
+  const photos = [{ profile_id: 'p1', storage_path: 'run/p1.png' }];
+
+  const compliant = validateStoragePhotoRestore({
+    bucketObjects: [{ profileId: 'p1', storagePath: 'run/p1.png', sha256: sha }],
+    candidateConsents: consents,
+    profilePhotos: photos,
+    expectedChecksums: { 'run/p1.png': sha },
+  });
+  assert.equal(compliant.compliant, true);
+  assert.equal(compliant.resurrectedInBucket, 0);
+  assert.equal(compliant.checksumMismatches, 0);
+
+  const resurrected = validateStoragePhotoRestore({
+    bucketObjects: [
+      { profileId: 'p1', storagePath: 'run/p1.png', sha256: sha },
+      { profileId: 'p2', storagePath: 'run/p2.png', sha256: sha },
+    ],
+    candidateConsents: consents,
+    profilePhotos: photos,
+    expectedChecksums: { 'run/p1.png': sha },
+  });
+  assert.equal(resurrected.compliant, false);
+  assert.equal(resurrected.resurrectedInBucket, 1);
+});
+
+test('Restore Drill (T-049): runLiveRestoreDrill fails closed when live credentials are absent', async () => {
+  await assert.rejects(
+    () => runLiveRestoreDrill({ databaseUrl: '', supabaseUrl: '', serviceRoleKey: '' }),
+    /MISSING_CREDENTIALS/
+  );
 });
