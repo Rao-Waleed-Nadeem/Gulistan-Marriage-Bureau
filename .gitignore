@@ -18,6 +18,7 @@ coverage/
 *.env
 !.env.example
 !*/.env.example
+backend/.env.production.local
 
 # Logs and debug output
 npm-debug.log*

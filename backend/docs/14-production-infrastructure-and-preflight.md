@@ -1,8 +1,23 @@
 # 14. Production Infrastructure, Environment Separation & Preflight (`T-050`)
 
-**Status:** ENGINEERING & HOSTING CONFIG READY — LIVE PRODUCTION VERIFICATION BLOCKED ON OWNER PROVISIONING  
-**Date:** 2026-12-06  
+**Status:** LIVE PRODUCTION INFRASTRUCTURE & CONFIGURATION VERIFIED (`DONE`)  
+**Date:** 2026-12-18  
 **Task:** `T-050` (Prepare and verify production infrastructure/configuration)  
+
+---
+
+## 0. Verified Live Production Evidence (`T-050`, 2026-12-18)
+
+Executed against the owner-provisioned \$0 free-tier production stack (`Vercel Hobby` + separate `Supabase Free` project `fhcqmyqlpawnhpbjuhsf`, isolated from staging `kxcyqmoaoitgypsikhlu`):
+
+| Verification Gate | Observed Live Result |
+|---|---|
+| **Strict Preflight (`production-preflight.js --strict-prod`)** | **`readyForProduction: true`**, `prodProjectRef: "fhcqmyqlpawnhpbjuhsf"` (separate from staging `kxcyqmoaoitgypsikhlu`), `hosting.valid: true`, `bundle.clean: true`, `blockers: []` |
+| **Vercel HTTPS & Security Headers (`PRODUCTION_APP_URL`)** | **`HTTP 200`**, `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy` present |
+| **Production Migrations (`00001`–`00021`)** | **`21 / 21` `APPLIED`** atomically via `deploy-migrations.js --live` on `aws-1-eu-west-1.pooler.supabase.com:5432` (`pendingCount: 0` verified via `--verify-only`) |
+| **Private Photo Storage (`candidate-photos`)** | Bucket `candidate-photos` provisioned with **`public: false`** (`HTTP 200`) |
+| **Live Production Smoke Probe (`smoke-test.js`)** | **`passed: true`**, `isSimulated: false`, `liveProbe: { attempted: true, success: true, error: null }` (`2802 ms`) |
+| **Gitignore & Secret Hygiene** | `backend/.env.production.local` explicitly ignored in `.gitignore`; `0` `.env` secret files tracked or exposed in `frontend/dist/` |
 
 ---
 

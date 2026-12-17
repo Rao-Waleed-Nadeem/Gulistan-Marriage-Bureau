@@ -1,5 +1,10 @@
 # Project Changelog
 
+## 2026-12-18 — T-050 (`DONE`): Live production infrastructure, 21/21 migrations, private Storage, and HTTPS verified (\$0 free tier)
+- **Live Production Verification (`backend/docs/14-production-infrastructure-and-preflight.md`, `.gitignore`):**
+  - Verified `.gitignore` excludes `backend/.env.production.local` with zero `.env` files tracked in Git.
+  - Verified strict production preflight (`readyForProduction: true`, `prodProjectRef: "fhcqmyqlpawnhpbjuhsf"`, isolated from staging `kxcyqmoaoitgypsikhlu`, `bundle.clean: true`), Vercel production HTTPS (`HTTP 200`, `HSTS`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `CSP`), atomic application & verification of `21/21` migrations (`00001`–`00021`, `pendingCount: 0`), private `candidate-photos` Storage bucket (`public: false`), and live production `smoke-test.js` (`liveProbe.success: true`, `2802 ms`). Marked `T-050` **`DONE`** in `backend/AGENT_TASK_QUEUE.md`.
+
 ## 2026-12-06 — T-052: Live staging synthetic legacy-migration pilot & operator guide (`BLOCKED` on owner real-data batch)
 - **Live Staging Synthetic Pilot (`backend/tests/t052_migration_pilot.test.js`, `backend/docs/17-legacy-migration-pilot-and-operator-guide.md`):**
   - Verified live staging PostgreSQL + Auth + PostgREST `migration_batches`, `migration_staged_records`, `import_migration_batch`, and `rollback_migration_batch` (`1/1` PASS, `8.20s`) using synthetic `SYN-MIG-*` records: customer denial, `MIGRATION_BLOCKED` before owner approval, quarantine of incomplete/uncertain rows without guessing, rejection of unconsented rows, reconciliation conservation (`total 3 = imported 1 + quarantined 1 + rejected 1`), atomic rollback (`status = 'restricted'`), and full cleanup.
