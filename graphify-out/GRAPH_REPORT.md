@@ -1,26 +1,26 @@
 # Graph Report - gulistan-marriage-bureau  (2026-12-18)
 
 ## Corpus Check
-- 194 files · ~272,156 words
+- 196 files · ~273,560 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 8 file(s) not represented in the graph (top: (none) 5, .example 1, .css 1)
 
 ## Summary
-- 2030 nodes · 4417 edges · 134 communities (124 shown, 10 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 320 edges (avg confidence: 0.95)
+- 2047 nodes · 4455 edges · 118 communities (108 shown, 10 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 329 edges (avg confidence: 0.95)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1e0c9534`
+- Built from commit: `b00cf4ba`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- NadeemDashboard.tsx
-- Language
+- t054_monitoring_and_alerts.test.js
+- ProfileRecord
 - 00003_complete_normalized_schema.sql
 - auth.ts
-- t044_storage_policies.test.js
+- t046_internal_notes.test.js
 - 5. P1 test, scale and operational evidence gaps
 - disclosure.ts
 - ref_node_assert
@@ -47,7 +47,7 @@
 - Backend Tests & QA Verification
 - Architecture & Specifications
 - Tasks
-- useFinance.ts
+- FinanceRepositoryImpl
 - restore-drill.js
 - t045_matchmaker_uuid.test.js
 - ProfileRepositoryImpl
@@ -59,7 +59,7 @@
 - Architecture & Specifications
 - capacity-benchmark.js
 - .record
-- Architecture & Specifications
+- 5. Matching Engine and Controlled Sharing
 - Frontend Components & UI Layout
 - Subsystem Community 45
 - profiles.ts
@@ -76,17 +76,16 @@
 - photos.ts
 - t043_share_grants_binding.test.js
 - 6. Frontend Integration Guide
-- App.original.tsx
+- types/index.ts
 - Backend Tests & QA Verification
 - Project Changelog
-- ControlledSharingModal.tsx
-- types/index.ts
+- NadeemDashboard.tsx
+- runLivePostgresCapacityBenchmark
 - e2e_scenarios.test.ts
 - 2. Ordered execution programme
 - 4. Confirmed P1 functional and data-integrity issues
 - Architecture & Specifications
 - Frontend Components & UI Layout
-- t046_internal_notes.test.js
 - 12. Capacity, Scale and Load Test Report
 - repositories.ts
 - public.user_roles
@@ -99,18 +98,15 @@
 - 2. Usage Instructions
 - refactor/README.md
 - Navbar.tsx
-- ref_node_url
 - public.share_grants
 - smoke-test.js
 - 9. Open Decisions and Decision Log
 - rls_integration.test.js
 - Module 01 — Authentication and Session Integrity
-- DEPLOYMENT AND DATABASE
 - public.migration_staged_records
 - t044_storage_policies.test.js
 - 6. Additional architecture and product gaps
 - MockStorage
-- PROFILE DATA AND REPOSITORY MAPPING
 - 2. Required evidence checklist
 - 05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md
 - vercel.json
@@ -119,33 +115,21 @@
 - CRM AND EXTERNAL MATCHMAKERS
 - MATCHING AND DISCLOSURE
 - auth.test.ts
-- .create
 - public.match_cases
-- 17. Legacy WhatsApp & Phone-Gallery Migration Pilot & Operator Guide (`T-052`)
 - AUTHENTICATION AND CONFIGURATION
 - 00009_customer_portal_and_crm_enhancements.sql
 - security_role_matrix.test.js
-- Tasks
 - FollowUpItem
 - Manual Owner Actions — Items Antigravity Cannot Reliably Complete Alone
-- resolveCandidatePhotoUrl
-- validate-migrations.js
 - Gulistan Marriage Bureau — Static Project Rules
-- validateProfileInput
 - Public-production completion programme (owner-approved 2026-12-06)
 - Module 01 — Supabase Auth Integration Specification
 - duplicateReview.ts
-- 17. Design Theme Review & Visual Invariants
 - repositories.test.ts
 - PHOTOS, CONSENT AND SHARING
 - MockStorage
-- 15. End-to-End Business Workflows, Partner Finance & Owner Acceptance (`T-051`)
-- 16. Android, Bilingual & Accessibility Acceptance (`T-053`)
 - Gulistan Marriage Bureau — Refactoring Programme
-- financial_ledger.test.js
-- followups_crm.test.js
 - useSettings.ts
-- AI Agent Task Queue — Gulistan Marriage Bureau
 
 ## God Nodes (most connected - your core abstractions)
 1. `AuthSession` - 139 edges
@@ -160,29 +144,29 @@
 10. `Language` - 35 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `2026-12-06 — T-048: Live PostgreSQL 100,000-active-profile capacity benchmark and trigram/keyset index tuning` --references--> `runLivePostgresCapacityBenchmark()`  [INFERRED]
-  BIBLE/CHANGELOG.md → backend/scripts/capacity-benchmark.js
-- `2026-11-30 — T-045 (GMB-PROF-02): Enforce canonical matchmaker UUID derivation and remove hardcoded labels` --references--> `isCanonicalUuid()`  [INFERRED]
-  BIBLE/CHANGELOG.md → frontend/src/lib/profiles.ts
-- `2026-11-29 — T-044 (GMB-STOR-01) — BLOCKED: Reproducible Storage policies deployed; live authenticated HTTP verification blocked` --references--> `executeCandidatePrivacyErasureAsync()`  [INFERRED]
-  BIBLE/CHANGELOG.md → frontend/src/lib/photos.ts
-- `2026-11-29 — T-041 (GMB-SEC-01): Restrict profile search to authorized disclosure` --references--> `fetchProfiles()`  [INFERRED]
-  BIBLE/CHANGELOG.md → frontend/src/lib/profiles.ts
 - `T-006 — Authentication and session integration` --references--> `canAccessRole()`  [INFERRED]
   backend/AGENT_TASK_QUEUE.md → frontend/src/lib/auth.ts
+- `T-019 — Module 01 / Workstream W0: Supabase Auth integration, trusted role mapping & C-01 completion` --references--> `initAuth()`  [INFERRED]
+  backend/AGENT_TASK_QUEUE.md → frontend/src/lib/auth.ts
+- `P1-01 — Auth state callback performs awaited Supabase calls` --references--> `initAuth()`  [INFERRED]
+  backend/docs/refactor/05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md → frontend/src/lib/auth.ts
+- `8. Current implementation notes` --references--> `initAuth()`  [INFERRED]
+  MODULES/MODULE-01-AUTHENTICATION/01-AUTHENTICATION-REMEDIATION.md → frontend/src/lib/auth.ts
+- `P1-02 — Staging can silently fall back to demo mode` --references--> `validateClientConfig()`  [INFERRED]
+  backend/docs/refactor/05-INDEPENDENT-REPOSITORY-AUDIT-2026-11-15.md → frontend/src/lib/config.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (134 total, 10 thin omitted)
+## Communities (118 total, 10 thin omitted)
 
-### Community 0 - "NadeemDashboard.tsx"
-Cohesion: 0.25
-Nodes (15): ProfileCard(), ProfileDetailModal(), BestMatchView(), FollowUpsView(), MatchReview(), NadeemDashboard(), ProfileWizard(), ProfileWizardProps (+7 more)
+### Community 0 - "t054_monitoring_and_alerts.test.js"
+Cohesion: 0.20
+Nodes (13): T-054 — Configure and test monitoring, alert delivery and incident response, 4.1 Live Production Telemetry & Log Scrubbing (`backend/scripts/monitoring-check.js`), 4.2 Tabletop Exercise Outcomes (2026-12-18), 4. `T-054` Live Telemetry, Alert Scrubbing & Tabletop Exercise Addendum (2026-12-18), dispatchAlert(), runHealthTelemetry(), sanitizeTelemetryPayload(), __dirname (+5 more)
 
-### Community 1 - "Language"
-Cohesion: 0.21
-Nodes (13): AuthModalProps, FooterProps, NavbarProps, ArchFrame(), ArchFrameProps, ProfileCardProps, ProfileDetailModalProps, LandingPage() (+5 more)
+### Community 1 - "ProfileRecord"
+Cohesion: 0.19
+Nodes (21): AuthModalProps, FooterProps, NavbarProps, ArchFrameProps, ProfileCardProps, ProfileDetailModalProps, CustomerPortalProps, BestMatchViewProps (+13 more)
 
 ### Community 2 - "00003_complete_normalized_schema.sql"
 Cohesion: 0.16
@@ -190,35 +174,35 @@ Nodes (20): idx_crm_follow_ups_assigned, idx_crm_follow_ups_profile, idx_crm_fol
 
 ### Community 3 - "auth.ts"
 Cohesion: 0.16
-Nodes (22): T-032 — Auth account status, customer/profile ownership, consent schema, audit integrity, database-enforced lifecycle/RLS, 3.9 Client session and access control integration (T-006), AuthResult, AuthUser, buildSessionFromProvider(), currentSession, DEFAULT_SESSION_DURATION_MS, fetchUserAccountStatus() (+14 more)
+Nodes (23): T-032 — Auth account status, customer/profile ownership, consent schema, audit integrity, database-enforced lifecycle/RLS, 3.9 Client session and access control integration (T-006), AuthResult, AuthUser, buildSessionFromProvider(), currentSession, DEFAULT_SESSION_DURATION_MS, fetchUserAccountStatus() (+15 more)
 
-### Community 4 - "t044_storage_policies.test.js"
-Cohesion: 0.10
-Nodes (12): BACKEND_ROOT, __dirname, ENV_PATH, envConfig, __filename, hasLiveCreds, BACKEND_ROOT, __dirname (+4 more)
+### Community 4 - "t046_internal_notes.test.js"
+Cohesion: 0.05
+Nodes (26): pg@^8.23.1, BACKEND_ROOT, DETAIL_MODAL_PATH, __dirname, ENV_CFG, ENV_PATH, __filename, MIGRATION_019_PATH (+18 more)
 
 ### Community 5 - "5. P1 test, scale and operational evidence gaps"
 Cohesion: 0.17
 Nodes (12): 5. P1 test, scale and operational evidence gaps, OPS-01 — CI does not test against a real PostgreSQL/Supabase database, OPS-02 — Security role-matrix tests use local fake functions, OPS-04 — Current CI smoke test is explicitly simulation-only, OPS-05 — 100k capacity benchmark is in-memory JavaScript, not PostgreSQL, OPS-06 — Backup/restore drill is an in-memory simulation, OPS-07 — Release-readiness document overstates approval, OPS-08 — Incident runbook SQL does not match the schema (+4 more)
 
 ### Community 6 - "disclosure.ts"
-Cohesion: 0.12
-Nodes (24): T-010 — Controlled disclosure and WhatsApp draft generation, 5.11 Implemented Controlled Disclosure & WhatsApp Proposal Engine (T-010), activeShareGrantsByHash, activeShareGrantsByToken, AuthorizedDisclosedData, authorizeDisclosure(), BUREAU_OFFICE_PHONE, BUREAU_OFFICE_TITLE_EN (+16 more)
+Cohesion: 0.11
+Nodes (25): T-010 — Controlled disclosure and WhatsApp draft generation, 5.11 Implemented Controlled Disclosure & WhatsApp Proposal Engine (T-010), activeShareGrantsByHash, activeShareGrantsByToken, AuthorizedDisclosedData, authorizeDisclosure(), BUREAU_OFFICE_PHONE, BUREAU_OFFICE_TITLE_EN (+17 more)
 
 ### Community 7 - "ref_node_assert"
-Cohesion: 0.07
-Nodes (30): REPO_ROOT, __dirname, __filename, MIGRATION_PATH, __dirname, __filename, MIGRATION_PATH, __dirname (+22 more)
+Cohesion: 0.05
+Nodes (47): __dirname, __filename, WORKFLOW_PATH, __dirname, DISCLOSURE_CODE_PATH, __filename, MIGRATION_PATH, OPEN_DECISIONS_PATH (+39 more)
 
 ### Community 8 - "lib/finance.ts"
 Cohesion: 0.05
-Nodes (52): T-012 — Auditable financial ledger, T-026 — Financial ledger correctness and persistence, 4.10 Error contract, 4.12 Server-Side Pagination, Keyset Cursors, and Bounded Payload Workflows (T-039), 4.1 API approach, 4.3 Profile update and duplicate review, 4.4 Search, 4.5 Match review (+44 more)
+Nodes (51): T-012 — Auditable financial ledger, 4.10 Error contract, 4.12 Server-Side Pagination, Keyset Cursors, and Bounded Payload Workflows (T-039), 4.1 API approach, 4.3 Profile update and duplicate review, 4.4 Search, 4.5 Match review, 4.6 Controlled sharing (+43 more)
 
 ### Community 9 - "3. Authorization, Privacy and Threat Model"
 Cohesion: 0.22
 Nodes (9): 3.1 Security posture, 3.2 Role model, 3.3 Authorization matrix (minimum baseline), 3.4 Supabase implementation rules, 3.5 Consent and privacy, 3.6 Photos and files, 3.7 Audit and logging, 3.8 Threats to test (+1 more)
 
 ### Community 10 - "Backend Tests & QA Verification"
-Cohesion: 0.13
-Nodes (30): T-011 — Follow-ups and external matchmaker attribution, T-025 — External matchmaker agreements, CRM and follow-ups, 4.8 Follow-ups and External Matchmaker Attribution (T-011), attributeProfileToMatchmaker(), auditEventsStore, calculateFollowUpReminders(), canAccessCRM(), completeFollowUp() (+22 more)
+Cohesion: 0.11
+Nodes (32): T-011 — Follow-ups and external matchmaker attribution, T-025 — External matchmaker agreements, CRM and follow-ups, 4.8 Follow-ups and External Matchmaker Attribution (T-011), attributeProfileToMatchmaker(), auditEventsStore, calculateFollowUpReminders(), canAccessCRM(), completeFollowUp() (+24 more)
 
 ### Community 11 - "t042_audit_forgery.test.js"
 Cohesion: 0.15
@@ -250,23 +234,23 @@ Nodes (16): 2.1 Objective and target architecture, 2.2 Preserve source meaning, 
 
 ### Community 18 - "scripts"
 Cohesion: 0.09
-Nodes (22): dependencies, pg@^8.23.1, description, engines, node, keywords, name, private (+14 more)
+Nodes (22): dependencies, description, engines, node, keywords, name, private, scripts (+14 more)
 
 ### Community 19 - "Authentication & Access Control"
 Cohesion: 0.12
 Nodes (16): 2026-11-07 — Initial remediation session, 2026-11-13 — Module 01 Supabase Auth integration, trusted role mapping & C-01 verification, 2026-11-13 — Product Owner workflow decision and direct-main transfer, Actual Validation Results, Changes committed, Commit checkpoints, Direct-main transfer, Module 01 — Work Log (+8 more)
 
 ### Community 20 - "deploy-migrations.js"
-Cohesion: 0.20
-Nodes (22): T-031 — Real migration runner, migration history/checksum, local PostgreSQL integration and staging migration verification, applySingleMigration(), calculateMigrationChecksum(), DEFAULT_MIGRATIONS_TABLE, __dirname, ensureMigrationTable(), __filename, getAppliedMigrations() (+14 more)
+Cohesion: 0.13
+Nodes (34): T-031 — Real migration runner, migration history/checksum, local PostgreSQL integration and staging migration verification, applySingleMigration(), calculateMigrationChecksum(), DEFAULT_MIGRATIONS_TABLE, __dirname, ensureMigrationTable(), __filename, getAppliedMigrations() (+26 more)
 
 ### Community 21 - "Architecture & Specifications"
 Cohesion: 0.13
 Nodes (15): 3.1 Evidence levels, 3.2 P0 gates, 3.3 P1 functional gates, 3.4 P2 quality and operations, 3.5 Definition of DONE per task, 3.6 Final release decision, 3. Acceptance, Test and Release Gates, GATE A — Identity and authorization (+7 more)
 
 ### Community 22 - "getClientConfig"
-Cohesion: 0.13
-Nodes (12): T-036 — Customer portal recommendations, preference save, correction/deactivation requests, durable CRM links and reminder model, getClientConfig(), generateCryptoUUID(), revokeShareGrantAsync(), CRMRepositoryImpl, mapBatchRowToRecord(), mapStagedRowToRecord(), MatchRepositoryImpl (+4 more)
+Cohesion: 0.16
+Nodes (10): T-036 — Customer portal recommendations, preference save, correction/deactivation requests, durable CRM links and reminder model, getClientConfig(), generateCryptoUUID(), CRMRepositoryImpl, mapBatchRowToRecord(), mapStagedRowToRecord(), MatchRepositoryImpl, MigrationRepositoryImpl (+2 more)
 
 ### Community 23 - "Frontend Components & UI Layout"
 Cohesion: 0.13
@@ -297,12 +281,12 @@ Cohesion: 0.15
 Nodes (13): 15. Staging & Production Deployment Runbook, 1. Overview & Pre-requisites, 2. Step-by-Step Provisioning Guide, 3. Applying Migrations to Live Database, 4. Smoke-Testing the Live Environment, 5. Frontend Production Release, 6. Post-Deployment Verification Checklist, Build and Deploy Command (+5 more)
 
 ### Community 30 - "Tasks"
-Cohesion: 0.07
-Nodes (32): T-009 — Preferences and deterministic matching, T-024 — Deterministic matching, persisted evaluations and Nadeem approvals, T-035 — Match UUID mapping, canonical pair uniqueness, persisted current evaluation, Nadeem-only decision and atomic approval/share preconditions, 5.10 Implemented Deterministic Matching Specification (T-009), 5.13 Persisted Nadeem Approval & Server-Derived Share Grant Binding (T-043), 5.1 Purpose and non-goals, 5.2 Matching pipeline, 5.3 Existing frontend logic is not authoritative (+24 more)
+Cohesion: 0.06
+Nodes (39): AI Agent Task Queue — Gulistan Marriage Bureau, Execution protocol, Status meanings, T-001 — Inventory frontend domain contracts for backend mapping, T-002 — Prepare minimum owner decision sheet, T-003 — Establish backend tooling without production connections, T-004 — First approved database migration and access-control baseline, T-005 — Typed backend client/configuration boundary (+31 more)
 
-### Community 31 - "useFinance.ts"
-Cohesion: 0.16
-Nodes (8): T-037 — Matchmaker UUID/code correction, referral attribution, tiered agreement schema, finance settlement/reversal integrity and accounting tests, UseFinanceResult, BureauReconciliationSummary, PartnerLedgerSummary, financeRepository, FinanceRepositoryImpl, IFinanceRepository, resetFinanceRepositoryForTesting()
+### Community 31 - "FinanceRepositoryImpl"
+Cohesion: 0.32
+Nodes (4): T-026 — Financial ledger correctness and persistence, T-037 — Matchmaker UUID/code correction, referral attribution, tiered agreement schema, finance settlement/reversal integrity and accounting tests, FinanceRepositoryImpl, resetFinanceRepositoryForTesting()
 
 ### Community 32 - "restore-drill.js"
 Cohesion: 0.23
@@ -325,15 +309,15 @@ Cohesion: 0.22
 Nodes (9): 1.1 Product context, 1.2 Current frontend — preserve it, 1.3 Backend baseline, 1.4 Trust boundaries, 1.5 Proposed logical architecture, 1.6 Architecture principles, 1.7 Environments and configuration, 1.8 Docker decision (+1 more)
 
 ### Community 37 - "Gulistan Marriage Bureau — Reusable Antigravity Execution Prompt"
-Cohesion: 0.17
+Cohesion: 0.18
 Nodes (11): 10. Required final report, 1. Mandatory startup and source authority, 2. Product invariants — never violate, 3. Security and privacy invariants, 4. One-task-per-run execution protocol, 5. Required investigation and plan before coding, 6. Database and migration safety, 7. Implementation and verification (+3 more)
 
 ### Community 38 - "App.tsx"
 Cohesion: 0.13
-Nodes (29): T-018 — Permanent language persistence across browser, cold load, and all stakeholder profiles, T-027 — Frontend application and feature-boundary refactor, App(), App(), AuthModal(), Footer(), AdminPortal(), CustomerPortal() (+21 more)
+Nodes (29): T-018 — Permanent language persistence across browser, cold load, and all stakeholder profiles, T-027 — Frontend application and feature-boundary refactor, App(), App(), AuthModal(), Footer(), ArchFrame(), AdminPortal() (+21 more)
 
 ### Community 39 - "t041_search_disclosure.test.js"
-Cohesion: 0.15
+Cohesion: 0.17
 Nodes (6): BACKEND_ROOT, __dirname, ENV_CFG, ENV_PATH, __filename, MIGRATION_PATH
 
 ### Community 40 - "Architecture & Specifications"
@@ -341,16 +325,16 @@ Cohesion: 0.22
 Nodes (8): 8.1 Mandatory first steps, 8.2 Preserve existing work, 8.3 Security rules, 8.4 Database and migration rules, 8.5 Coding standards, 8.6 Required completion report, 8.7 Definition of done, 8. AI Agent Operating Contract
 
 ### Community 41 - "capacity-benchmark.js"
-Cohesion: 0.18
-Nodes (19): T-029 — Real integration tests, security tests, CI and capacity, AQEEDAHS, benchmarkConcurrency(), benchmarkDeterministicMatching(), benchmarkFilterQuery(), benchmarkPayloadSizes(), calculatePercentiles(), CASTES (+11 more)
+Cohesion: 0.24
+Nodes (15): T-029 — Real integration tests, security tests, CI and capacity, AQEEDAHS, benchmarkConcurrency(), benchmarkDeterministicMatching(), benchmarkFilterQuery(), benchmarkPayloadSizes(), calculatePercentiles(), CASTES (+7 more)
 
 ### Community 42 - ".record"
-Cohesion: 0.14
-Nodes (11): Current source-audit remediation tasks (2026-11-29), T-041 — Restrict profile search to authorized disclosure (GMB-SEC-01), T-042 — Prevent audit-event actor-role forgery (GMB-SEC-02), T-043 — Bind share grants to persisted Nadeem approval (GMB-SEC-03), T-044 — Reproducible private Storage policies and live verification (GMB-STOR-01), T-046 — Fix internal-notes persistence mapping (GMB-PROF-01), 4.13 Trusted Audit Event Logging & Append-Only Protection (T-042), 2026-11-29 — T-042 (GMB-SEC-02): Prevent audit-event actor-role forgery (+3 more)
+Cohesion: 0.11
+Nodes (13): Current source-audit remediation tasks (2026-11-29), T-041 — Restrict profile search to authorized disclosure (GMB-SEC-01), T-042 — Prevent audit-event actor-role forgery (GMB-SEC-02), T-043 — Bind share grants to persisted Nadeem approval (GMB-SEC-03), T-044 — Reproducible private Storage policies and live verification (GMB-STOR-01), T-046 — Fix internal-notes persistence mapping (GMB-PROF-01), 4.13 Trusted Audit Event Logging & Append-Only Protection (T-042), 2026-11-29 — T-042 (GMB-SEC-02): Prevent audit-event actor-role forgery (+5 more)
 
-### Community 43 - "Architecture & Specifications"
-Cohesion: 0.29
-Nodes (7): 4.1 Owner-only actions, 4.2 Environment variables, 4.3 Owner local setup checklist, 4.4 Secret handling, 4.5 Owner decisions still needed, 4.6 First owner action, 4. Owner Actions and Environment Setup
+### Community 43 - "5. Matching Engine and Controlled Sharing"
+Cohesion: 0.18
+Nodes (11): 5.13 Persisted Nadeem Approval & Server-Derived Share Grant Binding (T-043), 5.1 Purpose and non-goals, 5.2 Matching pipeline, 5.3 Existing frontend logic is not authoritative, 5.4 Required evaluation record, 5.5 Fairness and sensitive criteria, 5.6 Controlled WhatsApp message, 5.7 Protected links (+3 more)
 
 ### Community 44 - "Frontend Components & UI Layout"
 Cohesion: 0.25
@@ -361,8 +345,8 @@ Cohesion: 0.25
 Nodes (5): fs, http, MIME_TYPES, path, server
 
 ### Community 46 - "profiles.ts"
-Cohesion: 0.15
-Nodes (21): P0-05 — Profile lifecycle state machine is not enforced by the database, canTransitionStatus(), demoProfiles, formatInchesToHeight(), parseHeightToInches(), PERMITTED_STATUS_TRANSITIONS, profilePreferencesDTOToRow(), ProfilePreferencesRow (+13 more)
+Cohesion: 0.05
+Nodes (71): T-007 — Profile create/read/update and review lifecycle, T-015 — Sibling profiles and structured property holdings integration, T-021 — Database schema completion and typed persistence repositories, T-045 — Remove hardcoded matchmaker identity and enforce UUID assignment (GMB-PROF-02), 4.2 Profile registration and review, Customer registration, DTO and Database Row Separation (T-007), Review transitions (Approved & Implemented in T-007) (+63 more)
 
 ### Community 47 - "Architecture & Specifications"
 Cohesion: 0.25
@@ -393,20 +377,20 @@ Cohesion: 0.13
 Nodes (23): idx_candidate_consents_profile_id, idx_profiles_caste, idx_profiles_created_at, idx_profiles_created_by, idx_profiles_current_city, idx_profiles_gender, idx_profiles_marital_status, idx_profiles_status (+15 more)
 
 ### Community 54 - "Owner Approval and Antigravity Execution Mandate"
-Cohesion: 0.25
-Nodes (8): 1. Owner authorization, 2. Binding product decisions to implement, 3. Existing decisions are approved; unresolved technical specifics are not invented, 4. Execution authority, 5. Evidence and truth standard, 6. Execution protocol, 7. Release target, Owner Approval and Antigravity Execution Mandate
+Cohesion: 0.12
+Nodes (15): 4.1 Owner-only actions, 4.2 Environment variables, 4.3 Owner local setup checklist, 4.4 Secret handling, 4.5 Owner decisions still needed, 4.6 First owner action, 4. Owner Actions and Environment Setup, 1. Owner authorization (+7 more)
 
 ### Community 55 - "public.financial_transactions"
 Cohesion: 0.24
 Nodes (12): idx_financial_tx_created_at, idx_financial_tx_matchmaker, idx_financial_tx_status, idx_financial_tx_type, public.financial_transactions, idx_referral_attributions_created, idx_referral_attributions_mm, idx_referral_attributions_profile (+4 more)
 
 ### Community 56 - "3. Detailed Domain Model Inventory"
-Cohesion: 0.18
-Nodes (11): 3.3 Property Details & Pakistani Land Measurement (`PropertyDetails`), 3.6 Controlled Sharing & Granular Disclosure (`DisclosureOptions`), 3.7 Follow-Up & CRM Task Engine (`FollowUpItem`), 3.9 Audit Trail (`AuditLogItem`), 3. Detailed Domain Model Inventory, Disclosed Field Toggles, Field Inventory, Fields (+3 more)
+Cohesion: 0.14
+Nodes (14): T-033 — Profile repository UUID mapping, complete nested DTO mapping, transactional create/update, customer self-service and assisted ownership, 3.2 Sibling Repeating Structure (`SiblingRecord`), 3.3 Property Details & Pakistani Land Measurement (`PropertyDetails`), 3.5 Match Recommendation & Review Lifecycle (`MatchRecommendation`), 3.7 Follow-Up & CRM Task Engine (`FollowUpItem`), 3.9 Audit Trail (`AuditLogItem`), 3. Detailed Domain Model Inventory, Field Inventory (+6 more)
 
 ### Community 57 - "photos.ts"
-Cohesion: 0.10
-Nodes (32): T-008 — Private photos and consent-gated access, T-023 — Private photos, consent events, protected grants and disclosure, 3.10 Private photo storage and consent-gated access (T-008), P0-07 — Photo upload, signed grants and deletion are in-memory only, P1-28 — Privacy erasure only touches the demo photo map, computeSha256(), generateSecureToken(), revokeShareGrant() (+24 more)
+Cohesion: 0.11
+Nodes (31): T-008 — Private photos and consent-gated access, T-023 — Private photos, consent events, protected grants and disclosure, 3.10 Private photo storage and consent-gated access (T-008), P0-07 — Photo upload, signed grants and deletion are in-memory only, P1-28 — Privacy erasure only touches the demo photo map, computeSha256(), generateSecureToken(), activeGrantsByHash (+23 more)
 
 ### Community 58 - "t043_share_grants_binding.test.js"
 Cohesion: 0.12
@@ -416,9 +400,9 @@ Nodes (9): BACKEND_ROOT, __dirname, DISCLOSURE_TS_PATH, ENV_CFG, ENV_PATH, __fil
 Cohesion: 0.25
 Nodes (7): 6.1 Goal, 6.2 Do not rewrite the app, 6.3 Introduce a typed data-access boundary, 6.4 Suggested migration sequence, 6.5 UI and state rules, 6.7 Demo data, 6. Frontend Integration Guide
 
-### Community 60 - "App.original.tsx"
-Cohesion: 0.23
-Nodes (14): 3.8 Collaborative Financial Ledger (`FinancialTransaction`, `ExternalMatchmaker`), Transaction Types & Sign Semantics, INITIAL_AUDIT_LOGS, INITIAL_FOLLOW_UPS, INITIAL_MATCHMAKERS, INITIAL_PROFILES, INITIAL_RECOMMENDATIONS, INITIAL_TRANSACTIONS (+6 more)
+### Community 60 - "types/index.ts"
+Cohesion: 0.12
+Nodes (26): 6.6 Existing domain mismatches to address deliberately, 3.1 Candidate Profile Entity (`ProfileRecord`), 3.8 Collaborative Financial Ledger (`FinancialTransaction`, `ExternalMatchmaker`), Fields & Types, Transaction Types & Sign Semantics, INITIAL_AUDIT_LOGS, INITIAL_FOLLOW_UPS, INITIAL_MATCHMAKERS (+18 more)
 
 ### Community 61 - "Backend Tests & QA Verification"
 Cohesion: 0.40
@@ -426,31 +410,27 @@ Nodes (4): 2026-11-13 — Execution Run Evidence, Acceptance, Evidence log, Modu
 
 ### Community 62 - "Project Changelog"
 Cohesion: 0.12
-Nodes (16): 2026-11-13, 2026-11-29 — Repository audit and Antigravity workflow consolidation, 2026-11-29 — T-041 (GMB-SEC-01): Restrict profile search to authorized disclosure, 2026-11-29 — T-043 (GMB-SEC-03): Bind share grants to persisted Nadeem approval, 2026-11-29 — T-044 (GMB-STOR-01) — BLOCKED: Reproducible Storage policies deployed; live authenticated HTTP verification blocked, 2026-11-30 — T-045 (GMB-PROF-02): Enforce canonical matchmaker UUID derivation and remove hardcoded labels, 2026-11-30 — T-046 (GMB-PROF-01): Fix internal-notes persistence mapping and enforce staff-only isolation, 2026-12-06 — Owner approval and public-production execution programme (+8 more)
+Nodes (15): 2026-11-13, 2026-11-29 — Repository audit and Antigravity workflow consolidation, 2026-11-29 — T-041 (GMB-SEC-01): Restrict profile search to authorized disclosure, 2026-11-29 — T-043 (GMB-SEC-03): Bind share grants to persisted Nadeem approval, 2026-11-29 — T-044 (GMB-STOR-01) — BLOCKED: Reproducible Storage policies deployed; live authenticated HTTP verification blocked, 2026-11-30 — T-045 (GMB-PROF-02): Enforce canonical matchmaker UUID derivation and remove hardcoded labels, 2026-11-30 — T-046 (GMB-PROF-01): Fix internal-notes persistence mapping and enforce staff-only isolation, 2026-12-06 — Owner approval and public-production execution programme (+7 more)
 
-### Community 63 - "ControlledSharingModal.tsx"
-Cohesion: 0.18
-Nodes (13): Invariants & Classification Enum, ControlledSharingModal(), ControlledSharingModalProps, generateAuthorizedWhatsAppDraft(), matchRepository, calculateMatchmakerLedger(), CriteriaImportance, CriterionCheck (+5 more)
+### Community 63 - "NadeemDashboard.tsx"
+Cohesion: 0.12
+Nodes (26): 3.6 Controlled Sharing & Granular Disclosure (`DisclosureOptions`), Disclosed Field Toggles, Invariants & Classification Enum, ControlledSharingModal(), ControlledSharingModalProps, ProfileCard(), ProfileDetailModal(), BestMatchView() (+18 more)
 
-### Community 64 - "types/index.ts"
-Cohesion: 0.16
-Nodes (17): 6.6 Existing domain mismatches to address deliberately, 3.1 Candidate Profile Entity (`ProfileRecord`), 3.5 Match Recommendation & Review Lifecycle (`MatchRecommendation`), Fields & Types, Lifecycle State Machine, CustomerPortalProps, BestMatchViewProps, MatchReviewProps (+9 more)
+### Community 64 - "runLivePostgresCapacityBenchmark"
+Cohesion: 0.29
+Nodes (6): T-048 — Benchmark 100,000+ active synthetic profiles in PostgreSQL, runLiveConcurrentWorkload(), runLivePostgresCapacityBenchmark(), summarizeExplainPlan(), walk(), 2026-12-06 — T-048: Live PostgreSQL 100,000-active-profile capacity benchmark and trigram/keyset index tuning
 
 ### Community 65 - "e2e_scenarios.test.ts"
-Cohesion: 0.30
-Nodes (13): T-030 — Backup, restore, monitoring, Android/RTL and final release, calculateContrastRatio(), formatBilingualCurrency(), formatBilingualDate(), formatBilingualPhone(), formatBilingualReferenceCode(), getRelativeLuminance(), LRI (+5 more)
+Cohesion: 0.15
+Nodes (22): T-030 — Backup, restore, monitoring, Android/RTL and final release, 17. Design Theme Review & Visual Invariants, 1. Executive Summary & Review Invariant, 2. Design Theme Specifications, 3. Implementation Token Strategy (Zero-Disruption Migration), 4. Android-First & Accessibility Guarantees, 5. Automated Device Matrix & RTL Verification Evidence (OPS-12), Theme 1: Gulistan Heritage (Active Baseline) (+14 more)
 
 ### Community 66 - "2. Ordered execution programme"
-Cohesion: 0.13
+Cohesion: 0.12
 Nodes (15): 1. Starting point and evidence boundary, 2. Ordered execution programme, 3. Dependency and blocker policy, 4. Definition of project completion, Remaining Refactoring and Public Launch Workplan, T-047 — Repair and prove CI, T-048 — Real PostgreSQL capacity benchmark, T-049 — Real backup and recovery drill (+7 more)
 
 ### Community 67 - "4. Confirmed P1 functional and data-integrity issues"
-Cohesion: 0.40
-Nodes (5): FINANCE, P1-35 — Reversal references mix database UUID and human transaction reference, P1-36 — Duplicate reversal is not prevented atomically, P1-37 — Paid/received transaction types default to pending in the repository, P1-38 — Reconciliation is not a true double-entry balance proof
-
-### Community 70 - "t046_internal_notes.test.js"
-Cohesion: 0.10
-Nodes (12): BACKEND_ROOT, DETAIL_MODAL_PATH, __dirname, ENV_CFG, ENV_PATH, __filename, MIGRATION_019_PATH, MIGRATION_020_PATH (+4 more)
+Cohesion: 0.33
+Nodes (6): 4. Confirmed P1 functional and data-integrity issues, FINANCE, P1-35 — Reversal references mix database UUID and human transaction reference, P1-36 — Duplicate reversal is not prevented atomically, P1-37 — Paid/received transaction types default to pending in the repository, P1-38 — Reconciliation is not a true double-entry balance proof
 
 ### Community 71 - "12. Capacity, Scale and Load Test Report"
 Cohesion: 0.12
@@ -458,7 +438,7 @@ Nodes (16): 12. Capacity, Scale and Load Test Report, 1. Executive Summary, 2. T
 
 ### Community 72 - "repositories.ts"
 Cohesion: 0.05
-Nodes (25): demoAgreementsStore, demoAuditLogsStore, demoFollowUpsStore, demoMatchCasesStore, demoMatchDecisionsStore, demoMatchEvaluationsStore, demoMatchmakersStore, demoMigrationBatchesStore (+17 more)
+Nodes (41): T-034 — Real private Storage, Storage RLS, consent withdrawal, server-side share issue/redeem/revoke and privacy erasure, GMB-STOR-01 — Private Storage policies are not reproducibly established by repository migrations, 2026-11-30 — T-044 (GMB-STOR-01) — DONE: Complete live authenticated Storage HTTP verification & purge-order fix, SecurePhotoViewer(), verifyAndLoad(), AuthorizedDisclosureSnapshot, persistShareGrantAsync(), redeemShareGrantAsync() (+33 more)
 
 ### Community 73 - "public.user_roles"
 Cohesion: 0.13
@@ -469,12 +449,12 @@ Cohesion: 0.09
 Nodes (45): T-028 — Staged WhatsApp and phone-gallery migration, 4.11 Staged Migration Engine, Consent Review, and Durable Rollback (T-038), P1-39 — Staging engine does not use the new migration tables, P1-40 — Importer fabricates candidate facts, P1-41 — Import “merge_update” does not merge, P1-42 — Batch import is not atomic, P1-43 — Consent parser treats text mentions as consent proof, P1-44 — Gallery migration metadata is not a photo import (+37 more)
 
 ### Community 75 - "AuthSession"
-Cohesion: 0.11
-Nodes (11): T-038 — Durable migration batches, explicit consent review, no fabricated fields, real file hashing, atomic/resumable import, true merge and rollback, 5.12 Match Cases, Canonical Uniqueness and Atomic Decision Prerequisites (T-035), 3.4 Partner Preferences & Multi-Tier Criteria Classification (`PartnerPreference`), AuthSession, MatchEvaluation, IMatchRepository, IMigrationRepository, IProfileRepository (+3 more)
+Cohesion: 0.08
+Nodes (13): T-038 — Durable migration batches, explicit consent review, no fabricated fields, real file hashing, atomic/resumable import, true merge and rollback, 5.12 Match Cases, Canonical Uniqueness and Atomic Decision Prerequisites (T-035), 3.4 Partner Preferences & Multi-Tier Criteria Classification (`PartnerPreference`), AuthSession, MatchEvaluation, IAuditRepository, IFinanceRepository, IMatchRepository (+5 more)
 
 ### Community 76 - "canAccessRole"
-Cohesion: 0.16
-Nodes (9): loadCustomerRecommendations(), UseMatchmakersResult, canAccessRole(), IMatchmakerRepository, MatchmakerRepositoryImpl, resetMatchmakerRepositoryForTesting(), DetailedExternalMatchmaker, PartnerAgreement (+1 more)
+Cohesion: 0.15
+Nodes (10): loadCustomerRecommendations(), UseMatchmakersResult, canAccessRole(), IMatchmakerRepository, matchmakerRepository, MatchmakerRepositoryImpl, resetMatchmakerRepositoryForTesting(), DetailedExternalMatchmaker (+2 more)
 
 ### Community 77 - "steps"
 Cohesion: 0.06
@@ -496,10 +476,6 @@ Nodes (7): 1. When to Use Docker, 2. Usage Instructions, Check Database Health, 
 Cohesion: 0.31
 Nodes (9): Navbar(), ScrollAnimationBackground(), CLARITY_CHANGE_EVENT, CLARITY_STORAGE_KEY, ClarityMode, persistClarityPreference(), resolveInitialClarity(), eventListeners (+1 more)
 
-### Community 83 - "ref_node_url"
-Cohesion: 0.12
-Nodes (12): __dirname, __filename, WORKFLOW_PATH, __dirname, DISCLOSURE_CODE_PATH, __filename, MIGRATION_PATH, OPEN_DECISIONS_PATH (+4 more)
-
 ### Community 84 - "public.share_grants"
 Cohesion: 0.24
 Nodes (8): idx_share_grants_expiry, idx_share_grants_profile, idx_share_grants_token_hash, public.share_grants, idx_share_grants_match_case, public.create_share_grant(), public.redeem_share_grant(), public.revoke_share_grant()
@@ -520,10 +496,6 @@ Nodes (6): ALL_MIGRATIONS, COMBINED_SQL, CORE_TABLES, __dirname, __filename, MIG
 Cohesion: 0.14
 Nodes (13): 10. Status, 1. Objective, 2. Evidence from the audited repository, 3. Scope of this module, 4. Required behavior, 5. Permitted implementation files, 6. Acceptance criteria, 7. Test plan (+5 more)
 
-### Community 90 - "DEPLOYMENT AND DATABASE"
-Cohesion: 0.17
-Nodes (12): DEPLOYMENT AND DATABASE, P0-01 — Live migration runner is a false-success implementation, P0-02 — No PostgreSQL driver or executable migration service is present, P0-03 — Self-service profile creation is rejected by the database, P0-06 — Match-case creation sends human reference codes to UUID columns, P0-08 — Controlled disclosure grants are not persisted or redeemable, P0-09 — Sharing modal can fabricate a Nadeem session and has an authorization fallback, P0-11 — Customer correction request path cannot pass real authorization (+4 more)
-
 ### Community 91 - "public.migration_staged_records"
 Cohesion: 0.23
 Nodes (13): idx_audit_events_created_at, idx_audit_events_target, public.audit_events, idx_migration_batches_created_at, idx_migration_batches_status, idx_migration_records_batch_id, idx_migration_records_conflict, idx_migration_records_status (+5 more)
@@ -535,10 +507,6 @@ Nodes (9): BACKEND_ROOT, __dirname, ENV_CFG, ENV_PATH, __filename, MIGRATION_PAT
 ### Community 93 - "6. Additional architecture and product gaps"
 Cohesion: 0.22
 Nodes (9): 6. Additional architecture and product gaps, P2-01 — No first-party Edge Function/API implementation was found, P2-02 — Regional land conventions are not passed into all calculations, P2-03 — Contact form and operational contact details need final wiring, P2-04 — Unused/legacy application artifacts create ambiguity, P2-05 — No automated retention/purge scheduler is present, P2-06 — No reminder delivery integration is present, P2-07 — Staff MFA and recovery policy remains unresolved (+1 more)
-
-### Community 95 - "PROFILE DATA AND REPOSITORY MAPPING"
-Cohesion: 0.12
-Nodes (17): T-021 — Database schema completion and typed persistence repositories, P1-08 — Profile wizard still manufactures candidate facts, P1-09 — DTO fallback still fabricates a property object, P1-10 — Nested database DTOs are not mapped from snake_case to camelCase, P1-11 — Preferences persistence is incomplete and has a type mismatch, P1-12 — Sibling and property persistence is lossy, P1-13 — Profile create is not transactional, P1-14 — Generated profile reference codes can collide (+9 more)
 
 ### Community 96 - "2. Required evidence checklist"
 Cohesion: 0.20
@@ -553,8 +521,8 @@ Cohesion: 0.29
 Nodes (6): buildCommand, framework, headers, outputDirectory, rewrites, $schema
 
 ### Community 99 - "config.ts"
-Cohesion: 0.24
-Nodes (12): T-020 — Refactor Workstream W1: Configuration schema, production demo-mode rejection & distinct service health, P1-02 — Staging can silently fall back to demo mode, BackendHealthStatus, ClientConfig, ConfigValidationResult, getBackendHealthStatus(), resetClientConfigForTesting(), ServiceComponentHealth (+4 more)
+Cohesion: 0.26
+Nodes (11): T-020 — Refactor Workstream W1: Configuration schema, production demo-mode rejection & distinct service health, BackendHealthStatus, ClientConfig, ConfigValidationResult, getBackendHealthStatus(), resetClientConfigForTesting(), ServiceComponentHealth, setClientConfigForTesting() (+3 more)
 
 ### Community 100 - "14. Production Infrastructure, Environment Separation & Preflight (`T-050`)"
 Cohesion: 0.29
@@ -570,59 +538,35 @@ Nodes (6): MATCHING AND DISCLOSURE, P1-20 — Approval can be recorded when no e
 
 ### Community 103 - "auth.test.ts"
 Cohesion: 0.22
-Nodes (10): T-019 — Module 01 / Workstream W0: Supabase Auth integration, trusted role mapping & C-01 completion, P0-16 — Suspended/pending user account status is not enforced during authentication, fetchUserTrustedRole(), initAuth(), mapDatabaseRoleToAppRole(), validateSession(), resetSupabaseClientForTesting(), setSupabaseClientForTesting() (+2 more)
-
-### Community 104 - ".create"
-Cohesion: 0.54
-Nodes (7): T-045 — Remove hardcoded matchmaker identity and enforce UUID assignment (GMB-PROF-02), P0-04 — Consent schema contradicts the profile write path and defaults, GMB-PROF-02 — Matchmaker identity has hardcoded and non-UUID fallback values, 2026-11-13, generateReferenceCode(), isCanonicalUuid(), profileDTOToRow()
+Nodes (10): P0-16 — Suspended/pending user account status is not enforced during authentication, fetchUserTrustedRole(), initAuth(), mapDatabaseRoleToAppRole(), subscribeToAuthChanges(), validateSession(), resetSupabaseClientForTesting(), setSupabaseClientForTesting() (+2 more)
 
 ### Community 105 - "public.match_cases"
 Cohesion: 0.13
 Nodes (15): idx_match_cases_profiles, idx_match_cases_status, idx_match_decisions_case, idx_match_evaluations_case, public.match_cases, public.match_decisions, public.match_evaluations, public.get_or_create_match_case() (+7 more)
 
-### Community 107 - "17. Legacy WhatsApp & Phone-Gallery Migration Pilot & Operator Guide (`T-052`)"
-Cohesion: 0.40
-Nodes (4): 17. Legacy WhatsApp & Phone-Gallery Migration Pilot & Operator Guide (`T-052`), 1. Live Staging Synthetic Pilot Verification (`backend/tests/t052_migration_pilot.test.js`), 2. Safe Operator Guide for Real WhatsApp & Phone-Gallery Batches, 3. Owner Blocker for Live Real-Data Batch
-
 ### Community 108 - "AUTHENTICATION AND CONFIGURATION"
-Cohesion: 0.29
-Nodes (7): AUTHENTICATION AND CONFIGURATION, P1-01 — Auth state callback performs awaited Supabase calls, P1-03 — Unknown environment labels silently become development, P1-04 — Non-local HTTP Supabase URLs are accepted, P1-05 — Health status overstates actual service availability, P1-06 — CI secret scan is too narrow, P1-07 — Default Supabase auth persistence uses browser local storage
+Cohesion: 0.25
+Nodes (8): AUTHENTICATION AND CONFIGURATION, P1-01 — Auth state callback performs awaited Supabase calls, P1-02 — Staging can silently fall back to demo mode, P1-03 — Unknown environment labels silently become development, P1-04 — Non-local HTTP Supabase URLs are accepted, P1-05 — Health status overstates actual service availability, P1-06 — CI secret scan is too narrow, P1-07 — Default Supabase auth persistence uses browser local storage
 
 ### Community 110 - "security_role_matrix.test.js"
 Cohesion: 0.33
 Nodes (4): adminSession, customerSession, nadeemSession, suspendedCustomerSession
-
-### Community 111 - "Tasks"
-Cohesion: 0.12
-Nodes (16): T-001 — Inventory frontend domain contracts for backend mapping, T-002 — Prepare minimum owner decision sheet, T-003 — Establish backend tooling without production connections, T-004 — First approved database migration and access-control baseline, T-005 — Typed backend client/configuration boundary, T-006 — Authentication and session integration, T-013 — Security, scale, backup and release review, T-014 — Staging deployment automation, live Supabase migration script, and production smoke-test harness (+8 more)
 
 ### Community 112 - "FollowUpItem"
 Cohesion: 0.23
 Nodes (7): FollowUpsViewProps, UseCRMResult, DetailedFollowUpItem, FollowUpRemindersSummary, crmRepository, ICRMRepository, FollowUpItem
 
 ### Community 113 - "Manual Owner Actions — Items Antigravity Cannot Reliably Complete Alone"
-Cohesion: 0.29
-Nodes (7): 1. Provider accounts, billing and production credentials, 2. Legal and customer-facing trust, 3. Physical and business acceptance, 4. Legacy WhatsApp and phone-gallery migration, 5. Final release authority, 6. Antigravity instructions for manual blockers, Manual Owner Actions — Items Antigravity Cannot Reliably Complete Alone
-
-### Community 114 - "resolveCandidatePhotoUrl"
-Cohesion: 0.11
-Nodes (17): T-034 — Real private Storage, Storage RLS, consent withdrawal, server-side share issue/redeem/revoke and privacy erasure, GMB-STOR-01 — Private Storage policies are not reproducibly established by repository migrations, 2026-11-30 — T-044 (GMB-STOR-01) — DONE: Complete live authenticated Storage HTTP verification & purge-order fix, SecurePhotoViewer(), verifyAndLoad(), AuthorizedDisclosureSnapshot, persistShareGrantAsync(), redeemShareGrantAsync() (+9 more)
-
-### Community 116 - "validate-migrations.js"
-Cohesion: 0.35
-Nodes (10): analyzeMigrationSql(), classifyTxStatement(), detectDestructiveStatements(), __dirname, __filename, MIGRATIONS_DIR, prepareMigrationSqlForTransaction(), runCli() (+2 more)
+Cohesion: 0.08
+Nodes (17): 15. End-to-End Business Workflows, Partner Finance & Owner Acceptance (`T-051`), 1. Live Staging Automated E2E Verification (`backend/tests/t051_workflows_and_finance.test.js`), 2. Owner-Witnessed Acceptance Scenarios (For Nadeem Review), 16. Android, Bilingual & Accessibility Acceptance (`T-053`), 1. Real Headless Chrome Mobile Viewport & Accessibility Verification (`npm --prefix frontend run verify:a11y`), 2. Physical Android Device Acceptance Script (Owner Action — `09-MANUAL-OWNER-ACTIONS.md` §3.1), 17. Legacy WhatsApp & Phone-Gallery Migration Pilot & Operator Guide (`T-052`), 1. Live Staging Synthetic Pilot Verification (`backend/tests/t052_migration_pilot.test.js`) (+9 more)
 
 ### Community 118 - "Gulistan Marriage Bureau — Static Project Rules"
-Cohesion: 0.17
+Cohesion: 0.15
 Nodes (10): Deprecated — Antigravity Master Implementation Prompt, 1. Authority and ownership, 2. Truthfulness and customer data, 3. Privacy and security, 4. Business authority and AI, 5. Engineering boundaries, 6. Mandatory task workflow, 7. Status vocabulary (+2 more)
 
-### Community 119 - "validateProfileInput"
-Cohesion: 0.19
-Nodes (14): T-007 — Profile create/read/update and review lifecycle, T-015 — Sibling profiles and structured property holdings integration, 4.2 Profile registration and review, Customer registration, DTO and Database Row Separation (T-007), Review transitions (Approved & Implemented in T-007), Sibling and Property Validation (Approved & Implemented in T-015 / OPEN-011), Staff-created profile (+6 more)
-
 ### Community 120 - "Public-production completion programme (owner-approved 2026-12-06)"
-Cohesion: 0.20
-Nodes (10): Public-production completion programme (owner-approved 2026-12-06), T-047 — Repair GitHub Actions CI and prove a green run, T-048 — Benchmark 100,000+ active synthetic profiles in PostgreSQL, T-050 — Prepare and verify production infrastructure/configuration, T-051 — Verify end-to-end business workflows and partner finance, T-052 — Execute a consented staged legacy-data migration pilot, T-053 — Complete real Android, bilingual and accessibility acceptance, T-054 — Configure and test monitoring, alert delivery and incident response (+2 more)
+Cohesion: 0.25
+Nodes (8): Public-production completion programme (owner-approved 2026-12-06), T-047 — Repair GitHub Actions CI and prove a green run, T-050 — Prepare and verify production infrastructure/configuration, T-051 — Verify end-to-end business workflows and partner finance, T-052 — Execute a consented staged legacy-data migration pilot, T-053 — Complete real Android, bilingual and accessibility acceptance, T-055 — Independent security and release audit, T-056 — Deploy production and launch public entry points
 
 ### Community 121 - "Module 01 — Supabase Auth Integration Specification"
 Cohesion: 0.20
@@ -632,45 +576,21 @@ Nodes (9): 1. Approved decision, 2. Pre-existing C-01 work, 3. Technical integra
 Cohesion: 0.46
 Nodes (6): checkDuplicateProfile(), DuplicateDetectionResult, DuplicateMatchReason, DuplicateReviewCandidate, normalizePersonName(), normalizePhoneNumber()
 
-### Community 123 - "17. Design Theme Review & Visual Invariants"
-Cohesion: 0.22
-Nodes (9): 17. Design Theme Review & Visual Invariants, 1. Executive Summary & Review Invariant, 2. Design Theme Specifications, 3. Implementation Token Strategy (Zero-Disruption Migration), 4. Android-First & Accessibility Guarantees, 5. Automated Device Matrix & RTL Verification Evidence (OPS-12), Theme 1: Gulistan Heritage (Active Baseline), Theme 2: Modern Trust (Alternative Corporate Palette) (+1 more)
-
 ### Community 124 - "repositories.test.ts"
 Cohesion: 0.25
-Nodes (6): matchmakerRepository, photoRepository, shareGrantRepository, adminSession, customerSession, staffSession
+Nodes (6): financeRepository, photoRepository, shareGrantRepository, adminSession, customerSession, staffSession
 
 ### Community 125 - "PHOTOS, CONSENT AND SHARING"
-Cohesion: 0.33
-Nodes (6): 4. Confirmed P1 functional and data-integrity issues, P1-25 — No Storage object policies are defined in the migrations, P1-26 — Photo display maps a storage path to an image URL, P1-27 — Share grant schema does not store the claimed fixed snapshot/match binding, P1-29 — Bureau office contact is an explicit placeholder, PHOTOS, CONSENT AND SHARING
-
-### Community 127 - "15. End-to-End Business Workflows, Partner Finance & Owner Acceptance (`T-051`)"
-Cohesion: 0.50
-Nodes (3): 15. End-to-End Business Workflows, Partner Finance & Owner Acceptance (`T-051`), 1. Live Staging Automated E2E Verification (`backend/tests/t051_workflows_and_finance.test.js`), 2. Owner-Witnessed Acceptance Scenarios (For Nadeem Review)
-
-### Community 128 - "16. Android, Bilingual & Accessibility Acceptance (`T-053`)"
-Cohesion: 0.50
-Nodes (3): 16. Android, Bilingual & Accessibility Acceptance (`T-053`), 1. Real Headless Chrome Mobile Viewport & Accessibility Verification (`npm --prefix frontend run verify:a11y`), 2. Physical Android Device Acceptance Script (Owner Action — `09-MANUAL-OWNER-ACTIONS.md` §3.1)
+Cohesion: 0.40
+Nodes (5): P1-25 — No Storage object policies are defined in the migrations, P1-26 — Photo display maps a storage path to an image URL, P1-27 — Share grant schema does not store the claimed fixed snapshot/match binding, P1-29 — Bureau office contact is an explicit placeholder, PHOTOS, CONSENT AND SHARING
 
 ### Community 129 - "Gulistan Marriage Bureau — Refactoring Programme"
 Cohesion: 0.29
 Nodes (7): Canonical Antigravity entry point, Current owner approval and launch sequence (2026-12-06), Evidence and completion, Governing sources, Gulistan Marriage Bureau — Refactoring Programme, Non-negotiable invariants, Start here
 
-### Community 130 - "financial_ledger.test.js"
-Cohesion: 0.33
-Nodes (5): __dirname, __filename, FINANCE_CODE_PATH, MIGRATION_00002_PATH, OPEN_DECISIONS_PATH
-
-### Community 131 - "followups_crm.test.js"
-Cohesion: 0.33
-Nodes (5): __dirname, __filename, FOLLOWUPS_CODE_PATH, MIGRATION_PATH, OPEN_DECISIONS_PATH
-
 ### Community 132 - "useSettings.ts"
 Cohesion: 0.47
 Nodes (5): useSettings(), UseSettingsResult, AppSettings, RegionalLandConventions, settingsRepository
-
-### Community 133 - "AI Agent Task Queue — Gulistan Marriage Bureau"
-Cohesion: 0.50
-Nodes (4): AI Agent Task Queue — Gulistan Marriage Bureau, Execution protocol, Status meanings, Task history
 
 ## Knowledge Gaps
 - **10 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
@@ -678,17 +598,17 @@ Nodes (4): AI Agent Task Queue — Gulistan Marriage Bureau, Execution protocol,
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `AuthSession` connect `AuthSession` to `NadeemDashboard.tsx`, `Language`, `auth.ts`, `useSettings.ts`, `disclosure.ts`, `ref_node_assert`, `lib/finance.ts`, `Backend Tests & QA Verification`, `getClientConfig`, `Tasks`, `useFinance.ts`, `ProfileRepositoryImpl`, `App.tsx`, `.record`, `profiles.ts`, `photos.ts`, `App.original.tsx`, `types/index.ts`, `repositories.ts`, `migration.ts`, `canAccessRole`, `auth.test.ts`, `.create`, `FollowUpItem`, `resolveCandidatePhotoUrl`, `repositories.test.ts`?**
-  _High betweenness centrality (0.060) - this node is a cross-community bridge._
+- **Why does `AuthSession` connect `AuthSession` to `ProfileRecord`, `auth.ts`, `useSettings.ts`, `disclosure.ts`, `lib/finance.ts`, `Backend Tests & QA Verification`, `getClientConfig`, `Tasks`, `FinanceRepositoryImpl`, `ProfileRepositoryImpl`, `App.tsx`, `.record`, `profiles.ts`, `photos.ts`, `types/index.ts`, `repositories.ts`, `migration.ts`, `canAccessRole`, `auth.test.ts`, `FollowUpItem`, `repositories.test.ts`?**
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
 - **Are the 3 inferred relationships involving `AuthSession` (e.g. with `T-042 — Prevent audit-event actor-role forgery (GMB-SEC-02)` and `4.13 Trusted Audit Event Logging & Append-Only Protection (T-042)`) actually correct?**
   _`AuthSession` has 3 INFERRED edges - model-reasoned connections that need verification._
-- **Should `t044_storage_policies.test.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.09523809523809523 - nodes in this community are weakly interconnected._
-- **Why does `getClientConfig()` connect `getClientConfig` to `NadeemDashboard.tsx`, `ProfileRepositoryImpl`, `config.ts`, `App.tsx`, `disclosure.ts`, `repositories.ts`, `.create`, `migration.ts`, `.record`, `canAccessRole`, `AuthSession`, `profiles.ts`, `Navbar.tsx`, `resolveCandidatePhotoUrl`, `validateProfileInput`, `photos.ts`, `useFinance.ts`, `ControlledSharingModal.tsx`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+- **Should `t046_internal_notes.test.js` be split into smaller, more focused modules?**
+  _Cohesion score 0.050505050505050504 - nodes in this community are weakly interconnected._
+- **Why does `Current source-audit remediation tasks (2026-11-29)` connect `.record` to `refactor/README.md`, `profiles.ts`?**
+  _High betweenness centrality (0.063) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `ProfileRecord` (e.g. with `T-007 — Profile create/read/update and review lifecycle` and `T-033 — Profile repository UUID mapping, complete nested DTO mapping, transactional create/update, customer self-service and assisted ownership`) actually correct?**
   _`ProfileRecord` has 5 INFERRED edges - model-reasoned connections that need verification._
 - **Should `disclosure.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.1168091168091168 - nodes in this community are weakly interconnected._
-- **Why does `Tasks` connect `Tasks` to `auth.ts`, `AI Agent Task Queue — Gulistan Marriage Bureau`, `disclosure.ts`, `lib/finance.ts`, `Backend Tests & QA Verification`, `deploy-migrations.js`, `getClientConfig`, `Tasks`, `useFinance.ts`, `ProfileRepositoryImpl`, `App.tsx`, `capacity-benchmark.js`, `photos.ts`, `e2e_scenarios.test.ts`, `migration.ts`, `AuthSession`, `PROFILE DATA AND REPOSITORY MAPPING`, `config.ts`, `auth.test.ts`, `resolveCandidatePhotoUrl`, `validateProfileInput`?**
-  _High betweenness centrality (0.026) - this node is a cross-community bridge._
+  _Cohesion score 0.11375661375661375 - nodes in this community are weakly interconnected._
+- **Why does `Tasks` connect `Tasks` to `e2e_scenarios.test.ts`, `ProfileRepositoryImpl`, `config.ts`, `auth.ts`, `disclosure.ts`, `App.tsx`, `lib/finance.ts`, `capacity-benchmark.js`, `Backend Tests & QA Verification`, `migration.ts`, `repositories.ts`, `AuthSession`, `profiles.ts`, `deploy-migrations.js`, `getClientConfig`, `3. Detailed Domain Model Inventory`, `photos.ts`, `FinanceRepositoryImpl`?**
+  _High betweenness centrality (0.051) - this node is a cross-community bridge._

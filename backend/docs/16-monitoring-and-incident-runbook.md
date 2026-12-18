@@ -105,3 +105,18 @@ The health endpoint distinctly evaluates 5 separate infrastructure subsystems:
 3. **Verify Profiles Restricted:** Confirm all imported records from the batch transition to `restricted` status and are removed from search matching pools.
 4. **Verify Ledger / Audit Entries:** Audit log records `migration_batch_rolled_back` with actor, timestamp, and justification.
 5. **Reconcile Batch:** Run `reconcileMigrationBatch` to confirm 100% accounted rows.
+
+---
+
+## 4. `T-054` Live Telemetry, Alert Scrubbing & Tabletop Exercise Addendum (2026-12-18)
+
+### 4.1 Live Production Telemetry & Log Scrubbing (`backend/scripts/monitoring-check.js`)
+- **Live Production Health (`runHealthTelemetry`):** Verified `appHttps` (`HTTP 200`, `976 ms`), `database` (`21/21` migrations applied, `8` active connections), and `storage` (`candidate-photos`, `public: false`, `HTTP 200`).
+- **Privacy-Safe Log Scrubbing (`sanitizeTelemetryPayload`):** Verified by `backend/tests/t054_monitoring_and_alerts.test.js` (`3/3` PASS) that phone numbers, emails, signed URLs (`/storage/v1/object/sign/...`), connection strings, tokens, and message bodies are redacted to `[REDACTED]` before logging or webhook dispatch.
+- **Alert Delivery Gate (`dispatchAlert`):** Verified sanitized JSON webhook delivery against an ephemeral HTTP listener and fail-closed rejection (`MISSING_ALERT_WEBHOOK_URL`) when `ALERT_WEBHOOK_URL` is unconfigured.
+
+### 4.2 Tabletop Exercise Outcomes (2026-12-18)
+- **Exercise 1 — Compromised Service-Role Key (Runbook 1):** Confirmed key-rotation path in Supabase Project Settings -> API, `audit_events` forensic window query, and `production-preflight.js` + `smoke-test.js` re-verification. *Outcome: Pass; incident owner = System Admin.*
+- **Exercise 2 — Suspected Photo Leak / Uncertified Grant (Runbook 2):** Verified `revoke_share_grant` RPC + `candidate_consents` withdrawal + private Storage object purge (`T-044` & `T-051` live tests). *Outcome: Pass; incident owner = Nadeem Ahmed (Lead Matchmaker).*
+- **Exercise 3 — Database & Media Restore (Runbook 3):** Referenced actual `T-049` isolated restore drill (`RPO = 0 s`, `RTO = 33.61 s`, `21/21` migration checksums, `0` resurrected withdrawn photos). *Outcome: Pass.*
+- **Pending Owner Action (Criterion 1):** Configure an owner-controlled `ALERT_WEBHOOK_URL` (e.g., Discord/Slack/PagerDuty/email webhook) in GitHub/hosting secrets (`09-MANUAL-OWNER-ACTIONS.md` §1.6) to enable live external paging.

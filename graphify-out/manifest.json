@@ -24,9 +24,9 @@
     "semantic_hash": "8a835785f51cd5f3479cd7d888f6d260"
   },
   "backend/package.json": {
-    "mtime": 1796572887.2090685,
-    "seen": 1796573040.061214,
-    "ast_hash": "3dcd6f86711e6f34021f9f4847f75353",
+    "mtime": 1797551976.73807,
+    "seen": 1797552274.889169,
+    "ast_hash": "8eceb78e6f6109c8f594a7dfdff77078",
     "semantic_hash": ""
   },
   "backend/scripts/capacity-benchmark.js": {
@@ -498,9 +498,9 @@
     "semantic_hash": ""
   },
   "BIBLE/CHANGELOG.md": {
-    "mtime": 1797549508.5754488,
-    "seen": 1797549535.6866927,
-    "ast_hash": "c40d420615667d658bf1a20edabdc276",
+    "mtime": 1797552038.0797389,
+    "seen": 1797552274.889169,
+    "ast_hash": "a4a79f0f79cc206817f7a22cdb2430af",
     "semantic_hash": ""
   },
   "BIBLE/DECISION-REGISTER.md": {
@@ -552,9 +552,9 @@
     "semantic_hash": ""
   },
   "backend/AGENT_TASK_QUEUE.md": {
-    "mtime": 1797549507.9848309,
-    "seen": 1797549535.6866927,
-    "ast_hash": "1206be87c2b46005744c9a5fda70d318",
+    "mtime": 1797552037.3627403,
+    "seen": 1797552274.890178,
+    "ast_hash": "e9bfa3750488377b989cb1c0015af10d",
     "semantic_hash": ""
   },
   "backend/README.md": {
@@ -828,9 +828,9 @@
     "semantic_hash": ""
   },
   "backend/docs/16-monitoring-and-incident-runbook.md": {
-    "mtime": 1795269635.3566508,
-    "seen": 1795271288.7884326,
-    "ast_hash": "2a96fc97a59ade7f78b945bf975b1d31",
+    "mtime": 1797552036.599966,
+    "seen": 1797552274.890178,
+    "ast_hash": "db245ccf47626cf259a29b0d275c3b65",
     "semantic_hash": ""
   },
   "backend/docs/17-design-theme-review.md": {
@@ -1173,6 +1173,18 @@
     "mtime": 1796574863.7582066,
     "seen": 1796575046.4194305,
     "ast_hash": "20c3c630659f794804239232dd3e9f5c",
+    "semantic_hash": ""
+  },
+  "backend/scripts/monitoring-check.js": {
+    "mtime": 1797552021.4377732,
+    "seen": 1797552274.889169,
+    "ast_hash": "852811c95d137a7d76f9a81c7b941587",
+    "semantic_hash": ""
+  },
+  "backend/tests/t054_monitoring_and_alerts.test.js": {
+    "mtime": 1797551976.1231785,
+    "seen": 1797552274.889169,
+    "ast_hash": "f98f1ad2f3ac0bc5d4169aa41a8c2ce9",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

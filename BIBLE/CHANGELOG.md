@@ -1,5 +1,10 @@
 # Project Changelog
 
+## 2026-12-18 — T-054: Privacy-safe monitoring, live production telemetry, and tabletop incident exercises (`BLOCKED` on owner `ALERT_WEBHOOK_URL`)
+- **Monitoring & Alerting (`backend/scripts/monitoring-check.js`, `backend/tests/t054_monitoring_and_alerts.test.js`, `backend/docs/16-monitoring-and-incident-runbook.md`):**
+  - Implemented `sanitizeTelemetryPayload` (redacts phones, emails, signed URLs, secrets, and message bodies), `dispatchAlert` (fail-closed without `ALERT_WEBHOOK_URL`), and `runHealthTelemetry` (`npm --prefix backend run monitor:check`).
+  - Verified `3/3` tests PASS including live production telemetry (`appHttps: 200`, `migrationsApplied: 21`, `bucketPrivate: true`), recorded 3 tabletop incident exercises in `16-monitoring-and-incident-runbook.md`, and marked `T-054` `BLOCKED` on owner-configured `ALERT_WEBHOOK_URL` per `09-MANUAL-OWNER-ACTIONS.md` §1.6.
+
 ## 2026-12-18 — T-050 (`DONE`): Live production infrastructure, 21/21 migrations, private Storage, and HTTPS verified (\$0 free tier)
 - **Live Production Verification (`backend/docs/14-production-infrastructure-and-preflight.md`, `.gitignore`):**
   - Verified `.gitignore` excludes `backend/.env.production.local` with zero `.env` files tracked in Git.

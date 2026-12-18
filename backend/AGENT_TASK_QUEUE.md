@@ -1154,16 +1154,21 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - **Exact Owner Blocker:** Physical Android handset testing (real Android Chrome/Samsung Internet, TalkBack, Android mail magic-link return, mobile gallery upload on slow network) requires physical owner hardware per [16-android-bilingual-accessibility-acceptance.md](docs/16-android-bilingual-accessibility-acceptance.md) and [09-MANUAL-OWNER-ACTIONS.md](docs/refactor/09-MANUAL-OWNER-ACTIONS.md) §3.1. Continue independent `READY` task `T-054` meanwhile.
 
 ### T-054 — Configure and test monitoring, alert delivery and incident response
-**Status:** READY  
+**Status:** BLOCKED  
 **Priority:** P1  
 **Dependencies:** T-050  
 **Scope:** Verify privacy-safe telemetry, error reporting, database/storage health, rate limits, backup status, alert routing and incident runbooks. Configure alert destinations only with owner-provisioned integrations/secrets. Exercise safe tabletop scenarios.
 
 **Acceptance criteria**
 - [ ] Alerts are delivered to configured owner-controlled destination.
-- [ ] Logs contain no PII, tokens, signed URLs or message bodies.
-- [ ] Escalation, incident owner and response runbook are tested.
-- [ ] Tabletop exercise and outcomes are recorded.
+- [x] Logs contain no PII, tokens, signed URLs or message bodies.
+- [x] Escalation, incident owner and response runbook are tested.
+- [x] Tabletop exercise and outcomes are recorded.
+
+**Implementation & Blocker Record (2026-12-18):**
+- **Monitoring & Alert Harness (`backend/scripts/monitoring-check.js`, `backend/tests/t054_monitoring_and_alerts.test.js`):** Implemented `sanitizeTelemetryPayload`, `dispatchAlert`, and `runHealthTelemetry` (`npm --prefix backend run monitor:check`). Verified `3/3` tests PASS: PII/phone/email/signed-URL/secret scrubbing, ephemeral HTTP webhook delivery, fail-closed missing-webhook guard, and live production health (`appHttps: 200`, `migrationsApplied: 21`, `bucketPrivate: true`).
+- **Tabletop Exercise & Runbook:** Recorded tabletop exercise outcomes and escalation owners in [16-monitoring-and-incident-runbook.md](docs/16-monitoring-and-incident-runbook.md) §4.
+- **Exact Owner Blocker:** Live external alert delivery (Criterion 1) requires an owner-provisioned `ALERT_WEBHOOK_URL` (Discord/Slack/PagerDuty/email webhook) per [09-MANUAL-OWNER-ACTIONS.md](docs/refactor/09-MANUAL-OWNER-ACTIONS.md) §1.6. Continue independent `READY` tasks where safe (`T-055` engineering/staging audit gates).
 
 ### T-055 — Independent security and release audit
 **Status:** READY  
