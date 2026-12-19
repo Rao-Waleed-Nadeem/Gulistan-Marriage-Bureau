@@ -1,16 +1,24 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { ProfileRecord, SiblingRecord, Language, MaritalStatus, Gender } from '../../types';
 import { translations } from '../../i18n/translations';
 import { convertMarlaToKanal } from '../../utils/units';
 import { AuthSession } from '../../lib/auth';
 import { getClientConfig } from '../../lib/config';
-import { generateReferenceCode, isCanonicalUuid } from '../../lib/profiles';
+import {
+  generateReferenceCode,
+  isCanonicalUuid,
+  toTitleCaseInput,
+  formatFixedHeight,
+  parseFixedHeightParts,
+} from '../../lib/profiles';
+import { validatePhotoFile, ALLOWED_MIME_TYPES } from '../../lib/photos';
 import { 
   User, 
   Briefcase, 
   Users, 
   Home, 
   Camera, 
+  Upload,
   Heart, 
   CheckCircle, 
   Plus, 
@@ -25,7 +33,7 @@ import {
 interface ProfileWizardProps {
   language: Language;
   session?: AuthSession | null;
-  onSaveProfile: (profile: ProfileRecord) => void;
+  onSaveProfile: (profile: ProfileRecord, photoFile?: File) => void;
   onCancel: () => void;
 }
 
@@ -38,6 +46,10 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   const t = translations[language];
   const [currentStep, setCurrentStep] = useState(1);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [selectedPhotoFile, setSelectedPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const devicePhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Form State (Blank/Unknown defaults per PROF-02 & P1-08: never fabricate facts or consent)
   const [formData, setFormData] = useState<Partial<ProfileRecord>>({
@@ -151,7 +163,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
     setValidationError(null);
     if (step === 1) {
       if (!formData.fullName || formData.fullName.trim().length < 2) {
-        setValidationError(language === 'ur' ? 'براہ کرم امیدوار کا پورا نام درج فرمائیں۔' : 'Please provide full name.');
+        setValidationError(language === 'ur' ? 'براہ کرم امیدوار کا پورا نام درج فرمائیں (کم از کم ۲ حروف)۔' : 'Please provide full name (at least 2 characters).');
         return false;
       }
       if (!formData.gender) {
@@ -162,17 +174,72 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         setValidationError(language === 'ur' ? 'براہ کرم موزوں عمر درج فرمائیں (۱۸ سے ۱۰۰ سال)۔' : 'Please provide a valid age between 18 and 100.');
         return false;
       }
+      const heightParts = parseFixedHeightParts(formData.height);
+      if (heightParts.feet === '' || heightParts.inches === '') {
+        setValidationError(language === 'ur' ? 'براہ کرم قد کے لیے فٹ اور انچ دونوں منتخب فرمائیں۔' : 'Please select both fixed feet and inches for height.');
+        return false;
+      }
       if (!formData.maritalStatus) {
         setValidationError(language === 'ur' ? 'براہ کرم ازدواجی حیثیت منتخب فرمائیں۔' : 'Please select marital status.');
         return false;
       }
+      if (!formData.caste || formData.caste.trim().length < 2) {
+        setValidationError(language === 'ur' ? 'براہ کرم ذات / برادری کا اندراج فرمائیں۔' : 'Please provide caste / lineage.');
+        return false;
+      }
+      if (!formData.currentCity || formData.currentCity.trim().length < 2) {
+        setValidationError(language === 'ur' ? 'براہ کرم موجودہ شہر کا اندراج فرمائیں۔' : 'Please provide current city.');
+        return false;
+      }
     } else if (step === 2) {
-      if (!formData.education || !formData.occupation) {
-        setValidationError(language === 'ur' ? 'براہ کرم تعلیم اور موجودہ پیشے کا اندراج فرمائیں۔' : 'Please enter education and occupation.');
+      if (!formData.education || formData.education.trim().length < 2) {
+        setValidationError(language === 'ur' ? 'براہ کرم تعلیم کا اندراج فرمائیں۔' : 'Please enter education level / degree.');
+        return false;
+      }
+      if (!formData.educationField || formData.educationField.trim().length < 2) {
+        setValidationError(language === 'ur' ? 'براہ کرم تعلیمی شعبہ درج فرمائیں۔' : 'Please enter education field / specialization.');
+        return false;
+      }
+      if (!formData.occupation || formData.occupation.trim().length < 2) {
+        setValidationError(language === 'ur' ? 'براہ کرم موجودہ پیشہ درج فرمائیں۔' : 'Please enter occupation.');
+        return false;
+      }
+      if (!formData.jobTitle || formData.jobTitle.trim().length < 2) {
+        setValidationError(language === 'ur' ? 'براہ کرم عہدہ / ملازمت کا عنوان درج فرمائیں۔' : 'Please enter job title.');
+        return false;
+      }
+      if (formData.monthlyIncomePKR !== undefined && (isNaN(formData.monthlyIncomePKR) || formData.monthlyIncomePKR < 0)) {
+        setValidationError(language === 'ur' ? 'ماہانہ آمدنی صفر یا اس سے زیادہ ہونی چاہیے۔' : 'Monthly income must be 0 or greater.');
         return false;
       }
     }
     return true;
+  };
+
+  const handlePhotoSelection = (file: File | undefined) => {
+    if (!file) return;
+    setValidationError(null);
+    const check = validatePhotoFile({ name: file.name, size: file.size, type: file.type });
+    if (!check.valid) {
+      setValidationError(language === 'ur' ? check.error!.messageUrdu : check.error!.messageEn);
+      return;
+    }
+    if (photoPreviewUrl) {
+      URL.revokeObjectURL(photoPreviewUrl);
+    }
+    setSelectedPhotoFile(file);
+    setPhotoPreviewUrl(URL.createObjectURL(file));
+    setFormData((prev) => ({ ...prev, photoUrl: '' }));
+  };
+
+  const handleClearPhoto = () => {
+    if (photoPreviewUrl) {
+      URL.revokeObjectURL(photoPreviewUrl);
+    }
+    setSelectedPhotoFile(null);
+    setPhotoPreviewUrl(null);
+    if (devicePhotoInputRef.current) devicePhotoInputRef.current.value = '';
+    if (cameraPhotoInputRef.current) cameraPhotoInputRef.current.value = '';
   };
 
   const handleNext = () => {
@@ -263,7 +330,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         : undefined,
     };
 
-    onSaveProfile(finalProfile);
+    onSaveProfile(finalProfile, selectedPhotoFile || undefined);
   };
 
   const stepsList = [
@@ -381,7 +448,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.fullName}
-                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, fullName: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Fatima Tariq"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -394,7 +461,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.displayName}
-                  onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, displayName: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Dr. Fatima (Physician)"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -426,13 +493,53 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
 
               <div>
                 <label className="block font-semibold text-[#182848] mb-1">{t.height} *</label>
-                <input
-                  type="text"
-                  value={formData.height || ''}
-                  onChange={(e) => setFormData({ ...formData, height: e.target.value })}
-                  placeholder="e.g. 5'4&quot;"
-                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
-                />
+                {(() => {
+                  const heightParts = parseFixedHeightParts(formData.height);
+                  const currentFeet = heightParts.feet;
+                  const currentInches = heightParts.inches;
+                  return (
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        aria-label={language === 'ur' ? 'فٹ' : 'Height feet'}
+                        value={currentFeet}
+                        onChange={(e) => {
+                          const ft = e.target.value ? Number(e.target.value) : '';
+                          if (ft === '') {
+                            setFormData({ ...formData, height: '' });
+                          } else {
+                            const inc = currentInches === '' ? 0 : currentInches;
+                            setFormData({ ...formData, height: formatFixedHeight(ft, inc) });
+                          }
+                        }}
+                        className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none bg-white"
+                      >
+                        <option value="">{language === 'ur' ? '-- فٹ --' : '-- Feet --'}</option>
+                        {[4, 5, 6, 7].map((ft) => (
+                          <option key={ft} value={ft}>{ft} ft</option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label={language === 'ur' ? 'انچ' : 'Height inches'}
+                        value={currentInches}
+                        onChange={(e) => {
+                          const inc = e.target.value !== '' ? Number(e.target.value) : '';
+                          if (inc === '') {
+                            setFormData({ ...formData, height: '' });
+                          } else {
+                            const ft = currentFeet === '' ? 5 : currentFeet;
+                            setFormData({ ...formData, height: formatFixedHeight(ft, inc) });
+                          }
+                        }}
+                        className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none bg-white"
+                      >
+                        <option value="">{language === 'ur' ? '-- انچ --' : '-- Inches --'}</option>
+                        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((inc) => (
+                          <option key={inc} value={inc}>{inc} in</option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div>
@@ -455,7 +562,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.caste}
-                  onChange={(e) => setFormData({ ...formData, caste: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, caste: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Sheikh / Rajput / Arain / Syed"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -466,7 +573,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.aqeedah}
-                  onChange={(e) => setFormData({ ...formData, aqeedah: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, aqeedah: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Sunni / Hanafi"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -477,7 +584,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.currentCity}
-                  onChange={(e) => setFormData({ ...formData, currentCity: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, currentCity: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Lahore / Islamabad"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -488,7 +595,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.residenceArea}
-                  onChange={(e) => setFormData({ ...formData, residenceArea: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, residenceArea: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. DHA Phase 5 / Gulberg"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -510,18 +617,18 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.education}
-                  onChange={(e) => setFormData({ ...formData, education: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, education: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. MBBS / MS Computer Science / CA"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.educationField}</label>
+                <label className="block font-semibold text-[#182848] mb-1">{t.educationField} *</label>
                 <input
                   type="text"
                   value={formData.educationField}
-                  onChange={(e) => setFormData({ ...formData, educationField: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, educationField: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Medicine / Software Engineering"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -532,18 +639,18 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <input
                   type="text"
                   value={formData.occupation}
-                  onChange={(e) => setFormData({ ...formData, occupation: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, occupation: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Physician / Software Architect"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.jobTitle}</label>
+                <label className="block font-semibold text-[#182848] mb-1">{t.jobTitle} *</label>
                 <input
                   type="text"
                   value={formData.jobTitle}
-                  onChange={(e) => setFormData({ ...formData, jobTitle: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, jobTitle: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Senior Resident / Lead Consultant"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -937,16 +1044,74 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 </span>
               </label>
 
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">
-                  Candidate Safe Demonstration Photo URL
+              <div className="space-y-3">
+                <label className="block font-semibold text-[#182848]">
+                  {language === 'ur'
+                    ? 'امیدوار کی تصویر منتخب کریں (صرف JPEG, PNG, WEBP — زیادہ سے زیادہ 5 MB)'
+                    : 'Candidate Photograph (JPEG, PNG, or WEBP — max 5 MB)'}
                 </label>
+
                 <input
-                  type="text"
-                  value={formData.photoUrl}
-                  onChange={(e) => setFormData({ ...formData, photoUrl: e.target.value })}
-                  className="w-full rounded-xl border border-[#E7E2D8] p-2.5 text-xs bg-white"
+                  ref={devicePhotoInputRef}
+                  type="file"
+                  accept={ALLOWED_MIME_TYPES.join(',')}
+                  className="hidden"
+                  onChange={(e) => handlePhotoSelection(e.target.files?.[0])}
                 />
+                <input
+                  ref={cameraPhotoInputRef}
+                  type="file"
+                  accept={ALLOWED_MIME_TYPES.join(',')}
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => handlePhotoSelection(e.target.files?.[0])}
+                />
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => devicePhotoInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#182848]/25 bg-white hover:bg-[#F7F3EA] px-4 py-2.5 text-xs font-semibold text-[#182848] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-4 h-4 text-[#B69A62]" />
+                    <span>{language === 'ur' ? 'ڈیوائس سے تصویر منتخب کریں' : 'Select Image from Device'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => cameraPhotoInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#182848]/25 bg-white hover:bg-[#F7F3EA] px-4 py-2.5 text-xs font-semibold text-[#182848] transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4 text-[#B69A62]" />
+                    <span>{language === 'ur' ? 'کیمرہ استعمال کریں' : 'Use Camera'}</span>
+                  </button>
+                </div>
+
+                {selectedPhotoFile && photoPreviewUrl && (
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={photoPreviewUrl}
+                        alt={language === 'ur' ? 'منتخب تصویر کا پیش نظارہ' : 'Selected candidate photo preview'}
+                        className="h-14 w-14 rounded-lg object-cover border border-emerald-300 shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#182848] truncate">{selectedPhotoFile.name}</p>
+                        <p className="text-[11px] text-[#68716D]">
+                          {selectedPhotoFile.type} • {(selectedPhotoFile.size / 1024).toFixed(1)} KB
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleClearPhoto}
+                      className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{language === 'ur' ? 'ہٹائیں' : 'Remove'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

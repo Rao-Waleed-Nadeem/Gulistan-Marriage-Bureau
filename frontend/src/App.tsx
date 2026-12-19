@@ -28,7 +28,7 @@ import { AdminPortal } from './features/admin/AdminPortal';
 import { SecurePhotoViewer } from './features/redemption/SecurePhotoViewer';
 import { ScrollAnimationBackground } from './components/ui/ScrollAnimationBackground';
 import { getClientConfig } from './lib/config';
-import { matchRepository } from './lib/repositories';
+import { matchRepository, photoRepository } from './lib/repositories';
 import { 
   AuthSession, 
   getCurrentSession, 
@@ -277,7 +277,7 @@ export default function App() {
     updateUserPreferredLanguage(newLang);
   };
 
-  const handleSaveProfile = async (newProfile: ProfileRecord) => {
+  const handleSaveProfile = async (newProfile: ProfileRecord, photoFile?: File) => {
     // Validate domain invariants before persisting
     const validation = validateProfileInput(newProfile);
     if (!validation.valid) {
@@ -293,6 +293,18 @@ export default function App() {
     try {
       const created = await createProfile(enrichedProfile);
       const persistedRef = created.referenceCode || created.id;
+
+      if (photoFile && enrichedProfile.photoPermissionGranted) {
+        const uploadRes = await photoRepository.upload(
+          created.id,
+          { name: photoFile.name, size: photoFile.size, type: photoFile.type, data: photoFile },
+          true,
+          session
+        );
+        if (!uploadRes.success) {
+          console.warn('[Gulistan] Photo upload skipped/failed after profile save:', uploadRes.error);
+        }
+      }
       await recordAuditLog({
         actor: session.user?.email || session.user?.id || '',
         role: session.role,

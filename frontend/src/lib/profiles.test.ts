@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {
   parseHeightToInches,
   formatInchesToHeight,
+  formatFixedHeight,
+  parseFixedHeightParts,
+  toTitleCaseInput,
   generateReferenceCode,
   isCanonicalUuid,
   validateProfileInput,
@@ -532,5 +535,20 @@ test('isCanonicalUuid and profileDTOToRow reject non-UUID matchmaker labels and 
   assert.equal(rowWithUuid.assigned_matchmaker_id, validStaffUuid);
   assert.equal(rowWithUuid.reference_code, 'GLS-T450');
   assert.notEqual(rowWithUuid.assigned_matchmaker_id, rowWithUuid.reference_code);
+});
+
+test('toTitleCaseInput capitalizes after spaces while preserving acronyms and trailing space', () => {
+  assert.equal(toTitleCaseInput('muhammad ali khan'), 'Muhammad Ali Khan');
+  assert.equal(toTitleCaseInput('bs software engineering '), 'Bs Software Engineering ');
+  assert.equal(toTitleCaseInput('BS computer science'), 'BS Computer Science');
+  assert.equal(toTitleCaseInput('sheikh / arain'), 'Sheikh / Arain');
+  assert.equal(toTitleCaseInput(''), '');
+});
+
+test('formatFixedHeight and parseFixedHeightParts handle bounded feet (4-7) and inches (0-11)', () => {
+  assert.equal(formatFixedHeight(5, 6), `5'6"`);
+  assert.deepEqual(parseFixedHeightParts(`5'6"`), { feet: 5, inches: 6 });
+  assert.deepEqual(parseFixedHeightParts(''), { feet: '', inches: '' });
+  assert.deepEqual(parseFixedHeightParts(`9'2"`), { feet: '', inches: '' });
 });
 

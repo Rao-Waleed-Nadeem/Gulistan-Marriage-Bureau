@@ -197,6 +197,43 @@ export function formatInchesToHeight(inches: number): string {
 }
 
 /**
+ * Formats fixed feet (4-7) and inches (0-11) into canonical height display string.
+ */
+export function formatFixedHeight(feet: number, inches: number): string {
+  const safeFeet = Math.min(7, Math.max(4, Math.trunc(feet)));
+  const safeInches = Math.min(11, Math.max(0, Math.trunc(inches)));
+  return `${safeFeet}'${safeInches}"`;
+}
+
+/**
+ * Extracts fixed feet and inches parts from a stored height string (e.g. "5'6\"").
+ */
+export function parseFixedHeightParts(heightStr?: string): { feet: number | ''; inches: number | '' } {
+  if (!heightStr || !heightStr.trim()) {
+    return { feet: '', inches: '' };
+  }
+  const match = heightStr.trim().match(/^(\d+)'\s*(\d+)"?$/);
+  if (!match) {
+    return { feet: '', inches: '' };
+  }
+  const feet = parseInt(match[1], 10);
+  const inches = parseInt(match[2], 10);
+  if (feet < 4 || feet > 7 || inches < 0 || inches > 11) {
+    return { feet: '', inches: '' };
+  }
+  return { feet, inches };
+}
+
+/**
+ * Automatically capitalizes the first letter at the start and after each space
+ * while preserving trailing spaces and already-uppercase acronyms (e.g. BS, MBA).
+ */
+export function toTitleCaseInput(value: string): string {
+  if (typeof value !== 'string' || !value) return '';
+  return value.replace(/(^|\s)([a-z])/g, (_, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`);
+}
+
+/**
  * Collision-resistant candidate reference code generator (P1-14).
  * Generates a unique reference code e.g. "GLS-7K9M2P" with 36^6 entropy.
  */
