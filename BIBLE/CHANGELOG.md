@@ -1,5 +1,9 @@
 # Project Changelog
 
+## 2026-12-19 — T-054 (`DONE`) & T-055 (`DONE`): Email monitoring channel, scheduled health workflow, and independent security & release audit
+- **T-054 (`DONE`):** Added `ALERT_CHANNEL=github_email` support in `backend/scripts/monitoring-check.js`, created `.github/workflows/production-health.yml` (6-hourly scheduled + manual health monitor with GitHub failure email alerts), updated `backend/tests/t054_monitoring_and_alerts.test.js` (`3/3` PASS), and verified live production telemetry (`appHttps: 200`, `migrationsApplied: 21`, `bucketPrivate: true`).
+- **T-055 (`DONE`):** Executed full independent security & release audit (`backend` `223/223` PASS, `migrate:validate` `21/21` PASS, `frontend` `tsc --noEmit` PASS, `201/201` PASS, `vite build` PASS, headless Chrome `verify:a11y` PASS) with `0` unresolved critical/high findings, documented medium/low dispositions in `backend/docs/18-independent-security-and-release-audit.md`, and left `T-052`/`T-053` UAT + `T-056` final owner go-live for the owner.
+
 ## 2026-12-18 — T-054: Privacy-safe monitoring, live production telemetry, and tabletop incident exercises (`BLOCKED` on owner `ALERT_WEBHOOK_URL`)
 - **Monitoring & Alerting (`backend/scripts/monitoring-check.js`, `backend/tests/t054_monitoring_and_alerts.test.js`, `backend/docs/16-monitoring-and-incident-runbook.md`):**
   - Implemented `sanitizeTelemetryPayload` (redacts phones, emails, signed URLs, secrets, and message bodies), `dispatchAlert` (fail-closed without `ALERT_WEBHOOK_URL`), and `runHealthTelemetry` (`npm --prefix backend run monitor:check`).

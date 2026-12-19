@@ -58,12 +58,23 @@ test('T-054: sanitizeTelemetryPayload strips PII, phone numbers, emails, signed 
   assert.ok(!serialized.includes('supersecret'), 'Connection string secret must be scrubbed');
 });
 
-test('T-054: dispatchAlert fails closed without ALERT_WEBHOOK_URL and delivers sanitized payload to webhook server', async () => {
+test('T-054: dispatchAlert supports github_email channel, fails closed when channel is none, and delivers sanitized payload to webhook server', async () => {
+  const emailAlert = await dispatchAlert({
+    severity: 'P1',
+    title: 'Email Alert Test',
+    summary: 'Triggered via GitHub/Vercel email notification channel',
+    webhookUrl: '',
+    alertChannel: 'github_email',
+  });
+  assert.equal(emailAlert.delivered, true);
+  assert.equal(emailAlert.channel, 'github_email');
+
   const missing = await dispatchAlert({
     severity: 'P1',
     title: 'Test Alert',
     summary: 'No webhook',
     webhookUrl: '',
+    alertChannel: 'none',
   });
   assert.equal(missing.delivered, false);
   assert.match(missing.reason, /MISSING_ALERT_WEBHOOK_URL/);

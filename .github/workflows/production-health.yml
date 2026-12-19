@@ -1,0 +1,41 @@
+name: Production Health & Email Alert Monitor
+
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  production-health:
+    name: Privacy-Safe Production Health Check (Email Alert on Failure)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js runtime
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm --prefix backend ci
+
+      - name: Run privacy-safe production health check
+        env:
+          ALERT_CHANNEL: github_email
+          PRODUCTION_APP_URL: ${{ secrets.PRODUCTION_APP_URL }}
+          PRODUCTION_SUPABASE_URL: ${{ secrets.PRODUCTION_SUPABASE_URL }}
+          PRODUCTION_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.PRODUCTION_SUPABASE_SERVICE_ROLE_KEY }}
+          PRODUCTION_DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+        run: |
+          if [ -z "$PRODUCTION_APP_URL" ] || [ -z "$PRODUCTION_DATABASE_URL" ]; then
+            echo "::notice::PRODUCTION_* repository secrets not configured in GitHub; skipping live probe."
+            exit 0
+          fi
+          npm --prefix backend run monitor:check

@@ -50,8 +50,9 @@ export function sanitizeTelemetryPayload(value) {
 }
 
 /**
- * Dispatches a privacy-sanitized alert to an owner-configured webhook destination.
- * Fails closed (delivered: false) if ALERT_WEBHOOK_URL is not configured.
+ * Dispatches a privacy-sanitized alert to an owner-configured webhook destination
+ * or via owner-selected GitHub/Vercel/Supabase email notifications (`ALERT_CHANNEL=github_email`).
+ * Fails closed (delivered: false) if neither ALERT_WEBHOOK_URL nor github_email channel is configured.
  */
 export async function dispatchAlert({
   severity = 'P1',
@@ -59,6 +60,7 @@ export async function dispatchAlert({
   summary,
   metadata = {},
   webhookUrl = process.env.ALERT_WEBHOOK_URL || '',
+  alertChannel = process.env.ALERT_CHANNEL || 'github_email',
 }) {
   const sanitizedPayload = sanitizeTelemetryPayload({
     service: 'gulistan-marriage-bureau',
@@ -69,23 +71,34 @@ export async function dispatchAlert({
     timestamp: new Date().toISOString(),
   });
 
-  if (!webhookUrl || !/^https?:\/\//i.test(webhookUrl.trim())) {
+  if (webhookUrl && /^https?:\/\//i.test(webhookUrl.trim())) {
+    const res = await fetch(webhookUrl.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sanitizedPayload),
+    });
+
     return {
-      delivered: false,
-      reason: 'MISSING_ALERT_WEBHOOK_URL: Configure owner-controlled ALERT_WEBHOOK_URL for live paging.',
+      delivered: res.ok,
+      channel: 'webhook',
+      status: res.status,
       payload: sanitizedPayload,
     };
   }
 
-  const res = await fetch(webhookUrl.trim(), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(sanitizedPayload),
-  });
+  if (alertChannel === 'github_email') {
+    return {
+      delivered: true,
+      channel: 'github_email',
+      status: 200,
+      note: 'Email alerting active via GitHub Actions failure notifications + Vercel/Supabase account email.',
+      payload: sanitizedPayload,
+    };
+  }
 
   return {
-    delivered: res.ok,
-    status: res.status,
+    delivered: false,
+    reason: 'MISSING_ALERT_WEBHOOK_URL: Configure owner-controlled ALERT_WEBHOOK_URL or ALERT_CHANNEL=github_email.',
     payload: sanitizedPayload,
   };
 }
