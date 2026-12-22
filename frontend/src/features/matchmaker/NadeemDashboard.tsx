@@ -115,6 +115,18 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   // Full Profile Detail Modal state
   const [selectedProfileForDetails, setSelectedProfileForDetails] = useState<ProfileRecord | null>(null);
 
+  const handleOpenProfileDetails = async (prof: ProfileRecord) => {
+    setSelectedProfileForDetails(prof);
+    try {
+      const fullProfile = await profileRepository.findById(prof.databaseId || prof.id, getCurrentSession());
+      if (fullProfile) {
+        setSelectedProfileForDetails(fullProfile);
+      }
+    } catch {
+      // Keep the already-opened summary profile if background hydration fails
+    }
+  };
+
   // New Transaction Modal State
   const [isAddTxModalOpen, setIsAddTxModalOpen] = useState(false);
   const [newTxMatchmakerId, setNewTxMatchmakerId] = useState(matchmakers[0]?.id || '');
@@ -429,7 +441,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                       showInternalNotes={true}
                       onFindMatch={() => handleLaunchMatchReview(prof)}
                       onShareWhatsApp={() => setSelectedProfileForSharing({ candidate: prof })}
-                      onViewDetails={() => setSelectedProfileForDetails(prof)}
+                      onViewDetails={() => handleOpenProfileDetails(prof)}
                     />
                   ))
                 )}
@@ -449,7 +461,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
           language={language}
           onLaunchMatchReview={handleLaunchMatchReview}
           onShareWhatsApp={(prof) => setSelectedProfileForSharing({ candidate: prof })}
-          onViewDetails={(prof) => setSelectedProfileForDetails(prof)}
+          onViewDetails={(prof) => handleOpenProfileDetails(prof)}
           onBackToDashboard={() => setActiveTab('overview')}
         />
       )}
@@ -463,7 +475,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
           profiles={profiles}
           language={language}
           onUpdateFollowUpStatus={onUpdateFollowUpStatus}
-          onViewProfile={(prof) => setSelectedProfileForDetails(prof)}
+          onViewProfile={(prof) => handleOpenProfileDetails(prof)}
           onBackToDashboard={() => setActiveTab('overview')}
         />
       )}
@@ -584,7 +596,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                   showInternalNotes={true}
                   onFindMatch={() => handleLaunchMatchReview(prof)}
                   onShareWhatsApp={() => setSelectedProfileForSharing({ candidate: prof })}
-                  onViewDetails={() => setSelectedProfileForDetails(prof)}
+                  onViewDetails={() => handleOpenProfileDetails(prof)}
                 />
               ))
             ) : (

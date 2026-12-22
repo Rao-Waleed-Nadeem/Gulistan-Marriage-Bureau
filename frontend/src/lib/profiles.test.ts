@@ -14,6 +14,7 @@ import {
   validateProfileInput,
   validateSiblingRecord,
   validatePropertyDetails,
+  validatePreferencesInput,
   enrichPropertyDetails,
   canTransitionStatus,
   sanitizeProfileForRole,
@@ -691,5 +692,32 @@ test('sanitizeProfileForRole respects monthlyIncomeDisclosed privacy flag and sc
 
   const thirdPartyDisclosed = sanitizeProfileForRole({ ...baseProfile, monthlyIncomeDisclosed: true }, 'customer', false);
   assert.equal(thirdPartyDisclosed.monthlyIncomePKR, 350000);
+});
+
+test('validatePreferencesInput enforces logical age bounds and character rules', () => {
+  // Valid preferences allowing (), -, /, . in aqeedah/caste/cities and BS-4 in education
+  const valid = validatePreferencesInput({
+    ageMin: 22,
+    ageMax: 30,
+    religion: 'Islam',
+    aqeedah: 'Sunni / Hanafi (Moderate)',
+    caste: 'Rajput / Arain-Chaudhry',
+    educationMin: 'BS-4 (Hons) / Masters',
+    cityPreferences: ['Lahore', 'Islamabad (Twin Cities)'],
+    heightMin: "5'4\"",
+  });
+  assert.equal(valid.length, 0);
+
+  // Under-18 or inverted age range rejected
+  assert.ok(validatePreferencesInput({ ageMin: 16, ageMax: 25 }).some((e) => e.field === 'preferences.ageMin'));
+  assert.ok(validatePreferencesInput({ ageMin: 32, ageMax: 25 }).some((e) => e.field === 'preferences.ageRange'));
+
+  // Numbers / disallowed special symbols rejected in aqeedah, caste, and cities
+  assert.ok(validatePreferencesInput({ aqeedah: 'Sunni 123' }).some((e) => e.field === 'preferences.aqeedah'));
+  assert.ok(validatePreferencesInput({ caste: 'Rajput@99' }).some((e) => e.field === 'preferences.caste'));
+  assert.ok(validatePreferencesInput({ cityPreferences: ['Lahore-1'] }).some((e) => e.field === 'preferences.cityPreferences'));
+
+  // Disallowed special symbols rejected in education
+  assert.ok(validatePreferencesInput({ educationMin: 'Masters <script>' }).some((e) => e.field === 'preferences.educationMin'));
 });
 

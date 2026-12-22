@@ -698,6 +698,114 @@ export function validatePropertyDetails(property: Partial<PropertyDetails>): Val
 }
 
 /**
+ * Validates partner preference fields (logical age bounds and character rules).
+ */
+export function validatePreferencesInput(prefs: Partial<PartnerPreference>): ValidationError[] {
+  const errors: ValidationError[] = [];
+
+  if (prefs.ageMin !== undefined && prefs.ageMin !== 0) {
+    if (isNaN(prefs.ageMin) || prefs.ageMin < 18 || prefs.ageMin > 100) {
+      errors.push({
+        field: 'preferences.ageMin',
+        code: 'INVALID_PREFERENCE_AGE',
+        messageEn: 'Preferred minimum age must be between 18 and 100 years.',
+        messageUrdu: 'شریکِ حیات کی کم از کم عمر ۱۸ سے ۱۰۰ سال کے درمیان ہونی چاہیے۔',
+      });
+    }
+  }
+
+  if (prefs.ageMax !== undefined && prefs.ageMax !== 0) {
+    if (isNaN(prefs.ageMax) || prefs.ageMax < 18 || prefs.ageMax > 100) {
+      errors.push({
+        field: 'preferences.ageMax',
+        code: 'INVALID_PREFERENCE_AGE',
+        messageEn: 'Preferred maximum age must be between 18 and 100 years.',
+        messageUrdu: 'شریکِ حیات کی زیادہ سے زیادہ عمر ۱۸ سے ۱۰۰ سال کے درمیان ہونی چاہیے۔',
+      });
+    }
+  }
+
+  if (
+    prefs.ageMin !== undefined &&
+    prefs.ageMin > 0 &&
+    prefs.ageMax !== undefined &&
+    prefs.ageMax > 0 &&
+    prefs.ageMin > prefs.ageMax
+  ) {
+    errors.push({
+      field: 'preferences.ageRange',
+      code: 'INVALID_PREFERENCE_AGE_RANGE',
+      messageEn: 'Preferred minimum age cannot be greater than maximum age.',
+      messageUrdu: 'کم از کم عمر زیادہ سے زیادہ عمر سے زیادہ نہیں ہو سکتی۔',
+    });
+  }
+
+  if (prefs.heightMin && prefs.heightMin.trim()) {
+    const inches = parseHeightToInches(prefs.heightMin);
+    if (inches < 48 || inches > 96) {
+      errors.push({
+        field: 'preferences.heightMin',
+        code: 'INVALID_PREFERENCE_HEIGHT',
+        messageEn: 'Preferred minimum height must be between 4\'0" and 8\'0".',
+        messageUrdu: 'ترجیحی قد ۴ فٹ سے ۸ فٹ کے درمیان ہونا چاہیے۔',
+      });
+    }
+  }
+
+  if (prefs.religion && prefs.religion.trim() && !isValidTaxonomyText(prefs.religion)) {
+    errors.push({
+      field: 'preferences.religion',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Preferred religion contains disallowed characters.',
+      messageUrdu: 'ترجیحی مذہب میں غیر مجاز علامات موجود ہیں۔',
+    });
+  }
+
+  if (prefs.aqeedah && prefs.aqeedah.trim() && !isValidTaxonomyText(prefs.aqeedah)) {
+    errors.push({
+      field: 'preferences.aqeedah',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Preferred aqeedah / sect may only contain letters, spaces, (), -, /, and dots (no numbers or special symbols).',
+      messageUrdu: 'ترجیحی مسلک میں صرف حروف، ()، -، / کی اجازت ہے (نمبر ممنوع ہیں)۔',
+    });
+  }
+
+  if (prefs.caste && prefs.caste.trim() && !isValidTaxonomyText(prefs.caste)) {
+    errors.push({
+      field: 'preferences.caste',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Preferred caste may only contain letters, spaces, (), -, /, and dots (no numbers or special symbols).',
+      messageUrdu: 'ترجیحی ذات میں صرف حروف، ()، -، / کی اجازت ہے (نمبر ممنوع ہیں)۔',
+    });
+  }
+
+  if (prefs.educationMin && prefs.educationMin.trim() && !isValidCareerEduText(prefs.educationMin)) {
+    errors.push({
+      field: 'preferences.educationMin',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Preferred education contains disallowed special characters.',
+      messageUrdu: 'ترجیحی تعلیم میں غیر مجاز علامات موجود ہیں۔',
+    });
+  }
+
+  if (prefs.cityPreferences && Array.isArray(prefs.cityPreferences)) {
+    for (const city of prefs.cityPreferences) {
+      if (city && city.trim() && !isValidTaxonomyText(city)) {
+        errors.push({
+          field: 'preferences.cityPreferences',
+          code: 'INVALID_CHARACTERS',
+          messageEn: `Preferred city "${city}" may only contain letters, spaces, (), -, /, and dots (no numbers).`,
+          messageUrdu: `پسندیدہ شہر "${city}" میں صرف حروف، ()، -، / کی اجازت ہے (نمبر ممنوع ہیں)۔`,
+        });
+        break;
+      }
+    }
+  }
+
+  return errors;
+}
+
+/**
  * Enriches property details with formatted Kanal strings per OPEN-011 (20 Marla = 1 Kanal).
  */
 export function enrichPropertyDetails(property: PropertyDetails): PropertyDetails {
@@ -973,6 +1081,11 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
   } else if (data.property) {
     const propErrors = validatePropertyDetails(data.property);
     errors.push(...propErrors);
+  }
+
+  // Partner preferences validation
+  if (data.preferences) {
+    errors.push(...validatePreferencesInput(data.preferences));
   }
 
   return {

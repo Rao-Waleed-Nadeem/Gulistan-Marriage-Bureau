@@ -54,8 +54,10 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     : profile.property
       ? [profile.property]
       : [];
+  const siblings = Array.isArray(profile.siblings) ? profile.siblings : [];
+  const prefs = profile.preferences;
 
-  const statusConfig = {
+  const statusConfigMap = {
     pending_review: {
       label: isRTL ? 'زیرِ جائزہ' : 'Pending Review',
       badge: 'bg-amber-100 text-amber-900 border-amber-300',
@@ -80,7 +82,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       label: isRTL ? 'خفیہ / محدود' : 'Restricted',
       badge: 'bg-rose-100 text-rose-900 border-rose-300',
     },
-  }[profile.status];
+  };
+  const statusConfig = statusConfigMap[profile.status] ?? statusConfigMap.pending_review;
 
   return (
     <div 
@@ -336,12 +339,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 <span>{isRTL ? 'بہن بھائیوں کے کوائف' : 'Siblings Detailed Records'}</span>
               </div>
               <span className="text-xs font-normal text-[#68716D]">
-                Total: {profile.siblings.length}
+                Total: {siblings.length}
               </span>
             </h3>
-            {profile.siblings.length > 0 ? (
+            {siblings.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                {profile.siblings.map((sib, index) => (
+                {siblings.map((sib, index) => (
                   <div key={sib.id || index} className="p-3 rounded-xl bg-[#F7F3EA]/60 border border-[#E7E2D8] space-y-1">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-[#182848] capitalize">{sib.relation}</span>
@@ -425,36 +428,42 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               <Heart className="w-5 h-5 text-rose-600" />
               <span>{isRTL ? 'شریکِ حیات کی ترجیحات' : 'Marriage Partner Preferences'}</span>
             </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-              <div>
-                <span className="text-[#68716D] block">Age Range</span>
-                <span className="font-semibold text-[#182848]">
-                  {profile.preferences.ageMin} – {profile.preferences.ageMax} yrs
-                </span>
+            {prefs ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+                <div>
+                  <span className="text-[#68716D] block">Age Range</span>
+                  <span className="font-semibold text-[#182848]">
+                    {prefs.ageMin || '—'} – {prefs.ageMax || '—'} yrs
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#68716D] block">Education</span>
+                  <span className="font-semibold text-[#182848]">{prefs.educationMin || 'Flexible'}</span>
+                </div>
+                <div>
+                  <span className="text-[#68716D] block">Caste Preference</span>
+                  <span className="font-semibold text-[#182848]">
+                    {prefs.caste || 'Flexible'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#68716D] block">Location</span>
+                  <span className="font-semibold text-[#182848]">
+                    {prefs.cityPreferences?.length ? prefs.cityPreferences.join(', ') : 'Open'}
+                  </span>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-[#68716D] block">Career After Marriage</span>
+                  <span className="font-semibold capitalize text-[#182848]">
+                    {prefs.workAfterMarriagePreference ? prefs.workAfterMarriagePreference.replace('_', ' ') : 'Not specified'}
+                  </span>
+                </div>
               </div>
-              <div>
-                <span className="text-[#68716D] block">Education</span>
-                <span className="font-semibold text-[#182848]">{profile.preferences.educationMin}</span>
-              </div>
-              <div>
-                <span className="text-[#68716D] block">Caste Preference</span>
-                <span className="font-semibold text-[#182848]">
-                  {profile.preferences.caste || 'Flexible'}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#68716D] block">Location</span>
-                <span className="font-semibold text-[#182848]">
-                  {profile.preferences.cityPreferences?.length ? profile.preferences.cityPreferences.join(', ') : 'Open'}
-                </span>
-              </div>
-              <div className="col-span-2">
-                <span className="text-[#68716D] block">Career After Marriage</span>
-                <span className="font-semibold capitalize text-[#182848]">
-                  {profile.preferences.workAfterMarriagePreference ? profile.preferences.workAfterMarriagePreference.replace('_', ' ') : 'Not specified'}
-                </span>
-              </div>
-            </div>
+            ) : (
+              <p className="text-xs text-[#68716D] italic">
+                {isRTL ? 'شریکِ حیات کی ترجیحات درج نہیں کی گئیں۔' : 'No partner preferences recorded yet.'}
+              </p>
+            )}
           </div>
 
           {/* Section 7: Internal Bureau Notes (Staff authorized) */}

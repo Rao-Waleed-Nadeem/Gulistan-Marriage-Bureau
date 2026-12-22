@@ -14,6 +14,7 @@ import {
   isValidTaxonomyText,
   isValidCareerEduText,
   validateSiblingRecord,
+  validatePreferencesInput,
 } from '../../lib/profiles';
 import { validatePhotoFile, ALLOWED_MIME_TYPES } from '../../lib/photos';
 import { 
@@ -54,6 +55,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [cameraFacingMode, setCameraFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [prefCitiesText, setPrefCitiesText] = useState('');
   const devicePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -342,6 +344,12 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
             ? 'امیدوار / سرپرست کی رضامندی کی قانونی تصدیق لازمی ہے (OPEN-004)۔'
             : 'Legal certification of candidate/guardian consent is required (OPEN-004).'
         );
+        return false;
+      }
+    } else if (step === 6) {
+      const prefErrors = validatePreferencesInput(formData.preferences || {});
+      if (prefErrors.length > 0) {
+        setValidationError(language === 'ur' ? prefErrors[0].messageUrdu : prefErrors[0].messageEn);
         return false;
       }
     }
@@ -1633,9 +1641,15 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                         <input
                           type="number"
                           min={18}
-                          max={90}
+                          max={100}
                           value={prefs.ageMin || ''}
-                          onChange={(e) => updatePrefs({ ageMin: e.target.value ? Number(e.target.value) : 0 })}
+                          onChange={(e) => {
+                            if (e.target.value === '') {
+                              updatePrefs({ ageMin: 0 });
+                              return;
+                            }
+                            updatePrefs({ ageMin: Math.min(100, Number(e.target.value)) });
+                          }}
                           placeholder={language === 'ur' ? 'کم از کم عمر (مثلاً 22)' : 'Min Age (e.g. 22)'}
                           className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
                         />
@@ -1644,7 +1658,13 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                           min={18}
                           max={100}
                           value={prefs.ageMax || ''}
-                          onChange={(e) => updatePrefs({ ageMax: e.target.value ? Number(e.target.value) : 0 })}
+                          onChange={(e) => {
+                            if (e.target.value === '') {
+                              updatePrefs({ ageMax: 0 });
+                              return;
+                            }
+                            updatePrefs({ ageMax: Math.min(100, Number(e.target.value)) });
+                          }}
                           placeholder={language === 'ur' ? 'زیادہ سے زیادہ عمر (مثلاً 32)' : 'Max Age (e.g. 32)'}
                           className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
                         />
@@ -1735,15 +1755,17 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <input
                           type="text"
-                          value={(prefs.cityPreferences || []).join(', ')}
-                          onChange={(e) =>
+                          value={prefCitiesText}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setPrefCitiesText(raw);
                             updatePrefs({
-                              cityPreferences: e.target.value
+                              cityPreferences: raw
                                 .split(',')
                                 .map((c) => toTitleCaseInput(c.trim()))
                                 .filter(Boolean),
-                            })
-                          }
+                            });
+                          }}
                           placeholder="e.g. Lahore, Islamabad, Karachi"
                           className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
                         />

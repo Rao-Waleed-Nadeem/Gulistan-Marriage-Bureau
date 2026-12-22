@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/ui/ProfileDetailModal.tsx": {
-    "mtime": 1797966702.6560478,
-    "seen": 1797966843.589099,
-    "ast_hash": "30a2b6de77ba671a88335ae22effd3cd",
+    "mtime": 1797967855.344007,
+    "seen": 1797968000.3365307,
+    "ast_hash": "4795009fd96cae2df6ca72c4e1fc6093",
     "semantic_hash": ""
   },
   "frontend/src/components/ui/ScrollAnimationBackground.tsx": {
@@ -258,15 +258,15 @@
     "semantic_hash": ""
   },
   "frontend/src/features/matchmaker/NadeemDashboard.tsx": {
-    "mtime": 1797966703.323669,
-    "seen": 1797966843.589099,
-    "ast_hash": "1a478aca1f58eccf52e69c9c2816a362",
+    "mtime": 1797967870.6166315,
+    "seen": 1797968000.3365307,
+    "ast_hash": "a613c22aa8e2a0ec7fa9f294a85bb2bd",
     "semantic_hash": ""
   },
   "frontend/src/features/matchmaker/ProfileWizard.tsx": {
-    "mtime": 1797966681.1874628,
-    "seen": 1797966843.589099,
-    "ast_hash": "8fe5ae31125f547190b47e41ee6824bd",
+    "mtime": 1797967889.8823502,
+    "seen": 1797968000.3365307,
+    "ast_hash": "5480cb28c7916b456422fe8480af98bb",
     "semantic_hash": ""
   },
   "frontend/src/features/public/LandingPage.tsx": {
@@ -396,15 +396,15 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/profiles.test.ts": {
-    "mtime": 1797966788.8255262,
-    "seen": 1797966843.589099,
-    "ast_hash": "b551487b4f448ef8758f3a2310e9d730",
+    "mtime": 1797967957.2618432,
+    "seen": 1797968000.3370495,
+    "ast_hash": "f2ee06f90182ecb14a5b35bd2e60862c",
     "semantic_hash": ""
   },
   "frontend/src/lib/profiles.ts": {
-    "mtime": 1797966740.040132,
-    "seen": 1797966843.589099,
-    "ast_hash": "7a3e6895bcd992001624ff063e9f0f9a",
+    "mtime": 1797967887.9674046,
+    "seen": 1797968000.3370495,
+    "ast_hash": "b885ce68698c2c94fccd9aefa6eafe82",
     "semantic_hash": ""
   },
   "frontend/src/lib/repositories.test.ts": {
@@ -1227,6 +1227,12 @@
     "mtime": 1797966447.657579,
     "seen": 1797966843.589099,
     "ast_hash": "e03a4fea7a438053ad5cbaa26c580478",
+    "semantic_hash": ""
+  },
+  "backend/migrations/00027_preference_validation_and_constraints.sql": {
+    "mtime": 1797967908.940866,
+    "seen": 1797968000.3365307,
+    "ast_hash": "ef114e6020871ef414768ebd82769f24",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {
