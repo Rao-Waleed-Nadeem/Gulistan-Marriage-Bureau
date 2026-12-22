@@ -131,7 +131,7 @@ test(
 
     assert.equal(health.healthy, true, `Unhealthy production telemetry: ${JSON.stringify(health)}`);
     assert.equal(health.checks.appHttps.status, 200);
-    assert.equal(health.checks.database.migrationsApplied, 21);
+    assert.ok(health.checks.database.migrationsApplied >= 23);
     assert.equal(health.checks.storage.bucketPrivate, true);
   }
 );

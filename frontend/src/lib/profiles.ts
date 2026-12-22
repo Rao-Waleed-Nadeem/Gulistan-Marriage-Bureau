@@ -91,6 +91,8 @@ export interface ProfilePreferencesRow {
   cities: string[] | null;
   property_expectation: string | null;
   family_arrangement: string | null;
+  relocation_preference?: string | null;
+  work_after_marriage_preference?: string | null;
   lifestyle_notes: string | null;
   criteria_classifications: Record<string, any>;
   created_at?: string;
@@ -225,9 +227,34 @@ export function parseFixedHeightParts(heightStr?: string): { feet: number | ''; 
 }
 
 /**
- * Automatically capitalizes the first letter at the start and after each space
- * while preserving trailing spaces and already-uppercase acronyms (e.g. BS, MBA).
+ * Validates person names (fullName, displayName, fatherName, contactPerson):
+ * allows letters (Latin/Urdu), spaces, dots, apostrophes, hyphens, and parentheses;
+ * rejects digits and disallowed special characters.
  */
+export function isValidPersonName(value: string): boolean {
+  if (!value || !value.trim()) return false;
+  return /^[\p{L}\s.'()-]+$/u.test(value.trim());
+}
+
+/**
+ * Validates caste, religion, sect, and city names:
+ * allows letters (Latin/Urdu), spaces, parentheses, hyphens, slashes, dots, commas;
+ * rejects digits and disallowed special characters.
+ */
+export function isValidTaxonomyText(value: string): boolean {
+  if (!value || !value.trim()) return false;
+  return /^[\p{L}\s()\/.,'-]+$/u.test(value.trim());
+}
+
+/**
+ * Validates education, occupation, job title, and residence area (e.g. Phase 5, Grade-17):
+ * allows letters (Latin/Urdu), digits, spaces, parentheses, hyphens, slashes, dots, commas, and ampersands;
+ * rejects disallowed special characters like @#$%^*={}<>?!.
+ */
+export function isValidCareerEduText(value: string): boolean {
+  if (!value || !value.trim()) return false;
+  return /^[\p{L}0-9\s()\/.,&'-]+$/u.test(value.trim());
+}
 export function toTitleCaseInput(value: string): string {
   if (typeof value !== 'string' || !value) return '';
   return value.replace(/(^|\s)([a-z])/g, (_, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`);
@@ -276,6 +303,8 @@ export function profilePreferencesRowToDTO(row: Partial<ProfilePreferencesRow>):
     cityPreferences: row.cities || [],
     propertyExpectation: row.property_expectation || '',
     familyArrangement: (row.family_arrangement as any) || 'any',
+    relocationPreference: (row.relocation_preference as any) || 'willing_to_relocate',
+    workAfterMarriagePreference: (row.work_after_marriage_preference as any) || 'optional',
     lifestyleNotes: row.lifestyle_notes || undefined,
     criteriaClassifications: row.criteria_classifications || {},
   };
@@ -303,6 +332,8 @@ export function profilePreferencesDTOToRow(
     cities: dto.cityPreferences && dto.cityPreferences.length > 0 ? dto.cityPreferences : null,
     property_expectation: dto.propertyExpectation?.trim() || null,
     family_arrangement: dto.familyArrangement || null,
+    relocation_preference: dto.relocationPreference || null,
+    work_after_marriage_preference: dto.workAfterMarriagePreference || null,
     lifestyle_notes: dto.lifestyleNotes?.trim() || null,
     criteria_classifications: dto.criteriaClassifications || {},
   };
@@ -638,6 +669,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       messageEn: 'Full legal name is required (at least 2 characters).',
       messageUrdu: 'امیدوار کا مکمل نام درج کرنا لازمی ہے۔',
     });
+  } else if (!isValidPersonName(data.fullName)) {
+    errors.push({
+      field: 'fullName',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Full name may only contain letters, spaces, dots, hyphens, and parentheses (no numbers or special symbols).',
+      messageUrdu: 'مکمل نام میں صرف حروف، وقفہ، ڈاٹ اور ہائفن کی اجازت ہے (نمبر یا خاص علامات ممنوع ہیں)۔',
+    });
   }
 
   // Display Name
@@ -647,6 +685,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       code: 'REQUIRED_FIELD',
       messageEn: 'Display name for privacy protection is required.',
       messageUrdu: 'رازداری کے لیے ظاہری نام درج کرنا لازمی ہے۔',
+    });
+  } else if (!isValidPersonName(data.displayName)) {
+    errors.push({
+      field: 'displayName',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Display name must not contain numbers or disallowed special characters.',
+      messageUrdu: 'ظاہری نام میں نمبر یا غیر مجاز علامات شامل نہیں ہو سکتیں۔',
     });
   }
 
@@ -720,6 +765,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       messageEn: 'Caste / Biradari is required.',
       messageUrdu: 'قوم / برادری درج کرنا لازمی ہے۔',
     });
+  } else if (!isValidTaxonomyText(data.caste)) {
+    errors.push({
+      field: 'caste',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Caste may only contain letters, spaces, (), -, /, and dots (no numbers or special symbols).',
+      messageUrdu: 'ذات / برادری میں صرف حروف، ()، -، / کی اجازت ہے (نمبر ممنوع ہیں)۔',
+    });
   }
 
   // Education & Career
@@ -730,6 +782,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       messageEn: 'Education degree is required.',
       messageUrdu: 'تعلیمی ڈگری درج کرنا لازمی ہے۔',
     });
+  } else if (!isValidCareerEduText(data.education)) {
+    errors.push({
+      field: 'education',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Education contains disallowed special characters.',
+      messageUrdu: 'تعلیم میں غیر مجاز علامات موجود ہیں۔',
+    });
   }
   if (!data.occupation || data.occupation.trim().length === 0) {
     errors.push({
@@ -737,6 +796,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       code: 'REQUIRED_FIELD',
       messageEn: 'Occupation is required.',
       messageUrdu: 'پیشہ / ملازمت درج کرنا لازمی ہے۔',
+    });
+  } else if (!isValidCareerEduText(data.occupation)) {
+    errors.push({
+      field: 'occupation',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Occupation contains disallowed special characters.',
+      messageUrdu: 'پیشہ میں غیر مجاز علامات موجود ہیں۔',
     });
   }
 

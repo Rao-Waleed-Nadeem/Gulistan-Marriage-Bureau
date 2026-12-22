@@ -144,9 +144,9 @@
     "semantic_hash": "6a57fad239c2f81c8fb92e56af4d9e8d"
   },
   "backend/tests/tooling.test.js": {
-    "mtime": 1796568822.760402,
-    "seen": 1796569010.1660519,
-    "ast_hash": "597e5ff146f601fd8760cf7965c5ec67",
+    "mtime": 1797965698.5990071,
+    "seen": 1797966310.9180722,
+    "ast_hash": "14f85405a3aef67bb69a80cb09cd54fe",
     "semantic_hash": ""
   },
   "frontend/metadata.json": {
@@ -168,9 +168,9 @@
     "semantic_hash": "197cb9a653ccaf341e2a7aa9eae46a79"
   },
   "frontend/src/App.tsx": {
-    "mtime": 1797712353.846113,
-    "seen": 1797712392.6926682,
-    "ast_hash": "7ed79d1f8b18bfdbde2a421795548d80",
+    "mtime": 1797965414.4002812,
+    "seen": 1797966310.9180722,
+    "ast_hash": "4a40d2ede91f7bf3499bcae9dd75a096",
     "semantic_hash": ""
   },
   "frontend/src/components/auth/AuthModal.tsx": {
@@ -264,9 +264,9 @@
     "semantic_hash": ""
   },
   "frontend/src/features/matchmaker/ProfileWizard.tsx": {
-    "mtime": 1797712266.5038826,
-    "seen": 1797712392.6926682,
-    "ast_hash": "d80d0ce66ab342618d43eeb93b82b80c",
+    "mtime": 1797965482.835498,
+    "seen": 1797966310.9180722,
+    "ast_hash": "dd7b7118c92c188a6f6b33cee674115e",
     "semantic_hash": ""
   },
   "frontend/src/features/public/LandingPage.tsx": {
@@ -396,15 +396,15 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/profiles.test.ts": {
-    "mtime": 1797712221.3071856,
-    "seen": 1797712392.6941829,
-    "ast_hash": "5180769f62bb26daea52029c5efd8558",
+    "mtime": 1797965484.1570563,
+    "seen": 1797966310.9180722,
+    "ast_hash": "429ca83f6a99f814e68123896d48dbc3",
     "semantic_hash": ""
   },
   "frontend/src/lib/profiles.ts": {
-    "mtime": 1797712202.8598154,
-    "seen": 1797712392.6941829,
-    "ast_hash": "ff34e67dd05b6397b4e6b951817e36d3",
+    "mtime": 1797965350.992698,
+    "seen": 1797966310.9180722,
+    "ast_hash": "fede311369063219c10809e1b5c00cdc",
     "semantic_hash": ""
   },
   "frontend/src/lib/repositories.test.ts": {
@@ -840,9 +840,9 @@
     "semantic_hash": ""
   },
   "backend/tests/deploy_migrations.test.js": {
-    "mtime": 1796568822.574106,
-    "seen": 1796569010.1660519,
-    "ast_hash": "0bf0a371b37dfff237af90232e676aa5",
+    "mtime": 1797965698.0745955,
+    "seen": 1797966310.9180722,
+    "ast_hash": "4503e1c8eb378d01b2e09bd1380d697f",
     "semantic_hash": ""
   },
   "package.json": {
@@ -1182,9 +1182,9 @@
     "semantic_hash": ""
   },
   "backend/tests/t054_monitoring_and_alerts.test.js": {
-    "mtime": 1797701767.8215244,
-    "seen": 1797702000.3135817,
-    "ast_hash": "910ead0a2ded2c6dd96d23c0c2f663e3",
+    "mtime": 1797965698.3206234,
+    "seen": 1797966310.9180722,
+    "ast_hash": "bfb632069b2cfb23fb1421eb79b58084",
     "semantic_hash": ""
   },
   ".github/workflows/production-health.yml": {
@@ -1197,6 +1197,30 @@
     "mtime": 1797701968.0896702,
     "seen": 1797702000.3150895,
     "ast_hash": "793395c1a7b48827887348f4b3ddaf5d",
+    "semantic_hash": ""
+  },
+  "backend/migrations/00022_profile_intake_consent_and_preference_fields.sql": {
+    "mtime": 1797965288.9256725,
+    "seen": 1797966310.9180722,
+    "ast_hash": "385e707841252f1f70d09cd9ab884344",
+    "semantic_hash": ""
+  },
+  "backend/migrations/00023_preserve_internal_notes_btrim_in_bundle.sql": {
+    "mtime": 1797965697.840209,
+    "seen": 1797966310.9180722,
+    "ast_hash": "3affae69bac779d29d5a3cae07acc7d6",
+    "semantic_hash": ""
+  },
+  "backend/migrations/00024_omit_internal_notes_for_non_staff_bundle.sql": {
+    "mtime": 1797965891.1098905,
+    "seen": 1797966310.9180722,
+    "ast_hash": "b3e670a5e9d9813adb047ae6d1123599",
+    "semantic_hash": ""
+  },
+  "backend/migrations/00025_reject_customer_internal_notes_in_bundle.sql": {
+    "mtime": 1797966105.1913335,
+    "seen": 1797966310.9180722,
+    "ast_hash": "15b1857e63c8af1831fdb8cef718095e",
     "semantic_hash": ""
   },
   "backend/package-lock.json": {

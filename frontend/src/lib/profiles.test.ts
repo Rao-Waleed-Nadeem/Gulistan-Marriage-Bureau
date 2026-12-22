@@ -6,6 +6,9 @@ import {
   formatFixedHeight,
   parseFixedHeightParts,
   toTitleCaseInput,
+  isValidPersonName,
+  isValidTaxonomyText,
+  isValidCareerEduText,
   generateReferenceCode,
   isCanonicalUuid,
   validateProfileInput,
@@ -550,5 +553,21 @@ test('formatFixedHeight and parseFixedHeightParts handle bounded feet (4-7) and 
   assert.deepEqual(parseFixedHeightParts(`5'6"`), { feet: 5, inches: 6 });
   assert.deepEqual(parseFixedHeightParts(''), { feet: '', inches: '' });
   assert.deepEqual(parseFixedHeightParts(`9'2"`), { feet: '', inches: '' });
+});
+
+test('character validators reject numbers in names/caste while allowing (), -, / in caste/education/job', () => {
+  assert.equal(isValidPersonName('Muhammad Ali (Tariq)'), true);
+  assert.equal(isValidPersonName('Ali 123'), false);
+  assert.equal(isValidPersonName('Ali@Khan'), false);
+
+  assert.equal(isValidTaxonomyText('Sheikh / Arain (Lahore)'), true);
+  assert.equal(isValidTaxonomyText('Arain-123'), false);
+
+  assert.equal(isValidCareerEduText('BS-4 (Hons) & Software Engineer'), true);
+  assert.equal(isValidCareerEduText('Engineer <script>'), false);
+
+  const badNameRes = validateProfileInput({ ...sampleValidDTO, fullName: 'Fatima 99' });
+  assert.equal(badNameRes.valid, false);
+  assert.ok(badNameRes.errors.some((e) => e.field === 'fullName' && e.code === 'INVALID_CHARACTERS'));
 });
 

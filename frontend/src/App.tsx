@@ -277,7 +277,7 @@ export default function App() {
     updateUserPreferredLanguage(newLang);
   };
 
-  const handleSaveProfile = async (newProfile: ProfileRecord, photoFile?: File) => {
+  const handleSaveProfile = async (newProfile: ProfileRecord, photoFiles?: File[]) => {
     // Validate domain invariants before persisting
     const validation = validateProfileInput(newProfile);
     if (!validation.valid) {
@@ -294,15 +294,17 @@ export default function App() {
       const created = await createProfile(enrichedProfile);
       const persistedRef = created.referenceCode || created.id;
 
-      if (photoFile && enrichedProfile.photoPermissionGranted) {
-        const uploadRes = await photoRepository.upload(
-          created.id,
-          { name: photoFile.name, size: photoFile.size, type: photoFile.type, data: photoFile },
-          true,
-          session
-        );
-        if (!uploadRes.success) {
-          console.warn('[Gulistan] Photo upload skipped/failed after profile save:', uploadRes.error);
+      if (photoFiles && photoFiles.length > 0 && enrichedProfile.photoPermissionGranted) {
+        for (const photoFile of photoFiles) {
+          const uploadRes = await photoRepository.upload(
+            created.id,
+            { name: photoFile.name, size: photoFile.size, type: photoFile.type, data: photoFile },
+            true,
+            session
+          );
+          if (!uploadRes.success) {
+            console.warn('[Gulistan] Photo upload skipped/failed after profile save:', uploadRes.error);
+          }
         }
       }
       await recordAuditLog({

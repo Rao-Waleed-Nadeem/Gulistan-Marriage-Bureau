@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { ProfileRecord, SiblingRecord, Language, MaritalStatus, Gender } from '../../types';
 import { translations } from '../../i18n/translations';
 import { convertMarlaToKanal } from '../../utils/units';
@@ -10,6 +10,9 @@ import {
   toTitleCaseInput,
   formatFixedHeight,
   parseFixedHeightParts,
+  isValidPersonName,
+  isValidTaxonomyText,
+  isValidCareerEduText,
 } from '../../lib/profiles';
 import { validatePhotoFile, ALLOWED_MIME_TYPES } from '../../lib/photos';
 import { 
@@ -33,7 +36,7 @@ import {
 interface ProfileWizardProps {
   language: Language;
   session?: AuthSession | null;
-  onSaveProfile: (profile: ProfileRecord, photoFile?: File) => void;
+  onSaveProfile: (profile: ProfileRecord, photoFiles?: File[]) => void;
   onCancel: () => void;
 }
 
@@ -46,10 +49,27 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   const t = translations[language];
   const [currentStep, setCurrentStep] = useState(1);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [selectedPhotoFile, setSelectedPhotoFile] = useState<File | null>(null);
-  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [selectedPhotos, setSelectedPhotos] = useState<Array<{ id: string; file: File; previewUrl: string }>>([]);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [cameraFacingMode, setCameraFacingMode] = useState<'environment' | 'user'>('environment');
+  const [cameraError, setCameraError] = useState<string | null>(null);
   const devicePhotoInputRef = useRef<HTMLInputElement | null>(null);
   const cameraPhotoInputRef = useRef<HTMLInputElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+
+  const stopCameraStream = () => {
+    if (cameraStreamRef.current) {
+      cameraStreamRef.current.getTracks().forEach((track) => track.stop());
+      cameraStreamRef.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      stopCameraStream();
+    };
+  }, []);
 
   // Form State (Blank/Unknown defaults per PROF-02 & P1-08: never fabricate facts or consent)
   const [formData, setFormData] = useState<Partial<ProfileRecord>>({
@@ -166,6 +186,14 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         setValidationError(language === 'ur' ? 'براہ کرم امیدوار کا پورا نام درج فرمائیں (کم از کم ۲ حروف)۔' : 'Please provide full name (at least 2 characters).');
         return false;
       }
+      if (!isValidPersonName(formData.fullName)) {
+        setValidationError(language === 'ur' ? 'مکمل نام میں نمبر یا غیر مجاز علامات شامل نہیں ہو سکتیں۔' : 'Full name may only contain letters, spaces, dots, hyphens, and parentheses (no numbers or special symbols).');
+        return false;
+      }
+      if (formData.displayName && formData.displayName.trim() && !isValidPersonName(formData.displayName)) {
+        setValidationError(language === 'ur' ? 'ظاہری نام میں نمبر یا غیر مجاز علامات شامل نہیں ہو سکتیں۔' : 'Display name must not contain numbers or disallowed special symbols.');
+        return false;
+      }
       if (!formData.gender) {
         setValidationError(language === 'ur' ? 'براہ کرم جنس کا انتخاب فرمائیں۔' : 'Please select gender.');
         return false;
@@ -183,63 +211,168 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         setValidationError(language === 'ur' ? 'براہ کرم ازدواجی حیثیت منتخب فرمائیں۔' : 'Please select marital status.');
         return false;
       }
+      if (!formData.religion || !formData.religion.trim()) {
+        setValidationError(language === 'ur' ? 'براہ کرم مذہب منتخب فرمائیں۔' : 'Please select religion.');
+        return false;
+      }
+      if (!formData.aqeedah || !formData.aqeedah.trim()) {
+        setValidationError(language === 'ur' ? 'براہ کرم مسلک / عقیدہ درج فرمائیں۔' : 'Please enter aqeedah / sect.');
+        return false;
+      }
+      if (!isValidTaxonomyText(formData.aqeedah)) {
+        setValidationError(language === 'ur' ? 'مسلک / عقیدہ میں نمبر یا غیر مجاز علامات ممنوع ہیں۔' : 'Aqeedah / sect may only contain letters, spaces, (), -, /, and dots.');
+        return false;
+      }
       if (!formData.caste || formData.caste.trim().length < 2) {
         setValidationError(language === 'ur' ? 'براہ کرم ذات / برادری کا اندراج فرمائیں۔' : 'Please provide caste / lineage.');
         return false;
       }
-      if (!formData.currentCity || formData.currentCity.trim().length < 2) {
-        setValidationError(language === 'ur' ? 'براہ کرم موجودہ شہر کا اندراج فرمائیں۔' : 'Please provide current city.');
+      if (!isValidTaxonomyText(formData.caste)) {
+        setValidationError(language === 'ur' ? 'ذات / برادری میں صرف حروف، ()، -، / کی اجازت ہے (نمبر ممنوع ہیں)۔' : 'Caste may only contain letters, spaces, (), -, /, and dots (no numbers or special symbols).');
+        return false;
+      }
+      if (!formData.hometown || formData.hometown.trim().length < 2 || !isValidTaxonomyText(formData.hometown)) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست آبائی شہر درج فرمائیں (صرف حروف)۔' : 'Please enter a valid hometown (letters only).');
+        return false;
+      }
+      if (!formData.currentCity || formData.currentCity.trim().length < 2 || !isValidTaxonomyText(formData.currentCity)) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست موجودہ شہر درج فرمائیں (صرف حروف)۔' : 'Please enter a valid current city (letters only).');
+        return false;
+      }
+      if (!formData.residenceArea || formData.residenceArea.trim().length < 2 || !isValidCareerEduText(formData.residenceArea)) {
+        setValidationError(language === 'ur' ? 'براہ کرم رہائشی علاقہ درج فرمائیں (جیسے DHA Phase 5)۔' : 'Please enter a valid residence area (e.g. DHA Phase 5).');
         return false;
       }
     } else if (step === 2) {
-      if (!formData.education || formData.education.trim().length < 2) {
-        setValidationError(language === 'ur' ? 'براہ کرم تعلیم کا اندراج فرمائیں۔' : 'Please enter education level / degree.');
+      if (!formData.education || formData.education.trim().length < 2 || !isValidCareerEduText(formData.education)) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست تعلیمی ڈگری درج فرمائیں۔' : 'Please enter a valid education level / degree.');
         return false;
       }
-      if (!formData.educationField || formData.educationField.trim().length < 2) {
-        setValidationError(language === 'ur' ? 'براہ کرم تعلیمی شعبہ درج فرمائیں۔' : 'Please enter education field / specialization.');
+      if (!formData.educationField || formData.educationField.trim().length < 2 || !isValidCareerEduText(formData.educationField)) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست تعلیمی شعبہ درج فرمائیں۔' : 'Please enter a valid education field / specialization.');
         return false;
       }
-      if (!formData.occupation || formData.occupation.trim().length < 2) {
-        setValidationError(language === 'ur' ? 'براہ کرم موجودہ پیشہ درج فرمائیں۔' : 'Please enter occupation.');
+      if (!formData.occupation || formData.occupation.trim().length < 2 || !isValidCareerEduText(formData.occupation)) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست موجودہ پیشہ درج فرمائیں۔' : 'Please enter a valid occupation.');
         return false;
       }
-      if (!formData.jobTitle || formData.jobTitle.trim().length < 2) {
-        setValidationError(language === 'ur' ? 'براہ کرم عہدہ / ملازمت کا عنوان درج فرمائیں۔' : 'Please enter job title.');
+      if (!formData.jobTitle || formData.jobTitle.trim().length < 2 || !isValidCareerEduText(formData.jobTitle)) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست عہدہ / ملازمت کا عنوان درج فرمائیں۔' : 'Please enter a valid job title.');
         return false;
       }
       if (formData.monthlyIncomePKR !== undefined && (isNaN(formData.monthlyIncomePKR) || formData.monthlyIncomePKR < 0)) {
         setValidationError(language === 'ur' ? 'ماہانہ آمدنی صفر یا اس سے زیادہ ہونی چاہیے۔' : 'Monthly income must be 0 or greater.');
         return false;
       }
+    } else if (step === 3) {
+      if (!formData.contactPerson || formData.contactPerson.trim().length < 2 || !isValidPersonName(formData.contactPerson)) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ کار کا نام درج فرمائیں (صرف حروف)۔' : 'Please enter a valid contact person name (letters only).');
+        return false;
+      }
+      if (!formData.contactPhone || formData.contactPhone.replace(/\D/g, '').length < 7) {
+        setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ فون نمبر درج فرمائیں (کم از کم ۷ ہندسے)۔' : 'Please enter a valid contact phone number (at least 7 digits).');
+        return false;
+      }
+    } else if (step === 5) {
+      if (!formData.representativeConsentCertified) {
+        setValidationError(
+          language === 'ur'
+            ? 'امیدوار / سرپرست کی رضامندی کی قانونی تصدیق لازمی ہے (OPEN-004)۔'
+            : 'Legal certification of candidate/guardian consent is required (OPEN-004).'
+        );
+        return false;
+      }
     }
     return true;
   };
 
-  const handlePhotoSelection = (file: File | undefined) => {
-    if (!file) return;
+  const addValidatedPhotoFiles = (files: FileList | File[] | null | undefined) => {
+    if (!files) return;
     setValidationError(null);
-    const check = validatePhotoFile({ name: file.name, size: file.size, type: file.type });
-    if (!check.valid) {
-      setValidationError(language === 'ur' ? check.error!.messageUrdu : check.error!.messageEn);
-      return;
+    const list = Array.from(files);
+    const nextPhotos: Array<{ id: string; file: File; previewUrl: string }> = [];
+    for (const file of list) {
+      const check = validatePhotoFile({ name: file.name, size: file.size, type: file.type });
+      if (!check.valid) {
+        setValidationError(language === 'ur' ? check.error!.messageUrdu : check.error!.messageEn);
+        return;
+      }
+      nextPhotos.push({
+        id: `photo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        file,
+        previewUrl: URL.createObjectURL(file),
+      });
     }
-    if (photoPreviewUrl) {
-      URL.revokeObjectURL(photoPreviewUrl);
+    if (nextPhotos.length > 0) {
+      setSelectedPhotos((prev) => [...prev, ...nextPhotos]);
+      setFormData((prev) => ({ ...prev, photoUrl: '' }));
     }
-    setSelectedPhotoFile(file);
-    setPhotoPreviewUrl(URL.createObjectURL(file));
-    setFormData((prev) => ({ ...prev, photoUrl: '' }));
   };
 
-  const handleClearPhoto = () => {
-    if (photoPreviewUrl) {
-      URL.revokeObjectURL(photoPreviewUrl);
+  const handleRemovePhoto = (photoId: string) => {
+    setSelectedPhotos((prev) => {
+      const target = prev.find((p) => p.id === photoId);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return prev.filter((p) => p.id !== photoId);
+    });
+  };
+
+  const startLiveCamera = async (facing: 'environment' | 'user' = cameraFacingMode) => {
+    setCameraError(null);
+    setValidationError(null);
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      cameraPhotoInputRef.current?.click();
+      return;
     }
-    setSelectedPhotoFile(null);
-    setPhotoPreviewUrl(null);
-    if (devicePhotoInputRef.current) devicePhotoInputRef.current.value = '';
-    if (cameraPhotoInputRef.current) cameraPhotoInputRef.current.value = '';
+    stopCameraStream();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing } },
+        audio: false,
+      });
+      cameraStreamRef.current = stream;
+      setCameraFacingMode(facing);
+      setIsCameraOpen(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.play().catch(() => {});
+        }
+      }, 50);
+    } catch (err: any) {
+      setCameraError(
+        language === 'ur'
+          ? 'کیمرہ دستیاب نہیں یا اجازت نہیں دی گئی۔ براہ کرم کیمرہ کی اجازت دیں یا ڈیوائس سے تصویر منتخب کریں۔'
+          : `Camera unavailable or permission denied (${err?.message || 'access blocked'}). Allow camera access or select from device.`
+      );
+    }
+  };
+
+  const handleCaptureCameraFrame = () => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) return;
+        const capturedFile = new File([blob], `camera-capture-${Date.now()}.jpg`, { type: 'image/jpeg' });
+        addValidatedPhotoFiles([capturedFile]);
+        stopCameraStream();
+        setIsCameraOpen(false);
+      },
+      'image/jpeg',
+      0.92
+    );
+  };
+
+  const handleCloseCamera = () => {
+    stopCameraStream();
+    setIsCameraOpen(false);
   };
 
   const handleNext = () => {
@@ -254,16 +387,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   };
 
   const handleFinalSubmit = () => {
-    if (!validateStep(1) || !validateStep(2)) return;
-
-    if (!formData.representativeConsentCertified) {
-      setValidationError(
-        language === 'ur'
-          ? 'امیدوار / سرپرست کی رضامندی کی قانونی تصدیق لازمی ہے (OPEN-004)۔'
-          : 'Legal certification of candidate/guardian consent is required (OPEN-004).'
-      );
-      return;
-    }
+    if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(5)) return;
 
     const newRefCode = generateReferenceCode();
     const isStaffSession = !!(session?.isAuthenticated && (session.role === 'nadeem' || session.role === 'admin'));
@@ -330,7 +454,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         : undefined,
     };
 
-    onSaveProfile(finalProfile, selectedPhotoFile || undefined);
+    onSaveProfile(finalProfile, selectedPhotos.map((p) => p.file));
   };
 
   const stepsList = [
@@ -569,12 +693,43 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.aqeedah}</label>
+                <label className="block font-semibold text-[#182848] mb-1">
+                  {language === 'ur' ? 'مذہب *' : 'Religion *'}
+                </label>
+                <select
+                  value={formData.religion || ''}
+                  onChange={(e) => setFormData({ ...formData, religion: e.target.value })}
+                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none bg-white"
+                >
+                  <option value="">{language === 'ur' ? '-- مذہب منتخب کریں --' : '-- Select Religion --'}</option>
+                  <option value="Islam">{language === 'ur' ? 'اسلام (Islam)' : 'Islam'}</option>
+                  <option value="Christianity">{language === 'ur' ? 'مسیحیت (Christianity)' : 'Christianity'}</option>
+                  <option value="Hinduism">{language === 'ur' ? 'ہندو مت (Hinduism)' : 'Hinduism'}</option>
+                  <option value="Sikhism">{language === 'ur' ? 'سکھ مت (Sikhism)' : 'Sikhism'}</option>
+                  <option value="Other">{language === 'ur' ? 'دیگر' : 'Other'}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#182848] mb-1">{t.aqeedah} *</label>
                 <input
                   type="text"
                   value={formData.aqeedah}
                   onChange={(e) => setFormData({ ...formData, aqeedah: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Sunni / Hanafi"
+                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#182848] mb-1">
+                  {language === 'ur' ? 'آبائی شہر *' : 'Hometown *'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.hometown}
+                  onChange={(e) => setFormData({ ...formData, hometown: toTitleCaseInput(e.target.value) })}
+                  placeholder="e.g. Multan / Lahore"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
               </div>
@@ -591,7 +746,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.residenceArea}</label>
+                <label className="block font-semibold text-[#182848] mb-1">{t.residenceArea} *</label>
                 <input
                   type="text"
                   value={formData.residenceArea}
@@ -834,6 +989,35 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 className="w-full rounded-xl border border-[#E7E2D8] p-3 text-xs focus:border-[#182848] focus:outline-none"
               />
             </div>
+
+            {/* Contact Person & Phone (Required for intake verification) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm bg-white/40 p-4 rounded-2xl border border-[#E7E2D8]">
+              <div>
+                <label className="block font-semibold text-[#182848] mb-1">
+                  {language === 'ur' ? 'رابطہ کار / سرپرست کا نام *' : 'Contact Person / Guardian Name *'}
+                </label>
+                <input
+                  type="text"
+                  value={formData.contactPerson || ''}
+                  onChange={(e) => setFormData({ ...formData, contactPerson: toTitleCaseInput(e.target.value) })}
+                  placeholder="e.g. Tariq Mahmood (Father)"
+                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-[#182848] mb-1">
+                  {language === 'ur' ? 'رابطہ فون / واٹس ایپ نمبر *' : 'Contact Phone / WhatsApp *'}
+                </label>
+                <input
+                  type="tel"
+                  dir="ltr"
+                  value={formData.contactPhone || ''}
+                  onChange={(e) => setFormData({ ...formData, contactPhone: e.target.value })}
+                  placeholder="+92 300 1234567"
+                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
+                />
+              </div>
+            </div>
           </div>
         )}
 
@@ -1047,16 +1231,20 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
               <div className="space-y-3">
                 <label className="block font-semibold text-[#182848]">
                   {language === 'ur'
-                    ? 'امیدوار کی تصویر منتخب کریں (صرف JPEG, PNG, WEBP — زیادہ سے زیادہ 5 MB)'
-                    : 'Candidate Photograph (JPEG, PNG, or WEBP — max 5 MB)'}
+                    ? 'امیدوار کی تصاویر منتخب کریں (متعدد تصاویر ممکن ہیں — JPEG, PNG, WEBP، زیادہ سے زیادہ 5 MB)'
+                    : 'Candidate Photographs (Multiple allowed — JPEG, PNG, or WEBP, max 5 MB each)'}
                 </label>
 
                 <input
                   ref={devicePhotoInputRef}
                   type="file"
+                  multiple
                   accept={ALLOWED_MIME_TYPES.join(',')}
                   className="hidden"
-                  onChange={(e) => handlePhotoSelection(e.target.files?.[0])}
+                  onChange={(e) => {
+                    addValidatedPhotoFiles(e.target.files);
+                    e.target.value = '';
+                  }}
                 />
                 <input
                   ref={cameraPhotoInputRef}
@@ -1064,7 +1252,10 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                   accept={ALLOWED_MIME_TYPES.join(',')}
                   capture="environment"
                   className="hidden"
-                  onChange={(e) => handlePhotoSelection(e.target.files?.[0])}
+                  onChange={(e) => {
+                    addValidatedPhotoFiles(e.target.files);
+                    e.target.value = '';
+                  }}
                 />
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1074,42 +1265,98 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                     className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#182848]/25 bg-white hover:bg-[#F7F3EA] px-4 py-2.5 text-xs font-semibold text-[#182848] transition-colors cursor-pointer"
                   >
                     <Upload className="w-4 h-4 text-[#B69A62]" />
-                    <span>{language === 'ur' ? 'ڈیوائس سے تصویر منتخب کریں' : 'Select Image from Device'}</span>
+                    <span>{language === 'ur' ? 'ڈیوائس سے تصاویر منتخب کریں' : 'Select Images from Device'}</span>
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => cameraPhotoInputRef.current?.click()}
+                    onClick={() => startLiveCamera('environment')}
                     className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#182848]/25 bg-white hover:bg-[#F7F3EA] px-4 py-2.5 text-xs font-semibold text-[#182848] transition-colors cursor-pointer"
                   >
                     <Camera className="w-4 h-4 text-[#B69A62]" />
-                    <span>{language === 'ur' ? 'کیمرہ استعمال کریں' : 'Use Camera'}</span>
+                    <span>{language === 'ur' ? 'کیمرہ کھولیں اور تصویر کھینچیں' : 'Open Camera & Capture'}</span>
                   </button>
                 </div>
 
-                {selectedPhotoFile && photoPreviewUrl && (
-                  <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={photoPreviewUrl}
-                        alt={language === 'ur' ? 'منتخب تصویر کا پیش نظارہ' : 'Selected candidate photo preview'}
-                        className="h-14 w-14 rounded-lg object-cover border border-emerald-300 shrink-0"
+                {cameraError && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
+                    {cameraError}
+                  </div>
+                )}
+
+                {isCameraOpen && (
+                  <div className="rounded-2xl border-2 border-[#182848] bg-slate-950 p-4 space-y-3 text-white">
+                    <div className="relative overflow-hidden rounded-xl bg-black aspect-video max-h-72 flex items-center justify-center">
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="w-full h-full object-contain"
                       />
-                      <div className="min-w-0">
-                        <p className="font-semibold text-[#182848] truncate">{selectedPhotoFile.name}</p>
-                        <p className="text-[11px] text-[#68716D]">
-                          {selectedPhotoFile.type} • {(selectedPhotoFile.size / 1024).toFixed(1)} KB
-                        </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startLiveCamera(cameraFacingMode === 'environment' ? 'user' : 'environment')}
+                        className="min-h-[44px] px-3 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-medium cursor-pointer"
+                      >
+                        {language === 'ur' ? 'کیمرہ تبدیل کریں' : 'Switch Camera'}
+                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleCloseCamera}
+                          className="min-h-[44px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-medium cursor-pointer"
+                        >
+                          {language === 'ur' ? 'بند کریں' : 'Cancel'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCaptureCameraFrame}
+                          className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#B69A62] hover:bg-[#a38750] text-[#182848] text-xs font-bold cursor-pointer"
+                        >
+                          <Camera className="w-4 h-4" />
+                          <span>{language === 'ur' ? 'تصویر کھینچیں' : 'Click & Use Image'}</span>
+                        </button>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={handleClearPhoto}
-                      className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer shrink-0"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>{language === 'ur' ? 'ہٹائیں' : 'Remove'}</span>
-                    </button>
+                  </div>
+                )}
+
+                {selectedPhotos.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {selectedPhotos.map((photoItem, idx) => (
+                      <div
+                        key={photoItem.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <img
+                            src={photoItem.previewUrl}
+                            alt={`${language === 'ur' ? 'تصویر' : 'Photo'} ${idx + 1}`}
+                            className="h-14 w-14 rounded-lg object-cover border border-emerald-300 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="font-semibold text-[#182848] truncate">
+                              {idx === 0 ? (language === 'ur' ? 'بنیادی: ' : 'Primary: ') : ''}
+                              {photoItem.file.name}
+                            </p>
+                            <p className="text-[11px] text-[#68716D]">
+                              {photoItem.file.type} • {(photoItem.file.size / 1024).toFixed(1)} KB
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(photoItem.id)}
+                          className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-100 cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>{language === 'ur' ? 'ہٹائیں' : 'Remove'}</span>
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -1133,47 +1380,202 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
 
             <div className="space-y-4 text-xs">
               {[
-                { key: 'age', labelEn: 'Age Preference (24 - 32)', labelUr: 'عمر کی ترجیح (۲۴ تا ۳۲ سال)' },
-                { key: 'religion', labelEn: 'Religion (Islam)', labelUr: 'مذہب (اسلام)' },
-                { key: 'aqeedah', labelEn: 'Aqeedah / Sect (Sunni / Hanafi)', labelUr: 'مسلک و عقیدہ' },
-                { key: 'education', labelEn: 'Minimum Education (Graduation/Masters)', labelUr: 'کم از کم تعلیم' },
+                { key: 'age', labelEn: 'Age Preference (Years)', labelUr: 'عمر کی ترجیح (سال)' },
+                { key: 'religion', labelEn: 'Religion Preference', labelUr: 'مذہب کی ترجیح' },
+                { key: 'aqeedah', labelEn: 'Aqeedah / Sect Preference', labelUr: 'مسلک و عقیدہ' },
+                { key: 'education', labelEn: 'Minimum Education', labelUr: 'کم از کم تعلیم' },
                 { key: 'caste', labelEn: 'Caste / Biradari Standing', labelUr: 'قوم و برادری' },
-                { key: 'height', labelEn: 'Height Requirement', labelUr: 'قد کی شرط' },
+                { key: 'height', labelEn: 'Minimum Height (Fixed Feet / Inches)', labelUr: 'قد کی شرط (فٹ / انچ)' },
+                { key: 'city', labelEn: 'Preferred City & Relocation', labelUr: 'پسندیدہ شہر و رہائش' },
                 { key: 'workAfterMarriage', labelEn: 'Work After Marriage', labelUr: 'شادی کے بعد ملازمت' },
               ].map(({ key, labelEn, labelUr }) => {
                 const currentClassification =
                   formData.preferences?.criteriaClassifications?.[key] || 'preferred';
+                const prefs = formData.preferences!;
+                const updatePrefs = (patch: Partial<typeof prefs>) =>
+                  setFormData({ ...formData, preferences: { ...prefs, ...patch } });
+                const prefHeight = parseFixedHeightParts(prefs.heightMin);
+
                 return (
                   <div
                     key={key}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-2xl border border-white/20 bg-white/10 backdrop-blur-md gap-3"
+                    className="flex flex-col gap-3 p-4 rounded-2xl border border-[#E7E2D8] bg-white/60 backdrop-blur-md"
                   >
-                    <div>
-                      <span className="font-semibold text-sm text-[#182848] block">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <span className="font-semibold text-sm text-[#182848]">
                         {language === 'ur' ? labelUr : labelEn}
                       </span>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {(['mandatory', 'preferred', 'acceptable_range', 'unknown'] as const).map((imp) => (
+                          <button
+                            key={imp}
+                            type="button"
+                            onClick={() => handleUpdateClassification(key, imp)}
+                            className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors cursor-pointer ${
+                              currentClassification === imp
+                                ? imp === 'mandatory'
+                                  ? 'bg-rose-700 text-white font-bold'
+                                  : imp === 'preferred'
+                                  ? 'bg-[#182848] text-white font-bold'
+                                  : 'bg-[#B69A62] text-white font-bold'
+                                : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#252E2C]'
+                            }`}
+                          >
+                            {imp === 'mandatory'
+                              ? (language === 'ur' ? 'لازمی' : 'Mandatory')
+                              : imp === 'preferred'
+                              ? (language === 'ur' ? 'ترجیحی' : 'Preferred')
+                              : imp === 'acceptable_range'
+                              ? (language === 'ur' ? 'قابلِ قبول' : 'Range')
+                              : (language === 'ur' ? 'معلوم نہیں' : 'Unknown')}
+                          </button>
+                        ))}
+                      </div>
                     </div>
 
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {(['mandatory', 'preferred', 'acceptable_range', 'unknown'] as const).map((imp) => (
-                        <button
-                          key={imp}
-                          type="button"
-                          onClick={() => handleUpdateClassification(key, imp)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-medium transition-colors ${
-                            currentClassification === imp
-                              ? imp === 'mandatory'
-                                ? 'bg-rose-700 text-white font-bold'
-                                : imp === 'preferred'
-                                ? 'bg-[#182848] text-white font-bold'
-                                : 'bg-[#B69A62] text-white font-bold'
-                              : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#252E2C]'
-                          }`}
+                    {key === 'age' && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <input
+                          type="number"
+                          min={18}
+                          max={90}
+                          value={prefs.ageMin || ''}
+                          onChange={(e) => updatePrefs({ ageMin: e.target.value ? Number(e.target.value) : 0 })}
+                          placeholder={language === 'ur' ? 'کم از کم عمر (مثلاً 22)' : 'Min Age (e.g. 22)'}
+                          className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                        />
+                        <input
+                          type="number"
+                          min={18}
+                          max={100}
+                          value={prefs.ageMax || ''}
+                          onChange={(e) => updatePrefs({ ageMax: e.target.value ? Number(e.target.value) : 0 })}
+                          placeholder={language === 'ur' ? 'زیادہ سے زیادہ عمر (مثلاً 32)' : 'Max Age (e.g. 32)'}
+                          className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                        />
+                      </div>
+                    )}
+
+                    {key === 'religion' && (
+                      <select
+                        value={prefs.religion || ''}
+                        onChange={(e) => updatePrefs({ religion: e.target.value })}
+                        className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                      >
+                        <option value="">{language === 'ur' ? '-- کوئی بھی / منتخب کریں --' : '-- Any / Select Religion --'}</option>
+                        <option value="Islam">Islam</option>
+                        <option value="Christianity">Christianity</option>
+                        <option value="Hinduism">Hinduism</option>
+                        <option value="Sikhism">Sikhism</option>
+                        <option value="Other">Other</option>
+                      </select>
+                    )}
+
+                    {key === 'aqeedah' && (
+                      <input
+                        type="text"
+                        value={prefs.aqeedah || ''}
+                        onChange={(e) => updatePrefs({ aqeedah: toTitleCaseInput(e.target.value) })}
+                        placeholder="e.g. Sunni / Hanafi / Ahl-e-Hadith / Shia"
+                        className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                      />
+                    )}
+
+                    {key === 'education' && (
+                      <input
+                        type="text"
+                        value={prefs.educationMin || ''}
+                        onChange={(e) => updatePrefs({ educationMin: toTitleCaseInput(e.target.value) })}
+                        placeholder="e.g. Bachelors / Masters / MBBS"
+                        className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                      />
+                    )}
+
+                    {key === 'caste' && (
+                      <input
+                        type="text"
+                        value={prefs.caste || ''}
+                        onChange={(e) => updatePrefs({ caste: toTitleCaseInput(e.target.value) })}
+                        placeholder="e.g. Any / Syed / Arain / Rajput"
+                        className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                      />
+                    )}
+
+                    {key === 'height' && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <select
+                          value={prefHeight.feet}
+                          onChange={(e) => {
+                            const ft = e.target.value ? Number(e.target.value) : '';
+                            updatePrefs({
+                              heightMin: ft === '' ? '' : formatFixedHeight(ft, prefHeight.inches === '' ? 0 : prefHeight.inches),
+                            });
+                          }}
+                          className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
                         >
-                          {imp === 'mandatory' ? 'Mandatory' : imp === 'preferred' ? 'Preferred' : imp === 'acceptable_range' ? 'Range' : 'Unknown'}
-                        </button>
-                      ))}
-                    </div>
+                          <option value="">{language === 'ur' ? '-- فٹ --' : '-- Min Feet --'}</option>
+                          {[4, 5, 6, 7].map((ft) => (
+                            <option key={ft} value={ft}>{ft} ft</option>
+                          ))}
+                        </select>
+                        <select
+                          value={prefHeight.inches}
+                          onChange={(e) => {
+                            const inc = e.target.value !== '' ? Number(e.target.value) : '';
+                            updatePrefs({
+                              heightMin: inc === '' ? '' : formatFixedHeight(prefHeight.feet === '' ? 5 : prefHeight.feet, inc),
+                            });
+                          }}
+                          className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                        >
+                          <option value="">{language === 'ur' ? '-- انچ --' : '-- Min Inches --'}</option>
+                          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((inc) => (
+                            <option key={inc} value={inc}>{inc} in</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    {key === 'city' && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input
+                          type="text"
+                          value={(prefs.cityPreferences || []).join(', ')}
+                          onChange={(e) =>
+                            updatePrefs({
+                              cityPreferences: e.target.value
+                                .split(',')
+                                .map((c) => toTitleCaseInput(c.trim()))
+                                .filter(Boolean),
+                            })
+                          }
+                          placeholder="e.g. Lahore, Islamabad, Karachi"
+                          className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                        />
+                        <select
+                          value={prefs.relocationPreference || 'willing_to_relocate'}
+                          onChange={(e) => updatePrefs({ relocationPreference: e.target.value as any })}
+                          className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                        >
+                          <option value="willing_to_relocate">{language === 'ur' ? 'منتقلی پر رضامند' : 'Willing to Relocate'}</option>
+                          <option value="same_city_only">{language === 'ur' ? 'صرف اسی شہر میں' : 'Same City Only'}</option>
+                          <option value="abroad_preferred">{language === 'ur' ? 'بیرونِ ملک ترجیحی' : 'Abroad Preferred'}</option>
+                        </select>
+                      </div>
+                    )}
+
+                    {key === 'workAfterMarriage' && (
+                      <select
+                        value={prefs.workAfterMarriagePreference || 'optional'}
+                        onChange={(e) => updatePrefs({ workAfterMarriagePreference: e.target.value as any })}
+                        className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white text-xs"
+                      >
+                        <option value="optional">{language === 'ur' ? 'اختیاری (Optional)' : 'Optional / Mutual Decision'}</option>
+                        <option value="yes">{language === 'ur' ? 'ہاں (اجازت / حوصلہ افزائی)' : 'Yes (Permitted / Encouraged)'}</option>
+                        <option value="no">{language === 'ur' ? 'نہیں (گھریلو ترجیح)' : 'No (Homemaker Preferred)'}</option>
+                      </select>
+                    )}
                   </div>
                 );
               })}
