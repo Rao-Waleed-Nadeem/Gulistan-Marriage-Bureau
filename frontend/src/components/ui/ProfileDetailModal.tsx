@@ -30,6 +30,7 @@ interface ProfileDetailModalProps {
   onFindMatch?: (profile: ProfileRecord) => void;
   onShareWhatsApp?: (profile: ProfileRecord) => void;
   showInternalNotes?: boolean;
+  onToggleIncomeDisclosure?: (profile: ProfileRecord, nextDisclosed: boolean) => Promise<void> | void;
 }
 
 export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
@@ -40,12 +41,19 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   onFindMatch,
   onShareWhatsApp,
   showInternalNotes = false,
+  onToggleIncomeDisclosure,
 }) => {
+  const [isUpdatingIncome, setIsUpdatingIncome] = React.useState(false);
+
   if (!isOpen || !profile) return null;
 
   const t = translations[language];
   const isRTL = language === 'ur';
-  const landConversion = profile.property ? convertMarlaToKanal(profile.property.areaMarlas) : null;
+  const propertyList = profile.properties && profile.properties.length > 0
+    ? profile.properties
+    : profile.property
+      ? [profile.property]
+      : [];
 
   const statusConfig = {
     pending_review: {
@@ -247,11 +255,47 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 <span className="text-[#68716D] block">{t.jobTitle}</span>
                 <span className="font-semibold text-[#182848]">{profile.jobTitle}</span>
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <span className="text-[#68716D] block">{t.monthlyIncome}</span>
-                <span className="font-semibold text-[#182848]">
-                  {profile.monthlyIncomePKR ? `${formatPKR(profile.monthlyIncomePKR)} / mo` : (isRTL ? 'غیر ظاہر شدہ' : 'Undisclosed')}
-                </span>
+                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                  <span className="font-semibold text-[#182848]">
+                    {profile.monthlyIncomePKR !== undefined && profile.monthlyIncomePKR !== null
+                      ? `${formatPKR(profile.monthlyIncomePKR)} / mo`
+                      : (isRTL ? 'غیر ظاہر شدہ' : 'Withheld for Privacy')}
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      profile.monthlyIncomeDisclosed
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}
+                  >
+                    {profile.monthlyIncomeDisclosed
+                      ? (isRTL ? 'ظاہر شدہ' : 'Disclosed')
+                      : (isRTL ? 'رازداری کے تحت خفیہ' : 'Withheld (Private)')}
+                  </span>
+                  {showInternalNotes && onToggleIncomeDisclosure && (
+                    <button
+                      type="button"
+                      disabled={isUpdatingIncome}
+                      onClick={async () => {
+                        setIsUpdatingIncome(true);
+                        try {
+                          await onToggleIncomeDisclosure(profile, !profile.monthlyIncomeDisclosed);
+                        } finally {
+                          setIsUpdatingIncome(false);
+                        }
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-[#182848] text-[#F7F3EA] text-[10px] font-semibold hover:bg-[#283848] disabled:opacity-50 cursor-pointer transition-colors"
+                    >
+                      {isUpdatingIncome
+                        ? (isRTL ? 'محفوظ ہو رہا ہے...' : 'Updating...')
+                        : profile.monthlyIncomeDisclosed
+                          ? (isRTL ? 'آمدنی خفیہ کریں' : 'Set Do Not Disclose')
+                          : (isRTL ? 'آمدنی ظاہر کریں' : 'Set Disclose Salary')}
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </div>
@@ -327,34 +371,46 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
               <Home className="w-5 h-5 text-[#B69A62]" />
               <span>{isRTL ? 'جائیداد اور رہائش' : 'Property & Housing Estate'}</span>
             </h3>
-            {profile.property && landConversion ? (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-                <div>
-                  <span className="text-[#68716D] block">{t.propertyType}</span>
-                  <span className="font-semibold capitalize text-[#182848]">{profile.property.propertyType}</span>
-                </div>
-                <div>
-                  <span className="text-[#68716D] block">{t.propertyOwnership}</span>
-                  <span className="font-semibold capitalize text-[#182848]">{profile.property.ownership}</span>
-                </div>
-                <div>
-                  <span className="text-[#68716D] block">{t.landAreaMarla}</span>
-                  <span className="font-semibold text-[#182848]">
-                    {isRTL ? landConversion.formattedUrdu : landConversion.formattedEn}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[#68716D] block">{t.approxValue}</span>
-                  <span className="font-semibold text-[#182848]">
-                    {profile.property.approxValuePKR ? formatPKR(profile.property.approxValuePKR) : 'Undisclosed'}
-                  </span>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-[#68716D] block">{t.householdType}</span>
-                  <span className="font-semibold capitalize text-[#182848]">
-                    {profile.property.householdArrangement.replace('_', ' ')} Family System
-                  </span>
-                </div>
+            {propertyList.length > 0 ? (
+              <div className="space-y-4">
+                {propertyList.map((prop, idx) => {
+                  const conv = convertMarlaToKanal(prop.areaMarlas);
+                  return (
+                    <div key={idx} className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs p-3 rounded-xl bg-[#F7F3EA]/50 border border-[#E7E2D8]">
+                      {propertyList.length > 1 && (
+                        <div className="col-span-2 sm:col-span-3 font-bold text-[#182848]">
+                          {isRTL ? `جائیداد #${idx + 1}` : `Property #${idx + 1}`}
+                        </div>
+                      )}
+                      <div>
+                        <span className="text-[#68716D] block">{t.propertyType}</span>
+                        <span className="font-semibold capitalize text-[#182848]">{prop.propertyType}</span>
+                      </div>
+                      <div>
+                        <span className="text-[#68716D] block">{t.propertyOwnership}</span>
+                        <span className="font-semibold capitalize text-[#182848]">{prop.ownership}</span>
+                      </div>
+                      <div>
+                        <span className="text-[#68716D] block">{t.landAreaMarla}</span>
+                        <span className="font-semibold text-[#182848]">
+                          {isRTL ? conv.formattedUrdu : conv.formattedEn}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[#68716D] block">{t.approxValue}</span>
+                        <span className="font-semibold text-[#182848]">
+                          {prop.approxValuePKR ? formatPKR(prop.approxValuePKR) : 'Undisclosed'}
+                        </span>
+                      </div>
+                      <div className="col-span-2">
+                        <span className="text-[#68716D] block">{t.householdType}</span>
+                        <span className="font-semibold capitalize text-[#182848]">
+                          {prop.householdArrangement.replace('_', ' ')} Family System
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <p className="text-xs text-[#68716D] italic">

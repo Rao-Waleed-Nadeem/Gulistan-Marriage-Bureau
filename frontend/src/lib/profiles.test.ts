@@ -52,6 +52,11 @@ const sampleValidDTO: Partial<ProfileRecord> = {
   occupation: 'Design Engineer',
   jobTitle: 'Lead CAD Engineer',
   monthlyIncomePKR: 180000,
+  monthlyIncomeDisclosed: false,
+  fatherStatus: 'alive',
+  fatherOccupation: 'Retired Civil Engineer',
+  motherStatus: 'alive',
+  motherOccupation: 'Homemaker',
   hometown: 'Faisalabad',
   currentCity: 'Lahore',
   residenceArea: 'Model Town',
@@ -248,6 +253,7 @@ test('validateSiblingRecord enforces valid Pakistani matrimonial sibling invaria
   // Valid sibling
   const validSib = validateSiblingRecord({
     relation: 'brother',
+    name: 'Hamza Tariq',
     age: 26,
     maritalStatus: 'married',
     occupation: 'Doctor',
@@ -569,5 +575,121 @@ test('character validators reject numbers in names/caste while allowing (), -, /
   const badNameRes = validateProfileInput({ ...sampleValidDTO, fullName: 'Fatima 99' });
   assert.equal(badNameRes.valid, false);
   assert.ok(badNameRes.errors.some((e) => e.field === 'fullName' && e.code === 'INVALID_CHARACTERS'));
+});
+
+test('validateProfileInput enforces mandatory salary, parent occupations (even if deceased), required sibling fields, and multi-property', () => {
+  // Missing monthlyIncomePKR fails on standard intake
+  const missingSalary = validateProfileInput({ ...sampleValidDTO, monthlyIncomePKR: undefined });
+  assert.equal(missingSalary.valid, false);
+  assert.ok(missingSalary.errors.some((e) => e.field === 'monthlyIncomePKR'));
+
+  // Deceased parent still requires occupation
+  const missingDeceasedFatherOcc = validateProfileInput({
+    ...sampleValidDTO,
+    fatherStatus: 'deceased',
+    fatherOccupation: '',
+  });
+  assert.equal(missingDeceasedFatherOcc.valid, false);
+  assert.ok(missingDeceasedFatherOcc.errors.some((e) => e.field === 'fatherOccupation'));
+
+  // Valid deceased parents with previous occupations pass
+  const deceasedParentsValid = validateProfileInput({
+    ...sampleValidDTO,
+    fatherStatus: 'deceased',
+    fatherOccupation: 'Retired Principal',
+    motherStatus: 'deceased',
+    motherOccupation: 'Homemaker',
+  });
+  assert.equal(deceasedParentsValid.valid, true);
+
+  // Sibling missing required fields (name, occupation, age) fails, while marriageDetails stays optional
+  const incompleteSib = validateSiblingRecord({ relation: 'sister', maritalStatus: 'never_married' });
+  assert.ok(incompleteSib.some((e) => e.field === 'sibling.name'));
+  assert.ok(incompleteSib.some((e) => e.field === 'sibling.occupation'));
+  assert.ok(incompleteSib.some((e) => e.field === 'sibling.age'));
+
+  const completeSibWithoutMarriageDetails = validateSiblingRecord({
+    relation: 'sister',
+    name: 'Ayesha Tariq',
+    maritalStatus: 'married',
+    occupation: 'Lecturer',
+    age: 29,
+  });
+  assert.equal(completeSibWithoutMarriageDetails.length, 0);
+
+  // Multiple properties validated
+  const multiProp = validateProfileInput({
+    ...sampleValidDTO,
+    properties: [
+      {
+        ownership: 'owned',
+        propertyType: 'house',
+        areaMarlas: 20,
+        city: 'Lahore',
+        locality: 'Model Town',
+        householdArrangement: 'independent',
+      },
+      {
+        ownership: 'family_owned',
+        propertyType: 'plot',
+        areaMarlas: 10,
+        city: 'Islamabad',
+        locality: 'DHA',
+        householdArrangement: 'independent',
+      },
+    ],
+  });
+  assert.equal(multiProp.valid, true);
+});
+
+test('sanitizeProfileForRole respects monthlyIncomeDisclosed privacy flag and scrubs multi-property monetary values', () => {
+  const baseProfile: any = {
+    ...sampleValidDTO,
+    id: 'GLS-999',
+    status: 'active',
+    source: 'walk_in',
+    siblings: [],
+    preferences: {
+      ageMin: 22,
+      ageMax: 30,
+      heightMin: "5'2\"",
+      maritalStatus: ['never_married'],
+      religion: 'Islam',
+      aqeedah: 'Sunni',
+      caste: 'Any',
+      educationMin: 'Bachelors',
+      preferredOccupations: [],
+      cityPreferences: ['Lahore'],
+      propertyExpectation: '',
+      familyArrangement: 'any',
+      criteriaClassifications: {},
+    },
+    monthlyIncomePKR: 350000,
+    monthlyIncomeDisclosed: false,
+    properties: [
+      {
+        ownership: 'owned',
+        propertyType: 'house',
+        areaMarlas: 20,
+        approxValuePKR: 90000000,
+        city: 'Lahore',
+        locality: 'DHA Phase 5',
+        householdArrangement: 'independent',
+      },
+    ],
+    createdAt: '2026-01-01',
+    updatedAt: '2026-01-01',
+  };
+
+  const thirdPartyWithheld = sanitizeProfileForRole(baseProfile, 'customer', false);
+  assert.equal(thirdPartyWithheld.monthlyIncomePKR, undefined);
+  assert.equal(thirdPartyWithheld.properties?.[0]?.approxValuePKR, undefined);
+
+  const staffView = sanitizeProfileForRole(baseProfile, 'nadeem', false);
+  assert.equal(staffView.monthlyIncomePKR, 350000);
+  assert.equal(staffView.properties?.[0]?.approxValuePKR, 90000000);
+
+  const thirdPartyDisclosed = sanitizeProfileForRole({ ...baseProfile, monthlyIncomeDisclosed: true }, 'customer', false);
+  assert.equal(thirdPartyDisclosed.monthlyIncomePKR, 350000);
 });
 

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ProfileRecord, SiblingRecord, Language, MaritalStatus, Gender } from '../../types';
+import { ProfileRecord, SiblingRecord, PropertyDetails, Language, MaritalStatus, Gender } from '../../types';
 import { translations } from '../../i18n/translations';
 import { convertMarlaToKanal } from '../../utils/units';
 import { AuthSession } from '../../lib/auth';
@@ -13,6 +13,7 @@ import {
   isValidPersonName,
   isValidTaxonomyText,
   isValidCareerEduText,
+  validateSiblingRecord,
 } from '../../lib/profiles';
 import { validatePhotoFile, ALLOWED_MIME_TYPES } from '../../lib/photos';
 import { 
@@ -88,6 +89,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
     occupation: '',
     jobTitle: '',
     monthlyIncomePKR: undefined,
+    monthlyIncomeDisclosed: false,
     hometown: '',
     currentCity: '',
     residenceArea: '',
@@ -101,6 +103,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
     siblings: [],
     familyBackgroundNotes: '',
     property: undefined,
+    properties: [],
     preferences: {
       ageMin: 0,
       ageMax: 0,
@@ -126,7 +129,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   });
 
   // Land calculation preview
-  const marlaInput = formData.property?.areaMarlas || 0;
+  const marlaInput = formData.properties?.[0]?.areaMarlas || formData.property?.areaMarlas || 0;
   const landCalc = convertMarlaToKanal(marlaInput);
 
   // Sibling management (P1-08: no fabricated sibling defaults)
@@ -260,11 +263,62 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         setValidationError(language === 'ur' ? 'براہ کرم درست عہدہ / ملازمت کا عنوان درج فرمائیں۔' : 'Please enter a valid job title.');
         return false;
       }
-      if (formData.monthlyIncomePKR !== undefined && (isNaN(formData.monthlyIncomePKR) || formData.monthlyIncomePKR < 0)) {
-        setValidationError(language === 'ur' ? 'ماہانہ آمدنی صفر یا اس سے زیادہ ہونی چاہیے۔' : 'Monthly income must be 0 or greater.');
+      if (formData.monthlyIncomePKR === undefined || formData.monthlyIncomePKR === null || isNaN(formData.monthlyIncomePKR) || formData.monthlyIncomePKR < 0) {
+        setValidationError(
+          language === 'ur'
+            ? 'براہ کرم ماہانہ آمدنی (PKR) درج فرمائیں (رازداری کے لیے خفیہ رکھنے کا انتخاب نیچے موجود ہے)۔'
+            : 'Monthly income (PKR) is required (you can choose "Do not disclose" below for privacy).'
+        );
         return false;
       }
     } else if (step === 3) {
+      if (!formData.fatherStatus || !['alive', 'deceased'].includes(formData.fatherStatus)) {
+        setValidationError(
+          language === 'ur'
+            ? 'براہ کرم والد کی حیثیت (حیات یا مرحوم) منتخب فرمائیں۔'
+            : "Please select father's status (Alive or Deceased)."
+        );
+        return false;
+      }
+      if (!formData.fatherOccupation || formData.fatherOccupation.trim().length < 2) {
+        setValidationError(
+          language === 'ur'
+            ? 'والد کا پیشہ درج کرنا لازمی ہے (مرحوم ہونے کی صورت میں سابقہ پیشہ درج کریں)۔'
+            : "Father's occupation is required (even if deceased, enter previous occupation)."
+        );
+        return false;
+      }
+      if (!formData.motherStatus || !['alive', 'deceased'].includes(formData.motherStatus)) {
+        setValidationError(
+          language === 'ur'
+            ? 'براہ کرم والدہ کی حیثیت (حیات یا مرحومہ) منتخب فرمائیں۔'
+            : "Please select mother's status (Alive or Deceased)."
+        );
+        return false;
+      }
+      if (!formData.motherOccupation || formData.motherOccupation.trim().length < 2) {
+        setValidationError(
+          language === 'ur'
+            ? 'والدہ کا پیشہ درج کرنا لازمی ہے (مرحومہ ہونے کی صورت میں سابقہ پیشہ درج کریں)۔'
+            : "Mother's occupation is required (even if deceased, enter previous occupation)."
+        );
+        return false;
+      }
+      if (formData.siblings && formData.siblings.length > 0) {
+        for (let i = 0; i < formData.siblings.length; i++) {
+          const sib = formData.siblings[i];
+          const sibErrors = validateSiblingRecord(sib);
+          if (sibErrors.length > 0) {
+            const firstErr = sibErrors[0];
+            setValidationError(
+              language === 'ur'
+                ? `بہن/بھائی #${i + 1}: ${firstErr.messageUrdu}`
+                : `Sibling #${i + 1}: ${firstErr.messageEn}`
+            );
+            return false;
+          }
+        }
+      }
       if (!formData.contactPerson || formData.contactPerson.trim().length < 2 || !isValidPersonName(formData.contactPerson)) {
         setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ کار کا نام درج فرمائیں (صرف حروف)۔' : 'Please enter a valid contact person name (letters only).');
         return false;
@@ -274,6 +328,14 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         return false;
       }
     } else if (step === 5) {
+      if (selectedPhotos.length > 0 && (!formData.photoPermissionGranted || !formData.representativeConsentCertified)) {
+        setValidationError(
+          language === 'ur'
+            ? 'تصویر منتخب کرنے یا کیمرے سے لینے کے بعد دونوں رضامندی کے چیک باکسز کی تصدیق لازمی ہے۔'
+            : 'When selecting or capturing a photo, both photo permission and legal consent checkboxes must be verified before proceeding.'
+        );
+        return false;
+      }
       if (!formData.representativeConsentCertified) {
         setValidationError(
           language === 'ur'
@@ -415,7 +477,8 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
       educationField: formData.educationField?.trim() || '',
       occupation: formData.occupation?.trim() || '',
       jobTitle: formData.jobTitle?.trim() || '',
-      monthlyIncomePKR: formData.monthlyIncomePKR !== undefined ? formData.monthlyIncomePKR : undefined,
+      monthlyIncomePKR: formData.monthlyIncomePKR !== undefined ? formData.monthlyIncomePKR : 0,
+      monthlyIncomeDisclosed: formData.monthlyIncomeDisclosed === true,
       hometown: formData.hometown?.trim() || '',
       currentCity: formData.currentCity?.trim() || '',
       residenceArea: formData.residenceArea?.trim() || '',
@@ -429,16 +492,30 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
       motherOccupation: formData.motherOccupation?.trim() || undefined,
       siblings: formData.siblings || [],
       familyBackgroundNotes: formData.familyBackgroundNotes?.trim() || undefined,
-      property: formData.property ? {
-        ownership: formData.property.ownership || 'owned',
-        propertyType: formData.property.propertyType || 'house',
-        areaMarlas: formData.property.areaMarlas || 0,
-        approxValuePKR: formData.property.approxValuePKR,
-        city: formData.property.city || formData.currentCity || '',
-        locality: formData.property.locality || formData.residenceArea || '',
-        householdArrangement: formData.property.householdArrangement || 'independent',
-        homeSizeDescription: formData.property.homeSizeDescription,
-      } : undefined,
+      property: formData.properties && formData.properties.length > 0
+        ? {
+            ownership: formData.properties[0].ownership || 'owned',
+            propertyType: formData.properties[0].propertyType || 'house',
+            areaMarlas: formData.properties[0].areaMarlas || 0,
+            approxValuePKR: formData.properties[0].approxValuePKR,
+            city: formData.properties[0].city || formData.currentCity || '',
+            locality: formData.properties[0].locality || formData.residenceArea || '',
+            householdArrangement: formData.properties[0].householdArrangement || 'independent',
+            homeSizeDescription: formData.properties[0].homeSizeDescription,
+          }
+        : undefined,
+      properties: formData.properties && formData.properties.length > 0
+        ? formData.properties.map((prop) => ({
+            ownership: prop.ownership || 'owned',
+            propertyType: prop.propertyType || 'house',
+            areaMarlas: prop.areaMarlas || 0,
+            approxValuePKR: prop.approxValuePKR,
+            city: prop.city || formData.currentCity || '',
+            locality: prop.locality || formData.residenceArea || '',
+            householdArrangement: prop.householdArrangement || 'independent',
+            homeSizeDescription: prop.homeSizeDescription,
+          }))
+        : undefined,
       preferences: formData.preferences || ({} as any),
       status: 'pending_review',
       source: isStaffSession ? (formData.source || 'walk_in') : 'direct_web',
@@ -605,11 +682,22 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.age} *</label>
+                <label className="block font-semibold text-[#182848] mb-1">
+                  {t.age} * <span className="text-xs font-normal text-[#68716D]">(18–100)</span>
+                </label>
                 <input
                   type="number"
+                  min={18}
+                  max={100}
                   value={formData.age !== undefined ? formData.age : ''}
-                  onChange={(e) => setFormData({ ...formData, age: e.target.value ? Number(e.target.value) : undefined })}
+                  onChange={(e) => {
+                    if (e.target.value === '') {
+                      setFormData({ ...formData, age: undefined });
+                      return;
+                    }
+                    const parsed = Number(e.target.value);
+                    setFormData({ ...formData, age: Math.min(100, parsed) });
+                  }}
                   placeholder="e.g. 24"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
@@ -811,17 +899,51 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">
-                  {t.monthlyIncome} (PKR) - {language === 'ur' ? 'صوابدیدی' : 'Optional / Withheld by default'}
+              <div className="sm:col-span-2 space-y-3">
+                <label className="block font-semibold text-[#182848]">
+                  {t.monthlyIncome} (PKR) *
                 </label>
                 <input
                   type="number"
-                  value={formData.monthlyIncomePKR || ''}
-                  onChange={(e) => setFormData({ ...formData, monthlyIncomePKR: Number(e.target.value) })}
+                  min={0}
+                  value={formData.monthlyIncomePKR !== undefined ? formData.monthlyIncomePKR : ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      monthlyIncomePKR: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                    })
+                  }
                   placeholder="e.g. 250000"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, monthlyIncomeDisclosed: true })}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      formData.monthlyIncomeDisclosed === true
+                        ? 'border-[#182848] bg-[#182848]/5 text-[#182848] font-semibold'
+                        : 'border-[#E7E2D8] bg-white text-[#68716D]'
+                    }`}
+                  >
+                    {language === 'ur'
+                      ? 'پروفائل پر ماہانہ آمدنی ظاہر کریں'
+                      : 'Disclose monthly income on profile'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, monthlyIncomeDisclosed: false })}
+                    className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                      formData.monthlyIncomeDisclosed !== true
+                        ? 'border-[#182848] bg-[#182848]/5 text-[#182848] font-semibold'
+                        : 'border-[#E7E2D8] bg-white text-[#68716D]'
+                    }`}
+                  >
+                    {language === 'ur'
+                      ? 'رازداری کے لیے خفیہ رکھیں (ظاہر نہ کریں)'
+                      : 'Do not disclose (Withhold for privacy)'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -837,46 +959,52 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
             {/* Parents */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm bg-white/30 backdrop-blur-md p-5 rounded-2xl border border-white/50">
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.fatherStatus}</label>
+                <label className="block font-semibold text-[#182848] mb-1">{t.fatherStatus} *</label>
                 <select
-                  value={formData.fatherStatus}
-                  onChange={(e) => setFormData({ ...formData, fatherStatus: e.target.value as any })}
+                  value={formData.fatherStatus || ''}
+                  onChange={(e) => setFormData({ ...formData, fatherStatus: (e.target.value || undefined) as any })}
                   className="w-full rounded-xl border border-[#E7E2D8] p-2.5 text-sm bg-white"
                 >
-                  <option value="alive">Alive</option>
-                  <option value="deceased">Deceased</option>
+                  <option value="">{language === 'ur' ? '-- حیثیت منتخب کریں --' : '-- Select Status --'}</option>
+                  <option value="alive">{language === 'ur' ? 'حیات (Alive)' : 'Alive'}</option>
+                  <option value="deceased">{language === 'ur' ? 'مرحوم (Deceased)' : 'Deceased'}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.fatherOccupation}</label>
+                <label className="block font-semibold text-[#182848] mb-1">
+                  {t.fatherOccupation} * <span className="text-[11px] font-normal text-[#68716D]">({language === 'ur' ? 'مرحوم ہونے پر سابقہ پیشہ' : 'Required even if deceased'})</span>
+                </label>
                 <input
                   type="text"
-                  value={formData.fatherOccupation}
-                  onChange={(e) => setFormData({ ...formData, fatherOccupation: e.target.value })}
+                  value={formData.fatherOccupation || ''}
+                  onChange={(e) => setFormData({ ...formData, fatherOccupation: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Chief Engineer (Retd)"
                   className="w-full rounded-xl border border-[#E7E2D8] p-2.5 text-sm bg-white"
                 />
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.motherStatus}</label>
+                <label className="block font-semibold text-[#182848] mb-1">{t.motherStatus} *</label>
                 <select
-                  value={formData.motherStatus}
-                  onChange={(e) => setFormData({ ...formData, motherStatus: e.target.value as any })}
+                  value={formData.motherStatus || ''}
+                  onChange={(e) => setFormData({ ...formData, motherStatus: (e.target.value || undefined) as any })}
                   className="w-full rounded-xl border border-[#E7E2D8] p-2.5 text-sm bg-white"
                 >
-                  <option value="alive">Alive</option>
-                  <option value="deceased">Deceased</option>
+                  <option value="">{language === 'ur' ? '-- حیثیت منتخب کریں --' : '-- Select Status --'}</option>
+                  <option value="alive">{language === 'ur' ? 'حیات (Alive)' : 'Alive'}</option>
+                  <option value="deceased">{language === 'ur' ? 'مرحومہ (Deceased)' : 'Deceased'}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.motherOccupation}</label>
+                <label className="block font-semibold text-[#182848] mb-1">
+                  {t.motherOccupation} * <span className="text-[11px] font-normal text-[#68716D]">({language === 'ur' ? 'مرحومہ ہونے پر سابقہ پیشہ' : 'Required even if deceased'})</span>
+                </label>
                 <input
                   type="text"
-                  value={formData.motherOccupation}
-                  onChange={(e) => setFormData({ ...formData, motherOccupation: e.target.value })}
+                  value={formData.motherOccupation || ''}
+                  onChange={(e) => setFormData({ ...formData, motherOccupation: toTitleCaseInput(e.target.value) })}
                   placeholder="e.g. Homemaker / Educator"
                   className="w-full rounded-xl border border-[#E7E2D8] p-2.5 text-sm bg-white"
                 />
@@ -918,7 +1046,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[#68716D] mb-1">{t.relation}</label>
+                        <label className="block text-[#68716D] mb-1">{t.relation} *</label>
                         <select
                           value={sib.relation}
                           onChange={(e) => handleUpdateSibling(sib.id, 'relation', e.target.value)}
@@ -930,47 +1058,66 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                       </div>
 
                       <div>
-                        <label className="block text-[#68716D] mb-1">Name / Initial</label>
+                        <label className="block text-[#68716D] mb-1">{language === 'ur' ? 'نام *' : 'Name *'}</label>
                         <input
                           type="text"
                           value={sib.name || ''}
-                          onChange={(e) => handleUpdateSibling(sib.id, 'name', e.target.value)}
+                          onChange={(e) => handleUpdateSibling(sib.id, 'name', toTitleCaseInput(e.target.value))}
                           placeholder="e.g. Hamza"
-                          className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs"
+                          className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs bg-white"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[#68716D] mb-1">{t.siblingMaritalStatus}</label>
+                        <label className="block text-[#68716D] mb-1">{language === 'ur' ? 'عمر (سال) *' : 'Age (Years) *'}</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={120}
+                          value={sib.age !== undefined ? sib.age : ''}
+                          onChange={(e) =>
+                            handleUpdateSibling(sib.id, 'age', e.target.value === '' ? undefined : Math.min(120, Math.max(0, Number(e.target.value))))
+                          }
+                          placeholder="e.g. 22"
+                          className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs bg-white"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[#68716D] mb-1">{t.siblingMaritalStatus} *</label>
                         <select
                           value={sib.maritalStatus}
                           onChange={(e) => handleUpdateSibling(sib.id, 'maritalStatus', e.target.value)}
                           className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs bg-white"
                         >
-                          <option value="never_married">Single / Never Married</option>
-                          <option value="married">Married</option>
+                          <option value="never_married">{language === 'ur' ? 'غیر شادی شدہ' : 'Single / Never Married'}</option>
+                          <option value="married">{language === 'ur' ? 'شادی شدہ' : 'Married'}</option>
+                          <option value="divorced">{language === 'ur' ? 'طلاق یافتہ' : 'Divorced'}</option>
+                          <option value="widowed">{language === 'ur' ? 'بیوہ / رنڈوا' : 'Widowed'}</option>
                         </select>
                       </div>
 
-                      <div className="sm:col-span-2">
-                        <label className="block text-[#68716D] mb-1">{t.siblingOccupation}</label>
+                      <div>
+                        <label className="block text-[#68716D] mb-1">{t.siblingOccupation} *</label>
                         <input
                           type="text"
                           value={sib.occupation || ''}
-                          onChange={(e) => handleUpdateSibling(sib.id, 'occupation', e.target.value)}
-                          placeholder="e.g. Software Architect (LUMS / Remote)"
-                          className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs"
+                          onChange={(e) => handleUpdateSibling(sib.id, 'occupation', toTitleCaseInput(e.target.value))}
+                          placeholder="e.g. Software Architect"
+                          className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs bg-white"
                         />
                       </div>
 
                       <div>
-                        <label className="block text-[#68716D] mb-1">{t.marriageDetails}</label>
+                        <label className="block text-[#68716D] mb-1">
+                          {t.marriageDetails} <span className="text-[10px]">({language === 'ur' ? 'اختیاری' : 'Optional'})</span>
+                        </label>
                         <input
                           type="text"
                           value={sib.marriageDetails || ''}
                           onChange={(e) => handleUpdateSibling(sib.id, 'marriageDetails', e.target.value)}
                           placeholder="e.g. Married in Lahore"
-                          className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs"
+                          className="w-full rounded-xl border border-[#E7E2D8] p-2 text-xs bg-white"
                         />
                       </div>
                     </div>
@@ -1035,30 +1182,33 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 </p>
                 <p className="text-xs text-[#68716D]">
                   {language === 'ur'
-                    ? 'اختیاری: اگر امیدوار کے پاس جائیداد کی تفصیلات دستیاب ہیں تو فعال کریں، ورنہ خالی چھوڑ دیں۔'
-                    : 'Optional: Check to record property details if provided; leave unchecked if not disclosed.'}
+                    ? 'اختیاری: اگر امیدوار کے پاس ایک یا زائد جائیداد کی تفصیلات دستیاب ہیں تو فعال کریں۔'
+                    : 'Optional: Enable to record one or more real estate holdings; leave unchecked if not disclosed.'}
                 </p>
               </div>
               <input
                 type="checkbox"
-                checked={!!formData.property}
+                checked={(formData.properties || []).length > 0}
                 onChange={(e) => {
                   if (e.target.checked) {
+                    const initialProp: PropertyDetails = {
+                      ownership: 'owned',
+                      propertyType: 'house',
+                      areaMarlas: 0,
+                      city: formData.currentCity || '',
+                      locality: formData.residenceArea || '',
+                      householdArrangement: 'independent',
+                    };
                     setFormData({
                       ...formData,
-                      property: {
-                        ownership: 'owned',
-                        propertyType: 'house',
-                        areaMarlas: 0,
-                        city: formData.currentCity || '',
-                        locality: formData.residenceArea || '',
-                        householdArrangement: 'independent',
-                      },
+                      property: initialProp,
+                      properties: [initialProp],
                     });
                   } else {
                     setFormData({
                       ...formData,
                       property: undefined,
+                      properties: [],
                     });
                   }
                 }}
@@ -1066,111 +1216,155 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
               />
             </div>
 
-            {formData.property ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm animate-fadeIn">
-                <div>
-                  <label className="block font-semibold text-[#182848] mb-1">{t.propertyOwnership}</label>
-                  <select
-                    value={formData.property.ownership}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        property: { ...(formData.property as any), ownership: e.target.value },
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white"
-                  >
-                    <option value="owned">Owned</option>
-                    <option value="family_owned">Family Owned Estate</option>
-                    <option value="rented">Rented</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#182848] mb-1">{t.propertyType}</label>
-                  <select
-                    value={formData.property.propertyType}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        property: { ...(formData.property as any), propertyType: e.target.value },
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white"
-                  >
-                    <option value="house">House / Villa</option>
-                    <option value="apartment">Apartment</option>
-                    <option value="plot">Plot / Farmhouse</option>
-                    <option value="agricultural">Agricultural Land</option>
-                  </select>
-                </div>
-
-                {/* Dynamic Marla <-> Kanal Conversion Live Preview */}
-                <div className="sm:col-span-2 bg-[#182848]/5 border border-[#182848]/20 rounded-2xl p-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block font-semibold text-[#182848] mb-1">
-                        {t.landAreaMarla} (e.g. 25 Marla)
-                      </label>
-                      <input
-                        type="number"
-                        value={formData.property.areaMarlas || 0}
-                        onChange={(e) =>
-                          setFormData({
-                            ...formData,
-                            property: { ...(formData.property as any), areaMarlas: Number(e.target.value) },
-                          })
-                        }
-                        className="w-full rounded-xl border border-[#E7E2D8] p-2.5 text-sm bg-white focus:border-[#182848] focus:outline-none"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-[#B69A62] mb-1">
-                        {t.landAreaKanalEquiv} (Automatic Conversion)
-                      </label>
-                      <div className="rounded-xl border border-[#B69A62]/30 bg-white p-2.5 text-sm font-semibold text-[#182848]">
-                        {language === 'ur' ? landCalc.formattedUrdu : landCalc.formattedEn}
-                        <span className="block text-[10px] text-[#68716D] font-normal">
-                          Convention: 20 Marla = 1 Kanal ({landCalc.sqFtEquivalent.toLocaleString()} sq ft)
+            {(formData.properties || []).length > 0 ? (
+              <div className="space-y-5 animate-fadeIn">
+                {(formData.properties || []).map((prop, propIdx) => {
+                  const propLandCalc = convertMarlaToKanal(prop.areaMarlas || 0);
+                  const updatePropAt = (patch: Partial<PropertyDetails>) => {
+                    const nextList = (formData.properties || []).map((item, idx) =>
+                      idx === propIdx ? { ...item, ...patch } : item
+                    );
+                    setFormData({
+                      ...formData,
+                      properties: nextList,
+                      property: nextList[0],
+                    });
+                  };
+                  return (
+                    <div key={propIdx} className="rounded-2xl border border-[#E7E2D8] bg-white/50 p-5 space-y-4">
+                      <div className="flex items-center justify-between border-b border-[#E7E2D8] pb-2">
+                        <span className="font-bold text-sm text-[#182848]">
+                          {language === 'ur' ? `جائیداد نمبر ${propIdx + 1}` : `Property #${propIdx + 1}`}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextList = (formData.properties || []).filter((_, idx) => idx !== propIdx);
+                            setFormData({
+                              ...formData,
+                              properties: nextList,
+                              property: nextList[0],
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-800 cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>{language === 'ur' ? 'حذف کریں' : 'Remove'}</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
+                        <div>
+                          <label className="block font-semibold text-[#182848] mb-1">{t.propertyOwnership}</label>
+                          <select
+                            value={prop.ownership}
+                            onChange={(e) => updatePropAt({ ownership: e.target.value as any })}
+                            className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white"
+                          >
+                            <option value="owned">Owned</option>
+                            <option value="family_owned">Family Owned Estate</option>
+                            <option value="rented">Rented</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-[#182848] mb-1">{t.propertyType}</label>
+                          <select
+                            value={prop.propertyType}
+                            onChange={(e) => updatePropAt({ propertyType: e.target.value as any })}
+                            className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white"
+                          >
+                            <option value="house">House / Villa</option>
+                            <option value="apartment">Apartment</option>
+                            <option value="plot">Plot / Farmhouse</option>
+                            <option value="agricultural">Agricultural Land</option>
+                          </select>
+                        </div>
+
+                        <div className="sm:col-span-2 bg-[#182848]/5 border border-[#182848]/20 rounded-2xl p-4">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                              <label className="block font-semibold text-[#182848] mb-1">
+                                {t.landAreaMarla} (e.g. 25 Marla)
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={prop.areaMarlas || 0}
+                                onChange={(e) => updatePropAt({ areaMarlas: Math.max(0, Number(e.target.value)) })}
+                                className="w-full rounded-xl border border-[#E7E2D8] p-2.5 text-sm bg-white focus:border-[#182848] focus:outline-none"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block font-semibold text-[#B69A62] mb-1">
+                                {t.landAreaKanalEquiv} (Automatic Conversion)
+                              </label>
+                              <div className="rounded-xl border border-[#B69A62]/30 bg-white p-2.5 text-sm font-semibold text-[#182848]">
+                                {language === 'ur' ? propLandCalc.formattedUrdu : propLandCalc.formattedEn}
+                                <span className="block text-[10px] text-[#68716D] font-normal">
+                                  Convention: 20 Marla = 1 Kanal ({propLandCalc.sqFtEquivalent.toLocaleString()} sq ft)
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-[#182848] mb-1">{t.approxValue} (PKR)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={prop.approxValuePKR || ''}
+                            onChange={(e) =>
+                              updatePropAt({
+                                approxValuePKR: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)),
+                              })
+                            }
+                            placeholder="e.g. 85000000"
+                            className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-semibold text-[#182848] mb-1">{t.householdType}</label>
+                          <select
+                            value={prop.householdArrangement}
+                            onChange={(e) => updatePropAt({ householdArrangement: e.target.value as any })}
+                            className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white"
+                          >
+                            <option value="independent">Independent Family Residence</option>
+                            <option value="joint_family">Joint Family System</option>
+                          </select>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
+                  );
+                })}
 
-                <div>
-                  <label className="block font-semibold text-[#182848] mb-1">{t.approxValue} (PKR)</label>
-                  <input
-                    type="number"
-                    value={formData.property.approxValuePKR || ''}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        property: { ...(formData.property as any), approxValuePKR: Number(e.target.value) },
-                      })
-                    }
-                    placeholder="e.g. 85000000"
-                    className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-[#182848] mb-1">{t.householdType}</label>
-                  <select
-                    value={formData.property.householdArrangement}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        property: { ...(formData.property as any), householdArrangement: e.target.value },
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white"
-                  >
-                    <option value="independent">Independent Family Residence</option>
-                    <option value="joint_family">Joint Family System</option>
-                  </select>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextProp: PropertyDetails = {
+                      ownership: 'owned',
+                      propertyType: 'house',
+                      areaMarlas: 0,
+                      city: formData.currentCity || '',
+                      locality: formData.residenceArea || '',
+                      householdArrangement: 'independent',
+                    };
+                    const nextList = [...(formData.properties || []), nextProp];
+                    setFormData({
+                      ...formData,
+                      properties: nextList,
+                      property: nextList[0],
+                    });
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#182848] px-4 py-2.5 text-xs font-semibold text-[#F7F3EA] hover:bg-[#283848] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 text-[#B69A62]" />
+                  <span>{language === 'ur' ? 'مزید جائیداد شامل کریں' : 'Add Another Property'}</span>
+                </button>
               </div>
             ) : (
               <div className="rounded-2xl border border-dashed border-[#E7E2D8] p-8 text-center text-[#68716D] text-xs">
@@ -1607,7 +1801,15 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 <div>
                   <span className="text-[#68716D] block">Property:</span>
                   <span className="font-bold text-sm text-[#182848]">
-                    {landCalc.formattedEn} ({formData.property?.propertyType})
+                    {formData.properties && formData.properties.length > 0
+                      ? `${formData.properties.length} property(ies) (${landCalc.formattedEn})`
+                      : 'None recorded'}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[#68716D] block">Monthly Income & Privacy:</span>
+                  <span className="font-bold text-sm text-[#182848]">
+                    PKR {(formData.monthlyIncomePKR ?? 0).toLocaleString()} ({formData.monthlyIncomeDisclosed ? 'Disclosed' : 'Withheld'})
                   </span>
                 </div>
                 <div>

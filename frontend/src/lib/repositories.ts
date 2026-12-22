@@ -464,6 +464,7 @@ const PROFILE_SAFE_SELECT_COLUMNS = [
   'job_title',
   'company_or_sector',
   'monthly_income_pkr',
+  'monthly_income_disclosed',
   'hometown',
   'current_city',
   'residence_area',
@@ -493,7 +494,16 @@ type ProfileWithRelationsRow = Omit<ProfileRow, 'internal_notes'> & {
 };
 
 type ProfileUpdatePatch = Partial<
-  Pick<ProfileRow, 'caste' | 'education_level' | 'occupation' | 'internal_notes' | 'contact_phone'>
+  Pick<
+    ProfileRow,
+    | 'caste'
+    | 'education_level'
+    | 'occupation'
+    | 'internal_notes'
+    | 'contact_phone'
+    | 'monthly_income_disclosed'
+    | 'monthly_income_pkr'
+  >
 > & {
   updated_at: string;
 };
@@ -565,6 +575,7 @@ async function hydrateProfileRowDTO(
     preferences: rawRow.profile_preferences?.[0] || undefined,
     siblings: rawRow.profile_siblings || [],
     property: rawRow.profile_property_details?.[0] || undefined,
+    properties: rawRow.profile_property_details || undefined,
     photoUrl,
   });
 }
@@ -1094,7 +1105,16 @@ class ProfileRepositoryImpl implements IProfileRepository {
 
       const parentRow = profileDTOToRow(input, session?.user?.id?.trim());
       const prefRow = input.preferences ? profilePreferencesDTOToRow(input.preferences) : null;
-      const propRow = input.property ? profilePropertyDTOToRow(input.property) : null;
+      const propList = input.properties && input.properties.length > 0
+        ? input.properties
+        : input.property
+          ? [input.property]
+          : [];
+      const propPayload = propList.length > 1
+        ? propList.map((p) => profilePropertyDTOToRow(p))
+        : propList.length === 1
+          ? profilePropertyDTOToRow(propList[0])
+          : null;
       const sibRows = input.siblings && input.siblings.length > 0
         ? input.siblings.map((s) => profileSiblingDTOToRow(s))
         : null;
@@ -1103,7 +1123,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
       const { data: bundleData, error: rpcError } = await client.rpc('create_profile_bundle', {
         p_profile: parentRow,
         p_preferences: prefRow,
-        p_property: propRow,
+        p_property: propPayload,
         p_siblings: sibRows,
       });
 
@@ -1111,6 +1131,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
         const dto = profileRowToDTO(bundleData.profile as ProfileRow, {
           preferences: bundleData.preferences || undefined,
           property: bundleData.property || undefined,
+          properties: Array.isArray(bundleData.properties) ? bundleData.properties : undefined,
           siblings: bundleData.siblings || [],
           photoUrl: input.photoUrl,
         });
@@ -1142,10 +1163,14 @@ class ProfileRepositoryImpl implements IProfileRepository {
           if (prefErr) throw prefErr;
         }
 
-        if (propRow) {
+        if (propList.length > 0) {
+          const propRowsPayload = propList.map((p) => ({
+            ...profilePropertyDTOToRow(p),
+            profile_id: insertedRow.id,
+          }));
           const { error: propErr } = await client
             .from('profile_property_details')
-            .insert({ ...propRow, profile_id: insertedRow.id });
+            .insert(propRowsPayload);
           if (propErr) throw propErr;
         }
 
@@ -1167,6 +1192,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
         {
           preferences: input.preferences,
           property: input.property,
+          properties: input.properties,
           siblings: input.siblings,
           photoUrl: input.photoUrl,
         }
@@ -1202,6 +1228,7 @@ class ProfileRepositoryImpl implements IProfileRepository {
       jobTitle: input.jobTitle?.trim() || '',
       companyOrSector: input.companyOrSector?.trim(),
       monthlyIncomePKR: input.monthlyIncomePKR,
+      monthlyIncomeDisclosed: input.monthlyIncomeDisclosed ?? false,
       hometown: input.hometown?.trim() || '',
       currentCity: input.currentCity?.trim() || '',
       residenceArea: input.residenceArea?.trim() || '',
@@ -1211,7 +1238,16 @@ class ProfileRepositoryImpl implements IProfileRepository {
       motherStatus: input.motherStatus,
       siblings: input.siblings || [],
       familyBackgroundNotes: input.familyBackgroundNotes || '',
-      property: input.property ? enrichPropertyDetails(input.property) : undefined,
+      property: input.properties?.[0]
+        ? enrichPropertyDetails(input.properties[0])
+        : input.property
+          ? enrichPropertyDetails(input.property)
+          : undefined,
+      properties: input.properties && input.properties.length > 0
+        ? input.properties.map((p) => enrichPropertyDetails(p))
+        : input.property
+          ? [enrichPropertyDetails(input.property)]
+          : undefined,
       preferences: input.preferences || ({} as any),
       status: 'pending_review',
       source: isStaff ? (input.source || 'walk_in') : 'direct_web',
@@ -1331,6 +1367,12 @@ class ProfileRepositoryImpl implements IProfileRepository {
         patch.internal_notes = trimmedNotes.length > 0 ? trimmedNotes : null;
       }
       if (updates.contactPhone !== undefined) patch.contact_phone = updates.contactPhone.trim();
+      if (updates.monthlyIncomeDisclosed !== undefined) {
+        patch.monthly_income_disclosed = Boolean(updates.monthlyIncomeDisclosed);
+      }
+      if (updates.monthlyIncomePKR !== undefined) {
+        patch.monthly_income_pkr = updates.monthlyIncomePKR;
+      }
 
       // Primary staff-only server RPC (maps internal_notes cleanly to public.profiles.internal_notes)
       const { data: rpcData, error: rpcError } = await client.rpc('update_profile_details', {

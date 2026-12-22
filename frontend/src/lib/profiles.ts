@@ -53,6 +53,7 @@ export interface ProfileRow {
   job_title: string;
   company_or_sector: string | null;
   monthly_income_pkr: number | null;
+  monthly_income_disclosed?: boolean | null;
   hometown: string;
   current_city: string;
   residence_area: string;
@@ -425,6 +426,7 @@ export function profileRowToDTO(
   nested?: {
     siblings?: (SiblingRecord | ProfileSiblingRow)[];
     property?: PropertyDetails | ProfilePropertyRow;
+    properties?: (PropertyDetails | ProfilePropertyRow)[];
     preferences?: PartnerPreference | ProfilePreferencesRow;
     photoUrl?: string;
     fatherStatus?: 'alive' | 'deceased';
@@ -458,14 +460,24 @@ export function profileRowToDTO(
     };
   }
 
-  // Map property: absent property details are strictly undefined (P1-09)
-  let mappedProperty: PropertyDetails | undefined = undefined;
-  if (nested?.property) {
+  // Map property / properties: absent property details are strictly undefined (P1-09)
+  let mappedProperties: PropertyDetails[] | undefined = undefined;
+  if (nested?.properties && nested.properties.length > 0) {
+    mappedProperties = nested.properties.map((prop) =>
+      'property_type' in prop || 'area_marlas' in (prop as any)
+        ? profilePropertyRowToDTO(prop as ProfilePropertyRow)
+        : (prop as PropertyDetails)
+    );
+  }
+
+  let mappedProperty: PropertyDetails | undefined = mappedProperties?.[0];
+  if (!mappedProperty && nested?.property) {
     if ('property_type' in nested.property || 'area_marlas' in (nested.property as any)) {
       mappedProperty = profilePropertyRowToDTO(nested.property as ProfilePropertyRow);
     } else {
       mappedProperty = nested.property as PropertyDetails;
     }
+    mappedProperties = [mappedProperty];
   }
 
   // Map siblings losslessly
@@ -498,7 +510,8 @@ export function profileRowToDTO(
     occupation: row.occupation,
     jobTitle: row.job_title,
     companyOrSector: row.company_or_sector || undefined,
-    monthlyIncomePKR: row.monthly_income_pkr ? Number(row.monthly_income_pkr) : undefined,
+    monthlyIncomePKR: row.monthly_income_pkr !== null && row.monthly_income_pkr !== undefined ? Number(row.monthly_income_pkr) : undefined,
+    monthlyIncomeDisclosed: row.monthly_income_disclosed ?? false,
     hometown: row.hometown,
     currentCity: row.current_city,
     residenceArea: row.residence_area,
@@ -510,6 +523,7 @@ export function profileRowToDTO(
     siblings: mappedSiblings,
     familyBackgroundNotes: nested?.familyBackgroundNotes,
     property: mappedProperty,
+    properties: mappedProperties,
     preferences: mappedPreferences,
     status: row.status as ProfileStatus,
     source: row.source as any,
@@ -559,6 +573,7 @@ export function profileDTOToRow(
     job_title: dto.jobTitle?.trim(),
     company_or_sector: dto.companyOrSector?.trim() || null,
     monthly_income_pkr: dto.monthlyIncomePKR !== undefined ? dto.monthlyIncomePKR : null,
+    monthly_income_disclosed: dto.monthlyIncomeDisclosed ?? false,
     hometown: dto.hometown?.trim(),
     current_city: dto.currentCity?.trim(),
     residence_area: dto.residenceArea?.trim(),
@@ -592,12 +607,54 @@ export function validateSiblingRecord(sibling: Partial<SiblingRecord>): Validati
     });
   }
 
-  if (sibling.age !== undefined && (isNaN(sibling.age) || sibling.age < 0 || sibling.age > 120)) {
+  if (!sibling.name || sibling.name.trim().length < 2) {
+    errors.push({
+      field: 'sibling.name',
+      code: 'REQUIRED_SIBLING_NAME',
+      messageEn: 'Sibling name is required.',
+      messageUrdu: 'بہن یا بھائی کا نام درج کرنا لازمی ہے۔',
+    });
+  } else if (!isValidPersonName(sibling.name)) {
+    errors.push({
+      field: 'sibling.name',
+      code: 'INVALID_SIBLING_NAME',
+      messageEn: 'Sibling name may only contain letters, spaces, dots, hyphens, and parentheses.',
+      messageUrdu: 'بہن بھائی کے نام میں صرف حروف، وقفہ، ڈاٹ اور ہائفن کی اجازت ہے۔',
+    });
+  }
+
+  const validSiblingMarital = ['never_married', 'unmarried', 'married', 'divorced', 'widowed', 'khula'];
+  if (!sibling.maritalStatus || !validSiblingMarital.includes(sibling.maritalStatus)) {
+    errors.push({
+      field: 'sibling.maritalStatus',
+      code: 'REQUIRED_SIBLING_MARITAL_STATUS',
+      messageEn: 'Sibling marital status is required.',
+      messageUrdu: 'بہن بھائی کی ازدواجی حیثیت کا انتخاب لازمی ہے۔',
+    });
+  }
+
+  if (!sibling.occupation || sibling.occupation.trim().length === 0) {
+    errors.push({
+      field: 'sibling.occupation',
+      code: 'REQUIRED_SIBLING_OCCUPATION',
+      messageEn: 'Sibling occupation is required.',
+      messageUrdu: 'بہن یا بھائی کا پیشہ درج کرنا لازمی ہے۔',
+    });
+  } else if (!isValidCareerEduText(sibling.occupation)) {
+    errors.push({
+      field: 'sibling.occupation',
+      code: 'INVALID_SIBLING_OCCUPATION',
+      messageEn: 'Sibling occupation contains disallowed special characters.',
+      messageUrdu: 'بہن بھائی کے پیشے میں غیر مجاز علامات موجود ہیں۔',
+    });
+  }
+
+  if (sibling.age === undefined || isNaN(sibling.age) || sibling.age < 0 || sibling.age > 120) {
     errors.push({
       field: 'sibling.age',
       code: 'INVALID_SIBLING_AGE',
-      messageEn: 'Sibling age must be between 0 and 120.',
-      messageUrdu: 'بہن بھائی کی عمر ۰ سے ۱۲۰ سال کے درمیان ہونی چاہیے۔',
+      messageEn: 'Sibling age is required and must be between 0 and 120.',
+      messageUrdu: 'بہن بھائی کی عمر (۰ سے ۱۲۰ سال) درج کرنا لازمی ہے۔',
     });
   }
 
@@ -806,14 +863,59 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
     });
   }
 
-  // Monthly Income (Non-negative)
-  if (data.monthlyIncomePKR !== undefined && data.monthlyIncomePKR < 0) {
+  const isLegacyMigration = data.source === 'whatsapp_migration' || data.source === 'gallery_migration';
+
+  // Monthly Income (Mandatory for intake & Non-negative; privacy controlled by monthlyIncomeDisclosed)
+  if (!isLegacyMigration && (data.monthlyIncomePKR === undefined || data.monthlyIncomePKR === null || isNaN(data.monthlyIncomePKR))) {
+    errors.push({
+      field: 'monthlyIncomePKR',
+      code: 'REQUIRED_FIELD',
+      messageEn: 'Monthly income (PKR) is required (you may choose whether to disclose it publicly).',
+      messageUrdu: 'ماہانہ آمدنی درج کرنا لازمی ہے (رازداری کا انتخاب دستیاب ہے)۔',
+    });
+  } else if (data.monthlyIncomePKR !== undefined && data.monthlyIncomePKR !== null && data.monthlyIncomePKR < 0) {
     errors.push({
       field: 'monthlyIncomePKR',
       code: 'INVALID_INCOME',
       messageEn: 'Monthly income cannot be negative.',
       messageUrdu: 'ماہانہ آمدنی منفی نہیں ہو سکتی۔',
     });
+  }
+
+  // Parents' status & occupation (mandatory for standard intake whether alive or deceased)
+  if (!isLegacyMigration) {
+    if (!data.fatherStatus || !['alive', 'deceased'].includes(data.fatherStatus)) {
+      errors.push({
+        field: 'fatherStatus',
+        code: 'REQUIRED_FIELD',
+        messageEn: "Father's status (Alive or Deceased) is required.",
+        messageUrdu: 'والد کی حیثیت (حیات یا مرحوم) منتخب کرنا لازمی ہے۔',
+      });
+    }
+    if (!data.fatherOccupation || data.fatherOccupation.trim().length === 0) {
+      errors.push({
+        field: 'fatherOccupation',
+        code: 'REQUIRED_FIELD',
+        messageEn: "Father's occupation is required (even if deceased, enter previous occupation).",
+        messageUrdu: 'والد کا پیشہ درج کرنا لازمی ہے (مرحوم ہونے کی صورت میں سابقہ پیشہ درج کریں)۔',
+      });
+    }
+    if (!data.motherStatus || !['alive', 'deceased'].includes(data.motherStatus)) {
+      errors.push({
+        field: 'motherStatus',
+        code: 'REQUIRED_FIELD',
+        messageEn: "Mother's status (Alive or Deceased) is required.",
+        messageUrdu: 'والدہ کی حیثیت (حیات یا مرحومہ) منتخب کرنا لازمی ہے۔',
+      });
+    }
+    if (!data.motherOccupation || data.motherOccupation.trim().length === 0) {
+      errors.push({
+        field: 'motherOccupation',
+        code: 'REQUIRED_FIELD',
+        messageEn: "Mother's occupation is required (even if deceased, enter previous occupation).",
+        messageUrdu: 'والدہ کا پیشہ درج کرنا لازمی ہے (مرحومہ ہونے کی صورت میں سابقہ پیشہ درج کریں)۔',
+      });
+    }
   }
 
   // Location
@@ -857,8 +959,18 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
     });
   }
 
-  // Property details (OPEN-011)
-  if (data.property) {
+  // Property details (OPEN-011) - supports single property or multiple properties
+  if (data.properties && Array.isArray(data.properties)) {
+    data.properties.forEach((prop, idx) => {
+      const propErrors = validatePropertyDetails(prop);
+      propErrors.forEach((err) => {
+        errors.push({
+          ...err,
+          field: `properties[${idx}].${err.field.replace('property.', '')}`,
+        });
+      });
+    });
+  } else if (data.property) {
     const propErrors = validatePropertyDetails(data.property);
     errors.push(...propErrors);
   }
@@ -933,6 +1045,7 @@ export function sanitizeProfileForRole(
     internalNotes: undefined,
     familyBackgroundNotes: '[Disclosed upon authorized introduction]',
     residenceArea: profile.currentCity, // only disclose city, not precise neighborhood
+    monthlyIncomePKR: profile.monthlyIncomeDisclosed ? profile.monthlyIncomePKR : undefined,
     siblings: profile.siblings ? profile.siblings.map((s) => ({
       ...s,
       name: undefined, // scrub sibling real name for third parties per OPEN-011
@@ -943,6 +1056,11 @@ export function sanitizeProfileForRole(
       approxValuePKR: undefined, // scrub monetary net worth for third parties per OPEN-011
       locality: '[Disclosed upon introduction]',
     } : profile.property,
+    properties: profile.properties ? profile.properties.map((prop) => ({
+      ...prop,
+      approxValuePKR: undefined,
+      locality: '[Disclosed upon introduction]',
+    })) : profile.properties,
   };
 }
 

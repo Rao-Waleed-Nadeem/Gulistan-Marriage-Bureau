@@ -14,7 +14,7 @@ import { ProfileCard } from '../../components/ui/ProfileCard';
 import { ProfileDetailModal } from '../../components/ui/ProfileDetailModal';
 import { ControlledSharingModal } from '../../components/matching/ControlledSharingModal';
 import { getCurrentSession } from '../../lib/auth';
-import { matchRepository } from '../../lib/repositories';
+import { matchRepository, profileRepository } from '../../lib/repositories';
 import { MatchReview } from './MatchReview';
 import { FollowUpsView } from './FollowUpsView';
 import { BestMatchView } from './BestMatchView';
@@ -776,6 +776,17 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
           onFindMatch={(prof) => handleLaunchMatchReview(prof)}
           onShareWhatsApp={(prof) => setSelectedProfileForSharing({ candidate: prof })}
           showInternalNotes={true}
+          onToggleIncomeDisclosure={async (prof, nextDisclosed) => {
+            const session = getCurrentSession();
+            const updated = await profileRepository.updateProfileDetails(
+              prof.databaseId || prof.id,
+              { monthlyIncomeDisclosed: nextDisclosed },
+              session
+            );
+            setSelectedProfileForDetails((prev) =>
+              prev ? { ...prev, monthlyIncomeDisclosed: updated.monthlyIncomeDisclosed } : prev
+            );
+          }}
         />
       )}
 

@@ -81,6 +81,7 @@ export interface ProfileRecord {
   jobTitle: string;
   companyOrSector?: string;
   monthlyIncomePKR?: number;
+  monthlyIncomeDisclosed?: boolean;
   hometown: string;
   currentCity: string;
   residenceArea: string;
@@ -100,6 +101,7 @@ export interface ProfileRecord {
 
   // Property (Optional: absent property is undefined, not fabricated per P1-09)
   property?: PropertyDetails;
+  properties?: PropertyDetails[];
 
   // Preferences
   preferences: PartnerPreference;
