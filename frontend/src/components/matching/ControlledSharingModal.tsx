@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ProfileRecord, Language } from '../../types';
 import { translations } from '../../i18n/translations';
 import { DisclosureOptions } from '../../utils/whatsapp';
@@ -177,27 +178,43 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
     }
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-4 overflow-y-auto">
-      <div className="relative w-full max-w-3xl rounded-3xl border border-white/20 glass-panel-dense backdrop-blur-2xl shadow-2xl overflow-hidden my-8 animate-fadeIn">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#E7E2D8] bg-[#182848] px-6 py-4 text-[#F7F3EA]">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#283848] text-[#B69A62] border border-[#B69A62]/30">
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const modalContent = (
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-md p-2 sm:p-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label={language === 'ur' ? 'واٹس ایپ پر بااختیار شیئرنگ' : 'Controlled WhatsApp Proposal Sharing'}
+      dir={language === 'ur' ? 'rtl' : 'ltr'}
+    >
+      <div className="relative w-full max-w-3xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col rounded-2xl sm:rounded-3xl border border-white/20 glass-panel-dense backdrop-blur-2xl shadow-2xl overflow-hidden animate-fadeIn">
+        {/* Pinned Header */}
+        <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[#E7E2D8] bg-[#182848] px-4 sm:px-6 py-3 sm:py-4 text-[#F7F3EA]">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#283848] text-[#B69A62] border border-[#B69A62]/30">
               <Share2 className="w-5 h-5" />
             </div>
-            <div>
-              <h3 className="font-serif text-xl font-bold tracking-wide">
+            <div className="min-w-0">
+              <h3 className="font-serif text-base sm:text-xl font-bold tracking-wide break-words">
                 {language === 'ur' ? 'واٹس ایپ پر بااختیار شیئرنگ' : 'Controlled WhatsApp Proposal Sharing'}
               </h3>
-              <p className="text-xs text-[#88A8A8]">
+              <p className="text-xs text-[#88A8A8] break-words">
                 Candidate: {candidate.displayName} ({candidate.id})
               </p>
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="rounded-full p-2 text-[#88A8A8] hover:bg-[#283848] hover:text-[#F7F3EA] transition-colors"
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full p-2 text-[#88A8A8] hover:bg-[#283848] hover:text-[#F7F3EA] transition-colors cursor-pointer shrink-0"
             aria-label="Close dialog"
           >
             <X className="w-5 h-5" />
@@ -205,17 +222,17 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
         </div>
 
         {/* Notice Banner */}
-        <div className="bg-amber-500/10 backdrop-blur-md border-b border-amber-200/40 px-6 py-2.5 text-xs text-amber-950 flex items-center gap-2">
+        <div className="shrink-0 bg-amber-500/10 backdrop-blur-md border-b border-amber-200/40 px-4 sm:px-6 py-2.5 text-xs text-amber-950 flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 text-[#B69A62] shrink-0" />
-          <span>
+          <span className="break-words">
             {language === 'ur'
               ? 'صوابدیدی کنٹرول: صرف وہی فیلڈز منتخب کریں جو اس مرحلے پر ظاہر کرنا مناسب ہوں۔ نام اور فون نمبر پوشیدہ رکھے جا سکتے ہیں۔'
               : 'Privacy Guard: Toggle only the fields you wish to disclose. Full name and direct phone numbers can remain withheld.'}
           </span>
         </div>
 
-        {/* Modal Body */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-6">
+        {/* Independent Scrollable Modal Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain grid grid-cols-1 md:grid-cols-2 gap-6 p-4 sm:p-6">
           {/* Left: Checkboxes */}
           <div className="space-y-4">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#182848] border-b border-[#E7E2D8] pb-1.5">
@@ -347,20 +364,22 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
             )}
 
             {/* Simulated WhatsApp Action */}
-            <div className="mt-4 flex items-center justify-between gap-3 pt-3 border-t border-[#E7E2D8]">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#E7E2D8]">
               <button
+                type="button"
                 onClick={handleCopy}
                 disabled={!previewMessage || isPersisting}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 backdrop-blur-md px-4 py-2 text-xs font-medium text-[#252E2C] hover:border-[#182848] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 min-h-[44px] rounded-xl border border-white/20 bg-white/10 hover:bg-white/20 backdrop-blur-md px-4 py-2 text-xs font-medium text-[#252E2C] hover:border-[#182848] transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4 text-[#486878]" />}
                 <span>{copied ? (language === 'ur' ? 'کاپی ہو گیا!' : 'Copied!') : (language === 'ur' ? 'ٹیکسٹ کاپی کریں' : 'Copy Message')}</span>
               </button>
 
               <button
+                type="button"
                 onClick={handleConfirmAndPersistShare}
                 disabled={!previewMessage || isPersisting}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#182848] px-5 py-2 text-xs font-semibold text-[#F7F3EA] shadow hover:bg-[#283848] transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 min-h-[44px] rounded-xl bg-[#182848] px-5 py-2 text-xs font-semibold text-[#F7F3EA] shadow hover:bg-[#283848] transition-all transform active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 <Share2 className="w-4 h-4 text-[#B69A62]" />
                 <span>{language === 'ur' ? 'واٹس ایپ پر شیئر کریں' : 'Prepare for WhatsApp'}</span>
@@ -371,4 +390,9 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 };

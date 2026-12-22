@@ -1201,3 +1201,17 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - [ ] Monitoring and recovery are active.
 - [ ] Final owner go-live decision is explicitly recorded; agent does not sign on owner's behalf.
 
+### GMB-UI-057 — Registration validation, camera access, disclosure confirmation, and modal/header layout
+**Status:** DONE
+**Priority:** P1
+**Dependencies:** T-045, T-046, T-053
+**Scope:** Harden field-specific registration validation (rejecting punctuation-only and malformed values at UI, domain, repository, and DB boundaries), enable same-origin `Permissions-Policy: camera=(self)` and robust `getUserMedia` lifecycle/error handling, make Nadeem's income disclosure toggle transactional with an explicit Save (`X`) / `Cancel` confirmation dialog, and fix `ProfileDetailModal` and `ControlledSharingModal` stacking/viewport overlap with the fixed header across mobile/desktop RTL/LTR viewports.
+
+**Acceptance criteria**
+- [x] Issue A: Field-specific validators (`isValidPersonName`, `isValidTaxonomyText`, `isValidCareerEduText`, `isValidGeneralNotesText`) require at least one Unicode letter, balanced parentheses, and reject punctuation-only/malformed strings across UI, `validateProfileInput`, repository, and DB boundaries (`00029`–`00030` on staging) with bilingual errors.
+- [x] Issue B: `frontend/vercel.json` emits `Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()`; `ProfileWizard` + `frontend/src/lib/camera.ts` initiate `getUserMedia` on user gesture, distinguish error classes with recovery instructions + gallery fallback, and stop streams on close/unmount/capture/error.
+- [x] Issue C: `ProfileDetailModal` + `frontend/src/lib/disclosureDraft.ts` stage salary disclosure changes locally and commit only on explicit confirmation (`X` = Save & Confirm, `Cancel` = Discard), preserving `update_profile_details`, auth, and audit behavior.
+- [x] Issue D: `ProfileDetailModal` and `ControlledSharingModal` render via `createPortal` above `Navbar` (`z-[100]`) with `100dvh`-bounded flex scroll containers and `Escape` handling.
+- [x] Verification: `frontend lint` (`0` errors), `frontend test` (`213/213` PASS), `frontend build` (PASS), `verify:a11y` (PASS), `migrate:validate` (`30/30` PASS), `backend test` (`223/223` PASS).
+**Remaining Owner Actions:** Apply `00029`–`00030` to production when ready for release; verify live camera permission prompt & modal layout on physical Android Chrome after Vercel deployment.
+

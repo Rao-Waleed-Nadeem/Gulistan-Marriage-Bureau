@@ -1,6 +1,14 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { ProfileRecord, Language } from '../../types';
 import { translations } from '../../i18n/translations';
+import {
+  INITIAL_DISCLOSURE_DRAFT,
+  stageDisclosureChange,
+  cancelDisclosureChange,
+  commitDisclosureChange,
+  type DisclosureDraftState,
+} from '../../lib/disclosureDraft';
 import { 
   X, 
   ShieldCheck, 
@@ -43,7 +51,27 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   showInternalNotes = false,
   onToggleIncomeDisclosure,
 }) => {
-  const [isUpdatingIncome, setIsUpdatingIncome] = React.useState(false);
+  const [disclosureDraft, setDisclosureDraft] = React.useState<DisclosureDraftState>(INITIAL_DISCLOSURE_DRAFT);
+
+  useEffect(() => {
+    setDisclosureDraft(INITIAL_DISCLOSURE_DRAFT);
+  }, [profile?.id, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (disclosureDraft.pendingValue !== null && !disclosureDraft.isSaving) {
+          setDisclosureDraft(cancelDisclosureChange());
+          return;
+        }
+        setDisclosureDraft(cancelDisclosureChange());
+        onClose();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, disclosureDraft.pendingValue, disclosureDraft.isSaving, onClose]);
 
   if (!isOpen || !profile) return null;
 
@@ -85,20 +113,26 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   };
   const statusConfig = statusConfigMap[profile.status] ?? statusConfigMap.pending_review;
 
-  return (
+  const handleRequestClose = () => {
+    setDisclosureDraft(cancelDisclosureChange());
+    onClose();
+  };
+
+  const modalContent = (
     <div 
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/60 backdrop-blur-md overflow-y-auto"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-2 sm:p-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] bg-black/60 backdrop-blur-md overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-labelledby="profile-detail-title"
+      dir={isRTL ? 'rtl' : 'ltr'}
     >
       <div 
-        className="relative w-full max-w-4xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[#FFFEFA] border border-[#B69A62]/40 shadow-2xl text-[#252E2C] animate-in fade-in zoom-in-95 duration-200"
+        className="relative w-full max-w-4xl max-h-[calc(100dvh-1rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-2xl sm:rounded-3xl bg-[#FFFEFA] border border-[#B69A62]/40 shadow-2xl text-[#252E2C] animate-in fade-in zoom-in-95 duration-200"
       >
-        {/* Sticky Modal Header */}
-        <div className="sticky top-0 z-20 flex items-center justify-between px-6 py-4 bg-[#FFFEFA]/95 backdrop-blur-md border-b border-[#E7E2D8]">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-3 py-1 rounded-full bg-[#182848] text-white">
+        {/* Pinned Modal Header */}
+        <div className="shrink-0 z-20 flex items-center justify-between gap-2 px-4 sm:px-6 py-3 sm:py-4 bg-[#FFFEFA]/95 backdrop-blur-md border-b border-[#E7E2D8]">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="font-mono text-xs font-bold px-3 py-1 rounded-full bg-[#182848] text-white break-all">
               {profile.id}
             </span>
             <span className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${statusConfig.badge}`}>
@@ -108,16 +142,18 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
           <button
             type="button"
-            onClick={onClose}
-            className="rounded-full p-2 text-[#68716D] hover:text-[#182848] hover:bg-gray-100 transition-colors cursor-pointer"
+            onClick={handleRequestClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full p-2 text-[#68716D] hover:text-[#182848] hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
             aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
+        {/* Independent Scrollable Body */}
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         {/* Hero Section */}
-        <div className="p-6 sm:p-8 bg-gradient-to-b from-[#F7F3EA]/70 to-[#FFFEFA] border-b border-[#E7E2D8]">
+        <div className="p-4 sm:p-8 bg-gradient-to-b from-[#F7F3EA]/70 to-[#FFFEFA] border-b border-[#E7E2D8]">
           <div className="flex flex-col sm:flex-row gap-6 items-center sm:items-start text-center sm:text-start">
             {/* Prominent Photograph */}
             <div className="relative shrink-0">
@@ -280,25 +316,94 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   {showInternalNotes && onToggleIncomeDisclosure && (
                     <button
                       type="button"
-                      disabled={isUpdatingIncome}
-                      onClick={async () => {
-                        setIsUpdatingIncome(true);
-                        try {
-                          await onToggleIncomeDisclosure(profile, !profile.monthlyIncomeDisclosed);
-                        } finally {
-                          setIsUpdatingIncome(false);
-                        }
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-[#182848] text-[#F7F3EA] text-[10px] font-semibold hover:bg-[#283848] disabled:opacity-50 cursor-pointer transition-colors"
+                      disabled={disclosureDraft.isSaving}
+                      onClick={() =>
+                        setDisclosureDraft(
+                          stageDisclosureChange(profile.monthlyIncomeDisclosed, !profile.monthlyIncomeDisclosed)
+                        )
+                      }
+                      className="px-2.5 py-1.5 min-h-[36px] rounded-lg bg-[#182848] text-[#F7F3EA] text-[10px] font-semibold hover:bg-[#283848] disabled:opacity-50 cursor-pointer transition-colors"
                     >
-                      {isUpdatingIncome
-                        ? (isRTL ? 'محفوظ ہو رہا ہے...' : 'Updating...')
-                        : profile.monthlyIncomeDisclosed
-                          ? (isRTL ? 'آمدنی خفیہ کریں' : 'Set Do Not Disclose')
-                          : (isRTL ? 'آمدنی ظاہر کریں' : 'Set Disclose Salary')}
+                      {profile.monthlyIncomeDisclosed
+                        ? (isRTL ? 'آمدنی خفیہ کریں' : 'Set Do Not Disclose')
+                        : (isRTL ? 'آمدنی ظاہر کریں' : 'Set Disclose Salary')}
                     </button>
                   )}
                 </div>
+
+                {showInternalNotes && onToggleIncomeDisclosure && disclosureDraft.pendingValue !== null && (
+                  <div
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-label={isRTL ? 'آمدنی ظاہر کرنے کی تصدیق' : 'Confirm salary disclosure change'}
+                    className="mt-3 rounded-xl border-2 border-[#B69A62] bg-[#F7F3EA] p-3.5 space-y-2.5 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="space-y-1 min-w-0">
+                        <p className="font-bold text-[#182848] text-xs">
+                          {isRTL
+                            ? 'ماہانہ آمدنی کی رازداری تبدیل کرنے کی تصدیق'
+                            : 'Confirm Salary Disclosure Change'}
+                        </p>
+                        <p className="text-[11px] text-[#252E2C] break-words">
+                          {isRTL ? 'موجودہ حیثیت: ' : 'Current: '}
+                          <strong>
+                            {profile.monthlyIncomeDisclosed
+                              ? (isRTL ? 'ظاہر شدہ' : 'Disclosed')
+                              : (isRTL ? 'خفیہ' : 'Withheld')}
+                          </strong>
+                          {' → '}
+                          {isRTL ? 'نئی حیثیت: ' : 'Proposed: '}
+                          <strong>
+                            {disclosureDraft.pendingValue
+                              ? (isRTL ? 'ظاہر شدہ' : 'Disclosed')
+                              : (isRTL ? 'خفیہ' : 'Withheld')}
+                          </strong>
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={disclosureDraft.isSaving}
+                        onClick={async () => {
+                          setDisclosureDraft((prev) => ({ ...prev, isSaving: true, error: null }));
+                          const result = await commitDisclosureChange(
+                            profile,
+                            { ...disclosureDraft, isSaving: false },
+                            onToggleIncomeDisclosure
+                          );
+                          setDisclosureDraft(result.nextState);
+                        }}
+                        aria-label={isRTL ? 'محفوظ کریں اور تصدیق کریں' : 'Save and confirm salary disclosure change'}
+                        title={isRTL ? 'محفوظ کریں (Save)' : 'Save & Confirm'}
+                        className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50 shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                        <span>
+                          {disclosureDraft.isSaving
+                            ? (isRTL ? 'محفوظ ہو رہا ہے...' : 'Saving...')
+                            : (isRTL ? 'محفوظ کریں' : 'Save')}
+                        </span>
+                      </button>
+                    </div>
+
+                    {disclosureDraft.error && (
+                      <p className="text-[11px] text-rose-700 font-medium break-words">
+                        {disclosureDraft.error}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={disclosureDraft.isSaving}
+                        onClick={() => setDisclosureDraft(cancelDisclosureChange())}
+                        className="min-h-[36px] px-3 py-1 rounded-lg border border-[#E7E2D8] bg-white text-[#252E2C] text-[11px] font-semibold hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+                      >
+                        {t.btnCancel}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -479,13 +584,14 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             </div>
           )}
         </div>
+        </div>
 
-        {/* Modal Footer */}
-        <div className="sticky bottom-0 z-20 flex items-center justify-end gap-3 px-6 py-4 bg-[#FFFEFA]/95 backdrop-blur-md border-t border-[#E7E2D8]">
+        {/* Pinned Modal Footer */}
+        <div className="shrink-0 z-20 flex flex-wrap items-center justify-end gap-3 px-4 sm:px-6 py-3 sm:py-4 bg-[#FFFEFA]/95 backdrop-blur-md border-t border-[#E7E2D8]">
           <button
             type="button"
-            onClick={onClose}
-            className="px-5 py-2.5 rounded-xl border border-[#E7E2D8] text-xs font-semibold text-[#252E2C] hover:bg-gray-100 transition-colors cursor-pointer"
+            onClick={handleRequestClose}
+            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#E7E2D8] text-xs font-semibold text-[#252E2C] hover:bg-gray-100 transition-colors cursor-pointer"
           >
             {t.btnCancel}
           </button>
@@ -493,4 +599,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       </div>
     </div>
   );
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(modalContent, document.body);
+  }
+  return modalContent;
 };

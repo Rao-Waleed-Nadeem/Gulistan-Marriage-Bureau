@@ -9,6 +9,7 @@ import {
   isValidPersonName,
   isValidTaxonomyText,
   isValidCareerEduText,
+  isValidGeneralNotesText,
   generateReferenceCode,
   isCanonicalUuid,
   validateProfileInput,
@@ -719,5 +720,55 @@ test('validatePreferencesInput enforces logical age bounds and character rules',
 
   // Disallowed special symbols rejected in education
   assert.ok(validatePreferencesInput({ educationMin: 'Masters <script>' }).some((e) => e.field === 'preferences.educationMin'));
+});
+
+test('GMB-UI-057 Issue A: mandatory edge-case validation matrix across person names, taxonomy, and education/career', () => {
+  const matrix: Array<{
+    input: string;
+    person: boolean;
+    taxonomy: boolean;
+    career: boolean;
+  }> = [
+    { input: 'Ali Khan', person: true, taxonomy: true, career: true },
+    { input: 'Muhammad Ali (Tariq)', person: true, taxonomy: true, career: true },
+    { input: 'Sheikh / Arain', person: false, taxonomy: true, career: true },
+    { input: 'BS-4 (Hons)', person: false, taxonomy: false, career: true },
+    { input: '-', person: false, taxonomy: false, career: false },
+    { input: '()', person: false, taxonomy: false, career: false },
+    { input: '(', person: false, taxonomy: false, career: false },
+    { input: '))', person: false, taxonomy: false, career: false },
+    { input: '/', person: false, taxonomy: false, career: false },
+    { input: '...', person: false, taxonomy: false, career: false },
+    { input: '12345', person: false, taxonomy: false, career: false },
+    { input: 'Ali123', person: false, taxonomy: false, career: true },
+    { input: 'Ali@Khan', person: false, taxonomy: false, career: false },
+    { input: '   ', person: false, taxonomy: false, career: false },
+    { input: 'فاطمہ زہرا', person: true, taxonomy: true, career: true },
+    { input: 'Ali (Khan', person: false, taxonomy: false, career: false },
+    { input: '  Tariq-Mehmood  ', person: true, taxonomy: true, career: true },
+  ];
+
+  for (const row of matrix) {
+    assert.equal(isValidPersonName(row.input), row.person, `Person name check failed for "${row.input}"`);
+    assert.equal(isValidTaxonomyText(row.input), row.taxonomy, `Taxonomy check failed for "${row.input}"`);
+    assert.equal(isValidCareerEduText(row.input), row.career, `Career/Edu check failed for "${row.input}"`);
+  }
+
+  assert.equal(isValidGeneralNotesText('Respectable family from Lahore, 20+ years in education.'), true);
+  assert.equal(isValidGeneralNotesText('<script>alert(1)</script>'), false);
+
+  // Direct validateProfileInput rejects punctuation-only values even when bypassing UI
+  const punctuationProfile = validateProfileInput({
+    ...sampleValidDTO,
+    fullName: '-',
+    caste: '()',
+    education: '...',
+    aqeedah: '/',
+  });
+  assert.equal(punctuationProfile.valid, false);
+  assert.ok(punctuationProfile.errors.some((e) => e.field === 'fullName'));
+  assert.ok(punctuationProfile.errors.some((e) => e.field === 'caste'));
+  assert.ok(punctuationProfile.errors.some((e) => e.field === 'education'));
+  assert.ok(punctuationProfile.errors.some((e) => e.field === 'aqeedah'));
 });
 

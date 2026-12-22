@@ -13,10 +13,17 @@ import {
   isValidPersonName,
   isValidTaxonomyText,
   isValidCareerEduText,
+  isValidGeneralNotesText,
   validateSiblingRecord,
   validatePreferencesInput,
 } from '../../lib/profiles';
 import { validatePhotoFile, ALLOWED_MIME_TYPES } from '../../lib/photos';
+import {
+  isSecureCameraContext,
+  stopMediaStreamTracks,
+  isVideoFrameReady,
+  getCameraErrorMessage,
+} from '../../lib/camera';
 import { 
   User, 
   Briefcase, 
@@ -53,6 +60,8 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [selectedPhotos, setSelectedPhotos] = useState<Array<{ id: string; file: File; previewUrl: string }>>([]);
   const [isCameraOpen, setIsCameraOpen] = useState(false);
+  const [isCameraStarting, setIsCameraStarting] = useState(false);
+  const [isCameraReady, setIsCameraReady] = useState(false);
   const [cameraFacingMode, setCameraFacingMode] = useState<'environment' | 'user'>('environment');
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [prefCitiesText, setPrefCitiesText] = useState('');
@@ -60,16 +69,26 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   const cameraPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const cameraStreamRef = useRef<MediaStream | null>(null);
+  const cameraRequestIdRef = useRef(0);
+  const isMountedRef = useRef(true);
 
   const stopCameraStream = () => {
-    if (cameraStreamRef.current) {
-      cameraStreamRef.current.getTracks().forEach((track) => track.stop());
-      cameraStreamRef.current = null;
+    cameraRequestIdRef.current += 1;
+    stopMediaStreamTracks(cameraStreamRef.current);
+    cameraStreamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    if (isMountedRef.current) {
+      setIsCameraReady(false);
+      setIsCameraStarting(false);
     }
   };
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       stopCameraStream();
     };
   }, []);
@@ -282,11 +301,11 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         );
         return false;
       }
-      if (!formData.fatherOccupation || formData.fatherOccupation.trim().length < 2) {
+      if (!formData.fatherOccupation || formData.fatherOccupation.trim().length < 2 || !isValidCareerEduText(formData.fatherOccupation)) {
         setValidationError(
           language === 'ur'
-            ? 'والد کا پیشہ درج کرنا لازمی ہے (مرحوم ہونے کی صورت میں سابقہ پیشہ درج کریں)۔'
-            : "Father's occupation is required (even if deceased, enter previous occupation)."
+            ? 'والد کا درست پیشہ درج کرنا لازمی ہے (مرحوم ہونے کی صورت میں سابقہ پیشہ درج کریں)۔'
+            : "Father's valid occupation is required (even if deceased, enter previous occupation)."
         );
         return false;
       }
@@ -298,11 +317,19 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         );
         return false;
       }
-      if (!formData.motherOccupation || formData.motherOccupation.trim().length < 2) {
+      if (!formData.motherOccupation || formData.motherOccupation.trim().length < 2 || !isValidCareerEduText(formData.motherOccupation)) {
         setValidationError(
           language === 'ur'
-            ? 'والدہ کا پیشہ درج کرنا لازمی ہے (مرحومہ ہونے کی صورت میں سابقہ پیشہ درج کریں)۔'
-            : "Mother's occupation is required (even if deceased, enter previous occupation)."
+            ? 'والدہ کا درست پیشہ درج کرنا لازمی ہے (مرحومہ ہونے کی صورت میں سابقہ پیشہ درج کریں)۔'
+            : "Mother's valid occupation is required (even if deceased, enter previous occupation)."
+        );
+        return false;
+      }
+      if (formData.familyBackgroundNotes && !isValidGeneralNotesText(formData.familyBackgroundNotes)) {
+        setValidationError(
+          language === 'ur'
+            ? 'خاندانی پس منظر کے نوٹس میں غیر مجاز علامات شامل ہیں۔'
+            : 'Family background notes contain disallowed markup or control characters.'
         );
         return false;
       }
@@ -390,50 +417,89 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   const startLiveCamera = async (facing: 'environment' | 'user' = cameraFacingMode) => {
     setCameraError(null);
     setValidationError(null);
+
+    if (!isSecureCameraContext()) {
+      setCameraError(
+        language === 'ur'
+          ? 'کیمرہ استعمال کرنے کے لیے محفوظ HTTPS کنکشن ضروری ہے۔ براہ کرم ڈیوائس سے تصاویر منتخب کریں۔'
+          : 'Camera requires a secure HTTPS connection. Please open the app over HTTPS or select images from your device.'
+      );
+      return;
+    }
+
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        language === 'ur'
+          ? 'اس براؤزر میں براہِ راست کیمرہ سپورٹ موجود نہیں۔ براہ کرم ڈیوائس سے تصاویر منتخب کریں۔'
+          : 'Live camera API is unavailable in this browser. Please select images from your device.'
+      );
       cameraPhotoInputRef.current?.click();
       return;
     }
+
     stopCameraStream();
+    const requestId = ++cameraRequestIdRef.current;
+    setIsCameraStarting(true);
+    setIsCameraReady(false);
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: facing } },
         audio: false,
       });
+
+      if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+        stopMediaStreamTracks(stream);
+        return;
+      }
+
       cameraStreamRef.current = stream;
       setCameraFacingMode(facing);
       setIsCameraOpen(true);
-      setTimeout(() => {
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          videoRef.current.play().catch(() => {});
+      setIsCameraStarting(false);
+
+      requestAnimationFrame(() => {
+        if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+          stopMediaStreamTracks(stream);
+          return;
         }
-      }, 50);
-    } catch (err: any) {
-      setCameraError(
-        language === 'ur'
-          ? 'کیمرہ دستیاب نہیں یا اجازت نہیں دی گئی۔ براہ کرم کیمرہ کی اجازت دیں یا ڈیوائس سے تصویر منتخب کریں۔'
-          : `Camera unavailable or permission denied (${err?.message || 'access blocked'}). Allow camera access or select from device.`
-      );
+        const video = videoRef.current;
+        if (video) {
+          video.srcObject = stream;
+          video.play().catch(() => {});
+          if (isVideoFrameReady(video)) {
+            setIsCameraReady(true);
+          }
+        }
+      });
+    } catch (err: unknown) {
+      if (!isMountedRef.current || requestId !== cameraRequestIdRef.current) {
+        return;
+      }
+      setIsCameraStarting(false);
+      setIsCameraOpen(false);
+      setCameraError(getCameraErrorMessage(err, language));
     }
   };
 
   const handleCaptureCameraFrame = () => {
     const video = videoRef.current;
-    if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
+    if (!isVideoFrameReady(video)) return;
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    canvas.width = video!.videoWidth;
+    canvas.height = video!.videoHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video!, 0, 0, canvas.width, canvas.height);
     canvas.toBlob(
       (blob) => {
         if (!blob) return;
         const capturedFile = new File([blob], `camera-capture-${Date.now()}.jpg`, { type: 'image/jpeg' });
         addValidatedPhotoFiles([capturedFile]);
         stopCameraStream();
-        setIsCameraOpen(false);
+        if (isMountedRef.current) {
+          setIsCameraOpen(false);
+        }
       },
       'image/jpeg',
       0.92
@@ -457,7 +523,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   };
 
   const handleFinalSubmit = () => {
-    if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(5)) return;
+    if (!validateStep(1) || !validateStep(2) || !validateStep(3) || !validateStep(5) || !validateStep(6)) return;
 
     const newRefCode = generateReferenceCode();
     const isStaffSession = !!(session?.isAuthenticated && (session.role === 'nadeem' || session.role === 'admin'));
@@ -1472,17 +1538,38 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
 
                   <button
                     type="button"
+                    disabled={isCameraStarting}
                     onClick={() => startLiveCamera('environment')}
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#182848]/25 bg-white hover:bg-[#F7F3EA] px-4 py-2.5 text-xs font-semibold text-[#182848] transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] rounded-xl border border-[#182848]/25 bg-white hover:bg-[#F7F3EA] px-4 py-2.5 text-xs font-semibold text-[#182848] transition-colors cursor-pointer disabled:opacity-60"
                   >
                     <Camera className="w-4 h-4 text-[#B69A62]" />
-                    <span>{language === 'ur' ? 'کیمرہ کھولیں اور تصویر کھینچیں' : 'Open Camera & Capture'}</span>
+                    <span>
+                      {isCameraStarting
+                        ? (language === 'ur' ? 'کیمرہ کھل رہا ہے...' : 'Opening Camera...')
+                        : (language === 'ur' ? 'کیمرہ کھولیں اور تصویر کھینچیں' : 'Open Camera & Capture')}
+                    </span>
                   </button>
                 </div>
 
                 {cameraError && (
-                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800">
-                    {cameraError}
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+                    <p>{cameraError}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => devicePhotoInputRef.current?.click()}
+                        className="px-3 py-1.5 rounded-lg bg-[#182848] text-white font-semibold cursor-pointer"
+                      >
+                        {language === 'ur' ? 'ڈیوائس سے تصاویر منتخب کریں' : 'Choose from Device'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => startLiveCamera(cameraFacingMode)}
+                        className="px-3 py-1.5 rounded-lg border border-amber-400 bg-white text-amber-950 font-semibold cursor-pointer"
+                      >
+                        {language === 'ur' ? 'دوبارہ کوشش کریں' : 'Retry Camera'}
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -1494,6 +1581,12 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                         autoPlay
                         playsInline
                         muted
+                        onLoadedMetadata={() => {
+                          if (isVideoFrameReady(videoRef.current)) setIsCameraReady(true);
+                        }}
+                        onCanPlay={() => {
+                          if (isVideoFrameReady(videoRef.current)) setIsCameraReady(true);
+                        }}
                         className="w-full h-full object-contain"
                       />
                     </div>
@@ -1515,8 +1608,9 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                         </button>
                         <button
                           type="button"
+                          disabled={!isCameraReady}
                           onClick={handleCaptureCameraFrame}
-                          className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#B69A62] hover:bg-[#a38750] text-[#182848] text-xs font-bold cursor-pointer"
+                          className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-[#B69A62] hover:bg-[#a38750] text-[#182848] text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Camera className="w-4 h-4" />
                           <span>{language === 'ur' ? 'تصویر کھینچیں' : 'Click & Use Image'}</span>

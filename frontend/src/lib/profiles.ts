@@ -227,34 +227,84 @@ export function parseFixedHeightParts(heightStr?: string): { feet: number | ''; 
   return { feet, inches };
 }
 
+function hasUnicodeLetter(value: string): boolean {
+  return /\p{L}/u.test(value);
+}
+
+function hasBalancedParentheses(value: string): boolean {
+  let depth = 0;
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth < 0) return false;
+    }
+  }
+  return depth === 0;
+}
+
+function hasControlOrMarkup(value: string): boolean {
+  return /[\u0000-\u001F\u007F<>]/u.test(value);
+}
+
+function hasMalformedSeparators(value: string): boolean {
+  const trimmed = value.trim();
+  if (/^[-/,&']|[-/,&]$/.test(trimmed)) return true;
+  if (/(\.\.|--|\/\/|,,|&&|\(\s*\))/.test(trimmed)) return true;
+  return false;
+}
+
 /**
  * Validates person names (fullName, displayName, fatherName, contactPerson):
- * allows letters (Latin/Urdu), spaces, dots, apostrophes, hyphens, and parentheses;
- * rejects digits and disallowed special characters.
+ * - Requires at least one Unicode letter (Latin/Urdu + combining marks).
+ * - Rejects digits, emoji, markup, control chars, unbalanced parens, and punctuation-only strings.
+ * - Supports spaces, dots (e.g. Dr.), hyphens, apostrophes, and balanced parentheses.
  */
 export function isValidPersonName(value: string): boolean {
   if (!value || !value.trim()) return false;
-  return /^[\p{L}\s.'()-]+$/u.test(value.trim());
+  const trimmed = value.trim();
+  if (hasControlOrMarkup(trimmed) || !hasUnicodeLetter(trimmed)) return false;
+  if (!hasBalancedParentheses(trimmed) || hasMalformedSeparators(trimmed)) return false;
+  return /^[\p{L}\p{M}\s.'()-]+$/u.test(trimmed);
 }
 
 /**
  * Validates caste, religion, sect, and city names:
- * allows letters (Latin/Urdu), spaces, parentheses, hyphens, slashes, dots, commas;
- * rejects digits and disallowed special characters.
+ * - Requires at least one Unicode letter (Latin/Urdu + combining marks).
+ * - Allows spaces, balanced parentheses, hyphens, slashes, dots, commas, and apostrophes.
+ * - Rejects digits, punctuation-only strings, unbalanced parens, and disallowed symbols.
  */
 export function isValidTaxonomyText(value: string): boolean {
   if (!value || !value.trim()) return false;
-  return /^[\p{L}\s()\/.,'-]+$/u.test(value.trim());
+  const trimmed = value.trim();
+  if (hasControlOrMarkup(trimmed) || !hasUnicodeLetter(trimmed)) return false;
+  if (!hasBalancedParentheses(trimmed) || hasMalformedSeparators(trimmed)) return false;
+  return /^[\p{L}\p{M}\s()\/.,'-]+$/u.test(trimmed);
 }
 
 /**
- * Validates education, occupation, job title, and residence area (e.g. Phase 5, Grade-17):
- * allows letters (Latin/Urdu), digits, spaces, parentheses, hyphens, slashes, dots, commas, and ampersands;
- * rejects disallowed special characters like @#$%^*={}<>?!.
+ * Validates education, occupation, job title, and residence area (e.g. BS-4 (Hons), Phase 5, Grade-17):
+ * - Requires at least one Unicode letter (Latin/Urdu + combining marks).
+ * - Allows letters, digits (for degrees/grades), spaces, balanced parentheses, hyphens, slashes, dots, commas, and ampersands.
+ * - Rejects numeric-only, punctuation-only, unbalanced parens, and disallowed symbols.
  */
 export function isValidCareerEduText(value: string): boolean {
   if (!value || !value.trim()) return false;
-  return /^[\p{L}0-9\s()\/.,&'-]+$/u.test(value.trim());
+  const trimmed = value.trim();
+  if (hasControlOrMarkup(trimmed) || !hasUnicodeLetter(trimmed)) return false;
+  if (!hasBalancedParentheses(trimmed) || hasMalformedSeparators(trimmed)) return false;
+  return /^[\p{L}\p{M}0-9\s()\/.,&'-]+$/u.test(trimmed);
+}
+
+/**
+ * Validates general free-text narrative notes (family background, lifestyle, marriage details):
+ * - Allows normal punctuation, numbers, and Urdu/Latin prose.
+ * - Rejects control characters and HTML/script angle-bracket markup.
+ */
+export function isValidGeneralNotesText(value: string): boolean {
+  if (!value || !value.trim()) return true;
+  return !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F<>]/u.test(value);
 }
 export function toTitleCaseInput(value: string): string {
   if (typeof value !== 'string' || !value) return '';
@@ -912,6 +962,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       messageEn: 'Religion is required.',
       messageUrdu: 'مذہب درج کرنا لازمی ہے۔',
     });
+  } else if (!isValidTaxonomyText(data.religion)) {
+    errors.push({
+      field: 'religion',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Religion must contain valid letters without numbers or disallowed symbols.',
+      messageUrdu: 'مذہب میں صرف درست حروف کی اجازت ہے (نمبر یا غیر مجاز علامات ممنوع ہیں)۔',
+    });
   }
   if (!data.aqeedah || data.aqeedah.trim().length === 0) {
     errors.push({
@@ -919,6 +976,21 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       code: 'REQUIRED_FIELD',
       messageEn: 'Aqeedah / Sect is required.',
       messageUrdu: 'مسلک / عقیدہ درج کرنا لازمی ہے۔',
+    });
+  } else if (!isValidTaxonomyText(data.aqeedah)) {
+    errors.push({
+      field: 'aqeedah',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Aqeedah / sect may only contain letters, spaces, (), -, /, and dots (no numbers or punctuation-only values).',
+      messageUrdu: 'مسلک / عقیدہ میں صرف حروف، ()، -، / کی اجازت ہے (نمبر یا صرف علامات ممنوع ہیں)۔',
+    });
+  }
+  if (data.subCaste && data.subCaste.trim() && !isValidTaxonomyText(data.subCaste)) {
+    errors.push({
+      field: 'subCaste',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Sub-caste may only contain letters, spaces, (), -, /, and dots.',
+      messageUrdu: 'ذیلی ذات میں صرف حروف، ()، -، / کی اجازت ہے۔',
     });
   }
 
@@ -953,6 +1025,30 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       code: 'INVALID_CHARACTERS',
       messageEn: 'Education contains disallowed special characters.',
       messageUrdu: 'تعلیم میں غیر مجاز علامات موجود ہیں۔',
+    });
+  }
+  if (data.educationField && data.educationField.trim() && !isValidCareerEduText(data.educationField)) {
+    errors.push({
+      field: 'educationField',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Education field contains disallowed characters or lacks letters.',
+      messageUrdu: 'تعلیمی شعبہ میں غیر مجاز علامات موجود ہیں یا حروف شامل نہیں ہیں۔',
+    });
+  }
+  if (data.jobTitle && data.jobTitle.trim() && !isValidCareerEduText(data.jobTitle)) {
+    errors.push({
+      field: 'jobTitle',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Job title contains disallowed characters or lacks letters.',
+      messageUrdu: 'ملازمت کے عنوان میں غیر مجاز علامات موجود ہیں۔',
+    });
+  }
+  if (data.companyOrSector && data.companyOrSector.trim() && !isValidCareerEduText(data.companyOrSector)) {
+    errors.push({
+      field: 'companyOrSector',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Company or sector contains disallowed characters.',
+      messageUrdu: 'ادارہ / شعبہ میں غیر مجاز علامات موجود ہیں۔',
     });
   }
   if (!data.occupation || data.occupation.trim().length === 0) {
@@ -1007,6 +1103,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
         messageEn: "Father's occupation is required (even if deceased, enter previous occupation).",
         messageUrdu: 'والد کا پیشہ درج کرنا لازمی ہے (مرحوم ہونے کی صورت میں سابقہ پیشہ درج کریں)۔',
       });
+    } else if (!isValidCareerEduText(data.fatherOccupation)) {
+      errors.push({
+        field: 'fatherOccupation',
+        code: 'INVALID_CHARACTERS',
+        messageEn: "Father's occupation must contain valid letters without disallowed symbols.",
+        messageUrdu: 'والد کے پیشے میں درست حروف درج کریں (غیر مجاز علامات ممنوع ہیں)۔',
+      });
     }
     if (!data.motherStatus || !['alive', 'deceased'].includes(data.motherStatus)) {
       errors.push({
@@ -1023,16 +1126,62 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
         messageEn: "Mother's occupation is required (even if deceased, enter previous occupation).",
         messageUrdu: 'والدہ کا پیشہ درج کرنا لازمی ہے (مرحومہ ہونے کی صورت میں سابقہ پیشہ درج کریں)۔',
       });
+    } else if (!isValidCareerEduText(data.motherOccupation)) {
+      errors.push({
+        field: 'motherOccupation',
+        code: 'INVALID_CHARACTERS',
+        messageEn: "Mother's occupation must contain valid letters without disallowed symbols.",
+        messageUrdu: 'والدہ کے پیشے میں درست حروف درج کریں (غیر مجاز علامات ممنوع ہیں)۔',
+      });
     }
+  }
+  if (data.fatherName && data.fatherName.trim() && !isValidPersonName(data.fatherName)) {
+    errors.push({
+      field: 'fatherName',
+      code: 'INVALID_CHARACTERS',
+      messageEn: "Father's name may only contain letters, spaces, dots, hyphens, and parentheses.",
+      messageUrdu: 'والد کے نام میں صرف حروف، وقفہ، ڈاٹ اور ہائفن کی اجازت ہے۔',
+    });
+  }
+  if (data.familyBackgroundNotes && !isValidGeneralNotesText(data.familyBackgroundNotes)) {
+    errors.push({
+      field: 'familyBackgroundNotes',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Family background notes contain disallowed markup or control characters.',
+      messageUrdu: 'خاندانی پس منظر کے نوٹس میں غیر مجاز علامات شامل ہیں۔',
+    });
   }
 
   // Location
+  if (data.hometown && data.hometown.trim() && !isValidTaxonomyText(data.hometown)) {
+    errors.push({
+      field: 'hometown',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Hometown may only contain letters, spaces, (), -, /, and dots.',
+      messageUrdu: 'آبائی شہر میں صرف حروف، ()، -، / کی اجازت ہے (نمبر ممنوع ہیں)۔',
+    });
+  }
   if (!data.currentCity || data.currentCity.trim().length === 0) {
     errors.push({
       field: 'currentCity',
       code: 'REQUIRED_FIELD',
       messageEn: 'Current city is required.',
       messageUrdu: 'موجودہ شہر درج کرنا لازمی ہے۔',
+    });
+  } else if (!isValidTaxonomyText(data.currentCity)) {
+    errors.push({
+      field: 'currentCity',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Current city may only contain letters, spaces, (), -, /, and dots.',
+      messageUrdu: 'موجودہ شہر میں صرف حروف، ()، -، / کی اجازت ہے۔',
+    });
+  }
+  if (data.residenceArea && data.residenceArea.trim() && !isValidCareerEduText(data.residenceArea)) {
+    errors.push({
+      field: 'residenceArea',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Residence area contains disallowed characters or lacks letters.',
+      messageUrdu: 'رہائشی علاقہ میں غیر مجاز علامات موجود ہیں۔',
     });
   }
 
@@ -1043,6 +1192,13 @@ export function validateProfileInput(data: Partial<ProfileRecord>): ProfileValid
       code: 'REQUIRED_FIELD',
       messageEn: 'Contact person name is required.',
       messageUrdu: 'رابطہ کار کا نام درج کرنا لازمی ہے۔',
+    });
+  } else if (!isValidPersonName(data.contactPerson)) {
+    errors.push({
+      field: 'contactPerson',
+      code: 'INVALID_CHARACTERS',
+      messageEn: 'Contact person name may only contain letters, spaces, dots, hyphens, and parentheses.',
+      messageUrdu: 'رابطہ کار کے نام میں صرف حروف، وقفہ، ڈاٹ اور ہائفن کی اجازت ہے۔',
     });
   }
   if (!data.contactPhone || data.contactPhone.replace(/\D/g, '').length < 7) {
