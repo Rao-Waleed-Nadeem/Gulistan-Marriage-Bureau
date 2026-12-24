@@ -91,14 +91,18 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
     setSelectedEducation('all');
   };
 
+  // Eligible profiles pool (active & introduction_authorized only) for consistent filter counts
+  const eligibleProfiles = useMemo(
+    () =>
+      profiles.filter(
+        (p) => p.status === 'active' || p.status === 'introduction_authorized'
+      ),
+    [profiles]
+  );
+
   // Filter application logic
   const filteredCandidates = useMemo(() => {
-    return profiles.filter((p) => {
-      // Only active and introduction_authorized profiles are eligible for search and matching
-      if (p.status !== 'active' && p.status !== 'introduction_authorized') {
-        return false;
-      }
-
+    return eligibleProfiles.filter((p) => {
       // 1. Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();
@@ -253,12 +257,12 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
         </div>
       </div>
 
-      {/* STICKY SEARCH & FILTER TOOLBAR */}
+      {/* SEARCH & FILTER BAR (Consistent Gulistan Filter UI) */}
       <div 
-        className="sticky top-32 sm:top-36 z-30 bg-[#FFFEFA]/95 backdrop-blur-md border border-[#E7E2D8] shadow-lg rounded-3xl p-4 sm:p-5 transition-all space-y-3"
+        className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E7E2D8] shadow-sm space-y-4"
       >
         {/* Main Search Row */}
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch">
+        <div className="flex flex-col md:flex-row gap-3 items-stretch">
           <div className="relative flex-1">
             <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-[#486878]" />
             <input
@@ -266,7 +270,7 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={isRTL ? 'نام، شہر، تعلیم، پیشے، قوم یا آئی ڈی سے تلاش کریں...' : 'Search by name, city, education, profession, caste, or ID...'}
-              className="w-full py-3 pl-11 pr-4 rounded-2xl border border-[#E7E2D8] text-xs sm:text-sm text-[#252E2C] placeholder-[#88A8A8] focus:outline-none focus:ring-2 focus:ring-[#182848] bg-[#F7F3EA]/50"
+              className="w-full py-3 pl-11 pr-4 rounded-2xl border border-[#E7E2D8] text-sm text-[#252E2C] placeholder-[#88A8A8] focus:outline-none focus:ring-2 focus:ring-[#182848] bg-[#F7F3EA]/40"
             />
             {searchQuery && (
               <button
@@ -280,35 +284,36 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
             )}
           </div>
 
-          {/* Quick Gender Toggle */}
-          <div className="flex items-center gap-1 bg-[#F7F3EA] p-1 rounded-2xl border border-[#E7E2D8] shrink-0 self-center sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setSelectedGender('all')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                selectedGender === 'all' ? 'bg-[#182848] text-white shadow-xs' : 'text-[#68716D] hover:text-[#182848]'
-              }`}
-            >
-              {isRTL ? 'سب' : 'All'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedGender('female')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                selectedGender === 'female' ? 'bg-[#182848] text-white shadow-xs' : 'text-[#68716D] hover:text-[#182848]'
-              }`}
-            >
-              {isRTL ? 'دلہن' : 'Brides'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedGender('male')}
-              className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                selectedGender === 'male' ? 'bg-[#182848] text-white shadow-xs' : 'text-[#68716D] hover:text-[#182848]'
-              }`}
-            >
-              {isRTL ? 'دولہا' : 'Grooms'}
-            </button>
+          {/* Quick Gender Toggle with Live Counts */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 shrink-0">
+            {([
+              { value: 'all', label: isRTL ? 'تمام' : 'All', count: eligibleProfiles.length },
+              { value: 'female', label: isRTL ? 'دلہن' : 'Brides', count: eligibleProfiles.filter((p) => p.gender === 'female').length },
+              { value: 'male', label: isRTL ? 'دولہا' : 'Grooms', count: eligibleProfiles.filter((p) => p.gender === 'male').length },
+            ] as Array<{ value: 'all' | 'female' | 'male'; label: string; count: number }>).map((g) => {
+              const isActive = selectedGender === g.value;
+              return (
+                <button
+                  key={g.value}
+                  type="button"
+                  onClick={() => setSelectedGender(g.value)}
+                  className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                    isActive
+                      ? 'bg-[#182848] text-white shadow-sm ring-1 ring-white/20'
+                      : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#182848] hover:bg-[#E7E2D8]'
+                  }`}
+                >
+                  <span>{g.label}</span>
+                  <span
+                    className={`ms-1.5 px-1.5 py-0.5 rounded-full text-[11px] ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-black/5 text-[#68716D]'
+                    }`}
+                  >
+                    {g.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
           {/* Advanced Filters Expand/Collapse Trigger */}
@@ -363,63 +368,79 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
               </div>
             </div>
 
-            {/* City Selection Multi-Chips */}
+            {/* City Selection Multi-Chips with Counts */}
             <div className="space-y-1.5">
               <label className="font-semibold text-[#182848] block">
                 {isRTL ? 'شہر منتخب کریں' : 'City / Locations'}
               </label>
-              <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1 bg-[#F7F3EA]/30 rounded-xl border border-[#E7E2D8]">
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-1.5 bg-[#F7F3EA]/40 rounded-2xl border border-[#E7E2D8]">
                 {availableCities.map((city) => {
                   const isSelected = selectedCities.includes(city);
+                  const cityCount = eligibleProfiles.filter((p) => p.currentCity === city).length;
                   return (
                     <button
                       type="button"
                       key={city}
                       onClick={() => handleToggleCity(city)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-[#182848] text-white font-semibold'
-                          : 'bg-white text-[#252E2C] border border-[#E7E2D8] hover:bg-gray-100'
+                          ? 'bg-[#182848] text-white shadow-sm'
+                          : 'bg-white text-[#68716D] hover:text-[#182848] border border-[#E7E2D8] hover:bg-[#F7F3EA]'
                       }`}
                     >
-                      {city}
+                      <span>{city}</span>
+                      <span
+                        className={`ms-1 px-1.5 py-0.5 rounded-full text-[10px] ${
+                          isSelected ? 'bg-white/20 text-white' : 'bg-black/5 text-[#68716D]'
+                        }`}
+                      >
+                        {cityCount}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Marital Status Filter */}
+            {/* Marital Status Filter with Counts */}
             <div className="space-y-1.5">
               <label className="font-semibold text-[#182848] block">
                 {isRTL ? 'ازدواجی حیثیت' : 'Marital Status'}
               </label>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {[
                   { id: 'never_married', label: isRTL ? 'غیر شادی شدہ' : 'Never Married' },
                   { id: 'divorced', label: isRTL ? 'طلاق یافتہ' : 'Divorced' },
                   { id: 'widowed', label: isRTL ? 'بیوہ / رنڈوا' : 'Widowed' },
                 ].map((item) => {
                   const isSelected = selectedMaritalStatuses.includes(item.id);
+                  const statusCount = eligibleProfiles.filter((p) => p.maritalStatus === item.id).length;
                   return (
                     <button
                       type="button"
                       key={item.id}
                       onClick={() => handleToggleMaritalStatus(item.id)}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-all cursor-pointer ${
                         isSelected
-                          ? 'bg-[#182848] text-white font-semibold'
-                          : 'bg-white text-[#252E2C] border border-[#E7E2D8] hover:bg-gray-100'
+                          ? 'bg-[#182848] text-white shadow-sm'
+                          : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#182848] hover:bg-[#E7E2D8]'
                       }`}
                     >
-                      {item.label}
+                      <span>{item.label}</span>
+                      <span
+                        className={`ms-1 px-1.5 py-0.5 rounded-full text-[10px] ${
+                          isSelected ? 'bg-white/20 text-white' : 'bg-black/5 text-[#68716D]'
+                        }`}
+                      >
+                        {statusCount}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Education Level Filter (shared with ProfileWizard) */}
+            {/* Education Level Filter (shared with ProfileWizard) with Counts */}
             <div className="space-y-1.5">
               <label className="font-semibold text-[#182848] block">
                 {t.educationLevel}
@@ -427,14 +448,23 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
               <select
                 value={selectedEducation}
                 onChange={(e) => setSelectedEducation(e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-[#E7E2D8] bg-[#F7F3EA]/30 text-xs focus:ring-1 focus:ring-[#182848]"
+                className="w-full min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-[#E7E2D8] bg-[#F7F3EA]/40 text-xs sm:text-sm font-semibold text-[#182848] focus:outline-none focus:ring-2 focus:ring-[#182848]"
               >
-                <option value="all">{isRTL ? 'تمام تعلیمی درجات' : 'All Education Levels'}</option>
-                {EDUCATION_LEVEL_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {isRTL ? opt.labelUr : opt.labelEn}
-                  </option>
-                ))}
+                <option value="all">
+                  {isRTL
+                    ? `تمام تعلیمی درجات (${eligibleProfiles.length})`
+                    : `All Education Levels (${eligibleProfiles.length})`}
+                </option>
+                {EDUCATION_LEVEL_OPTIONS.map((opt) => {
+                  const eduCount = eligibleProfiles.filter((p) =>
+                    matchesEducationLevelFilter(p, opt.value)
+                  ).length;
+                  return (
+                    <option key={opt.value} value={opt.value}>
+                      {isRTL ? `${opt.labelUr} (${eduCount})` : `${opt.labelEn} (${eduCount})`}
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>

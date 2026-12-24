@@ -592,11 +592,11 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
             </button>
           </div>
 
-          {/* Search & Filter Bar */}
-          <div className="p-5 rounded-3xl bg-white border border-[#E7E2D8] shadow-sm space-y-4">
-            <div className="flex flex-col sm:flex-row gap-3">
+          {/* Search & Filter Bar (Consistent Gulistan Filter UI) */}
+          <div className="p-4 sm:p-5 rounded-3xl bg-white border border-[#E7E2D8] shadow-sm space-y-4">
+            <div className="flex flex-col md:flex-row gap-3">
               <div className="relative flex-1">
-                <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-[#486878]" />
+                <Search className="absolute left-3.5 top-3.5 h-5 w-5 text-[#486878]" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -606,68 +606,91 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                       ? 'نام، تعلیم، ذات، یا آئی ڈی کے ذریعے تلاش کریں...'
                       : 'Search by name, education, profession, caste, or GLS ID...'
                   }
-                  className="w-full py-3 pl-10 pr-4 rounded-xl border border-[#E7E2D8] text-xs sm:text-sm text-[#252E2C] bg-[#F7F3EA]/30"
+                  className="w-full py-3 pl-11 pr-4 rounded-2xl border border-[#E7E2D8] text-sm text-[#252E2C] placeholder-[#88A8A8] focus:outline-none focus:ring-2 focus:ring-[#182848] bg-[#F7F3EA]/40"
                 />
               </div>
 
-              {/* Quick Gender Filter */}
-              <div className="flex items-center gap-1.5 self-center">
-                <button
-                  type="button"
-                  onClick={() => setGenderFilter('all')}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    genderFilter === 'all' ? 'bg-[#182848] text-white' : 'bg-[#F7F3EA] text-[#68716D]'
-                  }`}
-                >
-                  All
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGenderFilter('female')}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    genderFilter === 'female' ? 'bg-[#182848] text-white' : 'bg-[#F7F3EA] text-[#68716D]'
-                  }`}
-                >
-                  {isRTL ? 'خواتین' : 'Brides'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setGenderFilter('male')}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    genderFilter === 'male' ? 'bg-[#182848] text-white' : 'bg-[#F7F3EA] text-[#68716D]'
-                  }`}
-                >
-                  {isRTL ? 'مرد' : 'Grooms'}
-                </button>
+              {/* Quick Gender Filter with Live Counts */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 shrink-0">
+                {([
+                  {
+                    value: 'all',
+                    label: isRTL ? 'تمام' : 'All',
+                    count: nonRestrictedProfiles.length,
+                  },
+                  {
+                    value: 'female',
+                    label: isRTL ? 'خواتین' : 'Brides',
+                    count: (statusFilter === 'restricted' ? profiles : nonRestrictedProfiles).filter((p) => p.gender === 'female').length,
+                  },
+                  {
+                    value: 'male',
+                    label: isRTL ? 'مرد' : 'Grooms',
+                    count: (statusFilter === 'restricted' ? profiles : nonRestrictedProfiles).filter((p) => p.gender === 'male').length,
+                  },
+                ] as Array<{ value: 'all' | 'female' | 'male'; label: string; count: number }>).map((g) => {
+                  const isActive = genderFilter === g.value;
+                  return (
+                    <button
+                      key={g.value}
+                      type="button"
+                      onClick={() => setGenderFilter(g.value)}
+                      className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                        isActive
+                          ? 'bg-[#182848] text-white shadow-sm ring-1 ring-white/20'
+                          : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#182848] hover:bg-[#E7E2D8]'
+                      }`}
+                    >
+                      <span>{g.label}</span>
+                      <span
+                        className={`ms-1.5 px-1.5 py-0.5 rounded-full text-[11px] ${
+                          isActive ? 'bg-white/20 text-white' : 'bg-black/5 text-[#68716D]'
+                        }`}
+                      >
+                        {g.count}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            {/* Filter Chips & Count */}
-            <div className="flex flex-wrap items-center gap-2 border-t border-[#E7E2D8] pt-3">
+            {/* Status Filter Chips with Live Counts */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
               {([
-                { value: 'all', labelEn: 'All Statuses', labelUr: 'تمام کیفیات' },
-                { value: 'pending_review', labelEn: `Pending Review (${pendingReviewProfiles.length})`, labelUr: `زیرِ جائزہ (${pendingReviewProfiles.length})` },
-                { value: 'approved', labelEn: 'Approved', labelUr: 'منظور شدہ' },
-                { value: 'active', labelEn: 'Active', labelUr: 'فعال' },
-                { value: 'introduction_authorized', labelEn: 'Intro Authorized', labelUr: 'تعارف کی اجازت' },
-                { value: 'restricted', labelEn: `Restricted (${restrictedProfilesCount})`, labelUr: `محدود (${restrictedProfilesCount})` },
-                { value: 'inactive', labelEn: 'Inactive', labelUr: 'غیر فعال' },
-              ] as Array<{ value: 'all' | ProfileStatus; labelEn: string; labelUr: string }>).map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setStatusFilter(opt.value)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-                    statusFilter === opt.value
-                      ? 'bg-[#182848] text-white'
-                      : opt.value === 'pending_review' && pendingReviewProfiles.length > 0
-                        ? 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200'
-                        : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#182848]'
-                  }`}
-                >
-                  {isRTL ? opt.labelUr : opt.labelEn}
-                </button>
-              ))}
+                { value: 'all', labelEn: 'All Statuses', labelUr: 'تمام کیفیات', count: nonRestrictedProfiles.length },
+                { value: 'pending_review', labelEn: 'Pending Review', labelUr: 'زیرِ جائزہ', count: pendingReviewProfiles.length },
+                { value: 'approved', labelEn: 'Approved', labelUr: 'منظور شدہ', count: profiles.filter((p) => p.status === 'approved').length },
+                { value: 'active', labelEn: 'Active', labelUr: 'فعال', count: profiles.filter((p) => p.status === 'active').length },
+                { value: 'introduction_authorized', labelEn: 'Intro Authorized', labelUr: 'تعارف کی اجازت', count: profiles.filter((p) => p.status === 'introduction_authorized').length },
+                { value: 'restricted', labelEn: 'Restricted', labelUr: 'محدود', count: restrictedProfilesCount },
+                { value: 'inactive', labelEn: 'Inactive', labelUr: 'غیر فعال', count: profiles.filter((p) => p.status === 'inactive').length },
+              ] as Array<{ value: 'all' | ProfileStatus; labelEn: string; labelUr: string; count: number }>).map((opt) => {
+                const isActive = statusFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setStatusFilter(opt.value)}
+                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                      isActive
+                        ? 'bg-[#182848] text-white shadow-sm ring-1 ring-white/20'
+                        : opt.value === 'pending_review' && opt.count > 0
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200'
+                          : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#182848] hover:bg-[#E7E2D8]'
+                    }`}
+                  >
+                    <span>{isRTL ? opt.labelUr : opt.labelEn}</span>
+                    <span
+                      className={`ms-1.5 px-1.5 py-0.5 rounded-full text-[11px] ${
+                        isActive ? 'bg-white/20 text-white' : 'bg-black/5 text-[#68716D]'
+                      }`}
+                    >
+                      {opt.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs border-t border-[#E7E2D8] pt-3">

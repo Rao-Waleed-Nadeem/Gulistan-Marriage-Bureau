@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FollowUpItem, Language, ProfileRecord } from '../../types';
 import { translations } from '../../i18n/translations';
 import {
@@ -362,14 +363,19 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
           <select
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value as 'all' | FollowUpItem['priority'])}
-            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-[#E7E2D8] text-xs sm:text-sm font-semibold text-[#182848] bg-[#F7F3EA]/40"
+            className="min-h-[44px] px-3.5 py-2.5 rounded-2xl border border-[#E7E2D8] text-xs sm:text-sm font-semibold text-[#182848] bg-[#F7F3EA]/40 focus:outline-none focus:ring-2 focus:ring-[#182848]"
           >
-            <option value="all">{isRTL ? 'تمام ترجیحات' : 'All Priorities'}</option>
-            {PRIORITY_OPTIONS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {isRTL ? p.labelUr : p.labelEn}
-              </option>
-            ))}
+            <option value="all">
+              {isRTL ? `تمام ترجیحات (${followUps.length})` : `All Priorities (${followUps.length})`}
+            </option>
+            {PRIORITY_OPTIONS.map((p) => {
+              const count = followUps.filter((f) => f.priority === p.value).length;
+              return (
+                <option key={p.value} value={p.value}>
+                  {isRTL ? `${p.labelUr} (${count})` : `${p.labelEn} (${count})`}
+                </option>
+              );
+            })}
           </select>
         </div>
 
@@ -619,16 +625,17 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
         )}
       </div>
 
-      {/* Create / Edit Follow-Up Modal */}
-      {isFormOpen && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          dir={isRTL ? 'rtl' : 'ltr'}
-        >
-          <div className="w-full max-w-lg rounded-3xl bg-[#FFFEFA] border border-[#B69A62]/40 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E7E2D8]">
+      {/* Create / Edit Follow-Up Modal (Portaled above header stacking context) */}
+      {isFormOpen && typeof document !== 'undefined' && document.body &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            role="dialog"
+            aria-modal="true"
+            dir={isRTL ? 'rtl' : 'ltr'}
+          >
+            <div className="w-full max-w-lg max-h-[calc(100dvh-2rem)] flex flex-col rounded-3xl bg-[#FFFEFA] border border-[#B69A62]/40 shadow-2xl overflow-hidden">
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[#E7E2D8] bg-[#FFFEFA]">
               <h3 className="font-serif text-xl font-bold text-[#182848]">
                 {editingItem
                   ? isRTL
@@ -814,19 +821,21 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* Complete Follow-Up Modal with Optional Resolution Notes */}
-      {completingItem && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/55 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          dir={isRTL ? 'rtl' : 'ltr'}
-        >
-          <div className="w-full max-w-md rounded-3xl bg-[#FFFEFA] border border-[#B69A62]/40 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#E7E2D8]">
+      {/* Complete Follow-Up Modal with Optional Resolution Notes (Portaled above header stacking context) */}
+      {completingItem && typeof document !== 'undefined' && document.body &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            role="dialog"
+            aria-modal="true"
+            dir={isRTL ? 'rtl' : 'ltr'}
+          >
+            <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col rounded-3xl bg-[#FFFEFA] border border-[#B69A62]/40 shadow-2xl overflow-hidden">
+              <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-[#E7E2D8] bg-[#FFFEFA]">
               <h3 className="font-serif text-lg font-bold text-[#182848]">
                 {isRTL ? 'فالو اپ مکمل قرار دیں' : 'Mark Follow-Up Completed'}
               </h3>
@@ -876,7 +885,8 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
