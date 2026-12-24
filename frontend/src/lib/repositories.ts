@@ -1866,11 +1866,12 @@ class CRMRepositoryImpl implements ICRMRepository {
         contactPhone: d.contact_phone,
         type: d.follow_up_type,
         dueDate: d.scheduled_date,
+        dueTime: d.scheduled_time || undefined,
         priority: d.priority,
         status: d.status,
         assignedTo: d.assigned_to || undefined,
         reminderSentAt: d.reminder_sent_at || undefined,
-        notificationChannel: d.notification_channel || 'in_app',
+        notificationChannel: d.notification_channel || 'phone_call',
         notes: d.notes || '',
       }));
     }
@@ -1910,11 +1911,12 @@ class CRMRepositoryImpl implements ICRMRepository {
         contactPhone: data.contact_phone,
         type: data.follow_up_type,
         dueDate: data.scheduled_date,
+        dueTime: data.scheduled_time || undefined,
         priority: data.priority,
         status: data.status,
         assignedTo: data.assigned_to || undefined,
         reminderSentAt: data.reminder_sent_at || undefined,
-        notificationChannel: data.notification_channel || 'in_app',
+        notificationChannel: data.notification_channel || 'phone_call',
         notes: data.notes || '',
       };
     }
@@ -1989,9 +1991,10 @@ class CRMRepositoryImpl implements ICRMRepository {
         follow_up_type: itemData.type || 'initial_consult',
         priority: itemData.priority || 'medium',
         scheduled_date: itemData.dueDate || now,
+        scheduled_time: itemData.dueTime || null,
         status: 'pending',
         assigned_to: itemData.assignedTo || null,
-        notification_channel: itemData.notificationChannel || 'in_app',
+        notification_channel: itemData.notificationChannel || 'phone_call',
         notes: itemData.notes || '',
         created_at: new Date().toISOString(),
       }).select().single();
@@ -2006,11 +2009,12 @@ class CRMRepositoryImpl implements ICRMRepository {
         contactPhone: data.contact_phone,
         type: data.follow_up_type,
         dueDate: data.scheduled_date,
+        dueTime: data.scheduled_time || undefined,
         priority: data.priority,
         status: data.status,
         assignedTo: data.assigned_to || undefined,
         reminderSentAt: data.reminder_sent_at || undefined,
-        notificationChannel: data.notification_channel || 'in_app',
+        notificationChannel: data.notification_channel || 'phone_call',
         notes: data.notes || '',
       };
     }
@@ -2041,10 +2045,11 @@ class CRMRepositoryImpl implements ICRMRepository {
       contactPhone: contactPhone,
       type: itemData.type || 'initial_consult',
       dueDate: itemData.dueDate || now,
+      dueTime: itemData.dueTime,
       priority: itemData.priority || 'medium',
       status: 'pending',
       assignedTo: itemData.assignedTo,
-      notificationChannel: itemData.notificationChannel || 'in_app',
+      notificationChannel: itemData.notificationChannel || 'phone_call',
       notes: itemData.notes || '',
     };
 
@@ -2073,6 +2078,7 @@ class CRMRepositoryImpl implements ICRMRepository {
       if (updates.type !== undefined) updatePayload.follow_up_type = updates.type;
       if (updates.priority !== undefined) updatePayload.priority = updates.priority;
       if (updates.dueDate !== undefined) updatePayload.scheduled_date = updates.dueDate;
+      if (updates.dueTime !== undefined) updatePayload.scheduled_time = updates.dueTime || null;
       if (updates.status !== undefined) updatePayload.status = updates.status;
       if (updates.notes !== undefined) updatePayload.notes = updates.notes;
       if (updates.notificationChannel !== undefined) updatePayload.notification_channel = updates.notificationChannel;
@@ -2107,11 +2113,12 @@ class CRMRepositoryImpl implements ICRMRepository {
         contactPhone: data.contact_phone,
         type: data.follow_up_type,
         dueDate: data.scheduled_date,
+        dueTime: data.scheduled_time || undefined,
         priority: data.priority,
         status: data.status,
         assignedTo: data.assigned_to || undefined,
         reminderSentAt: data.reminder_sent_at || undefined,
-        notificationChannel: data.notification_channel || 'in_app',
+        notificationChannel: data.notification_channel || 'phone_call',
         notes: data.notes || '',
       };
     }
@@ -2124,6 +2131,7 @@ class CRMRepositoryImpl implements ICRMRepository {
     if (updates.type !== undefined) item.type = updates.type;
     if (updates.priority !== undefined) item.priority = updates.priority;
     if (updates.dueDate !== undefined) item.dueDate = updates.dueDate;
+    if (updates.dueTime !== undefined) item.dueTime = updates.dueTime;
     if (updates.status !== undefined) item.status = updates.status;
     if (updates.notes !== undefined) item.notes = updates.notes;
     if (updates.notificationChannel !== undefined) item.notificationChannel = updates.notificationChannel;
@@ -2183,11 +2191,12 @@ class CRMRepositoryImpl implements ICRMRepository {
         contactPhone: data.contact_phone,
         type: data.follow_up_type,
         dueDate: data.scheduled_date,
+        dueTime: data.scheduled_time || undefined,
         priority: data.priority,
         status: 'completed',
         assignedTo: data.assigned_to || undefined,
         reminderSentAt: data.reminder_sent_at || undefined,
-        notificationChannel: data.notification_channel || 'in_app',
+        notificationChannel: data.notification_channel || 'phone_call',
         notes: data.notes || '',
       };
     }

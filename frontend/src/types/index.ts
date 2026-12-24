@@ -157,12 +157,13 @@ export interface FollowUpItem {
     | 'photo_consent_change'
     | 'customer_inquiry';
   dueDate: string;
+  dueTime?: string;
   priority: 'urgent' | 'high' | 'medium' | 'low';
   status: 'pending' | 'completed' | 'overdue' | 'cancelled';
   notes: string;
   assignedTo?: string;
   reminderSentAt?: string;
-  notificationChannel?: 'in_app' | 'email' | 'whatsapp' | 'sms';
+  notificationChannel?: 'in_app' | 'email' | 'whatsapp' | 'sms' | 'phone_call';
 }
 
 export interface ExternalMatchmaker {

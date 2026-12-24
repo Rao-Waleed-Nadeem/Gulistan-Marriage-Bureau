@@ -35,17 +35,30 @@ interface FollowUpsViewProps {
   onBackToDashboard?: () => void;
 }
 
+// Simple everyday follow-up types shown in the dropdown for Nadeem
 const FOLLOW_UP_TYPES: Array<{ value: FollowUpItem['type']; labelEn: string; labelUr: string }> = [
-  { value: 'initial_consult', labelEn: 'Initial Consultation', labelUr: 'ابتدائی مشاورت' },
-  { value: 'proposal_decision', labelEn: 'Proposal Decision', labelUr: 'رشتے کا فیصلہ' },
-  { value: 'meeting_arrangement', labelEn: 'Meeting Arrangement', labelUr: 'ملاقات کا انتظام' },
-  { value: 'photo_request', labelEn: 'Photo Request', labelUr: 'تصویر کی درخواست' },
-  { value: 'payment_reminder', labelEn: 'Payment Reminder', labelUr: 'ادائیگی کی یاد دہانی' },
-  { value: 'profile_correction', labelEn: 'Profile Correction', labelUr: 'پروفائل درستگی' },
-  { value: 'deactivation_request', labelEn: 'Deactivation Request', labelUr: 'غیر فعال کرنے کی درخواست' },
-  { value: 'photo_consent_change', labelEn: 'Photo Consent Change', labelUr: 'تصویر کی اجازت میں تبدیلی' },
-  { value: 'customer_inquiry', labelEn: 'Customer Inquiry', labelUr: 'کسٹمر استفسار' },
+  { value: 'initial_consult', labelEn: 'First Call', labelUr: 'پہلی کال / بات چیت' },
+  { value: 'proposal_decision', labelEn: 'Rishta Reply', labelUr: 'رشتے کا جواب' },
+  { value: 'meeting_arrangement', labelEn: 'Family Meeting', labelUr: 'فیملی ملاقات' },
+  { value: 'photo_request', labelEn: 'Photo / Details', labelUr: 'تصویر / تفصیل' },
+  { value: 'payment_reminder', labelEn: 'Payment Call', labelUr: 'فیس / ادائیگی' },
 ];
+
+// Friendly labels for legacy/customer-submitted types if already saved in DB
+const LEGACY_TYPE_LABELS: Record<string, { labelEn: string; labelUr: string }> = {
+  profile_correction: { labelEn: 'Update Details', labelUr: 'تفصیل درستگی' },
+  deactivation_request: { labelEn: 'Close Profile', labelUr: 'پروفائل بند کرنا' },
+  photo_consent_change: { labelEn: 'Photo Permission', labelUr: 'تصویر کی اجازت' },
+  customer_inquiry: { labelEn: 'Family Question', labelUr: 'فیملی کا سوال' },
+};
+
+const getFollowUpTypeLabel = (type: FollowUpItem['type'], isRTL: boolean): string => {
+  const found = FOLLOW_UP_TYPES.find((ft) => ft.value === type);
+  if (found) return isRTL ? found.labelUr : found.labelEn;
+  const legacy = LEGACY_TYPE_LABELS[type];
+  if (legacy) return isRTL ? legacy.labelUr : legacy.labelEn;
+  return type.replace(/_/g, ' ');
+};
 
 const PRIORITY_OPTIONS: Array<{ value: FollowUpItem['priority']; labelEn: string; labelUr: string; badge: string }> = [
   { value: 'urgent', labelEn: 'Urgent', labelUr: 'انتہائی ضروری', badge: 'bg-rose-100 text-rose-900 border-rose-300' },
@@ -54,12 +67,42 @@ const PRIORITY_OPTIONS: Array<{ value: FollowUpItem['priority']; labelEn: string
   { value: 'low', labelEn: 'Low', labelUr: 'کم', badge: 'bg-gray-100 text-gray-700 border-gray-300' },
 ];
 
+// Only WhatsApp, SMS, and Phone Call as requested
 const CHANNEL_OPTIONS: Array<{ value: NonNullable<FollowUpItem['notificationChannel']>; labelEn: string; labelUr: string }> = [
-  { value: 'in_app', labelEn: 'In-App Desk', labelUr: 'ایپ ڈیسک' },
+  { value: 'phone_call', labelEn: 'Phone Call', labelUr: 'فون کال' },
   { value: 'whatsapp', labelEn: 'WhatsApp', labelUr: 'واٹس ایپ' },
-  { value: 'email', labelEn: 'Email', labelUr: 'ای میل' },
-  { value: 'sms', labelEn: 'SMS', labelUr: 'ایس ایم ایس' },
+  { value: 'sms', labelEn: 'SMS Message', labelUr: 'ایس ایم ایس' },
 ];
+
+const formatDateWithDay = (isoDate: string, isRTL: boolean): string => {
+  if (!isoDate) return '';
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return isoDate;
+  const dateObj = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (isNaN(dateObj.getTime())) return isoDate;
+  const weekday = new Intl.DateTimeFormat(isRTL ? 'ur-PK' : 'en-US', { weekday: 'long' }).format(dateObj);
+  const dateLabel = new Intl.DateTimeFormat(isRTL ? 'ur-PK' : 'en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(dateObj);
+  return `${weekday}, ${dateLabel}`;
+};
+
+const parse12HourTime = (timeStr?: string): { hour: string; minute: string; period: 'AM' | 'PM' } => {
+  if (!timeStr) return { hour: '10', minute: '00', period: 'AM' };
+  const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return { hour: '10', minute: '00', period: 'AM' };
+  return {
+    hour: String(Number(match[1])),
+    minute: match[2],
+    period: match[3].toUpperCase() === 'PM' ? 'PM' : 'AM',
+  };
+};
+
+const format12HourTime = (hour: string, minute: string, period: 'AM' | 'PM'): string => {
+  return `${Number(hour)}:${minute.padStart(2, '0')} ${period}`;
+};
 
 export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
   followUps,
@@ -90,7 +133,10 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
   const [formType, setFormType] = useState<FollowUpItem['type']>('initial_consult');
   const [formPriority, setFormPriority] = useState<FollowUpItem['priority']>('medium');
   const [formDueDate, setFormDueDate] = useState(() => new Date().toISOString().split('T')[0]);
-  const [formChannel, setFormChannel] = useState<NonNullable<FollowUpItem['notificationChannel']>>('in_app');
+  const [formHour, setFormHour] = useState('10');
+  const [formMinute, setFormMinute] = useState('00');
+  const [formPeriod, setFormPeriod] = useState<'AM' | 'PM'>('AM');
+  const [formChannel, setFormChannel] = useState<NonNullable<FollowUpItem['notificationChannel']>>('phone_call');
   const [formNotes, setFormNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [isSavingForm, setIsSavingForm] = useState(false);
@@ -119,13 +165,17 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
     setFormType('initial_consult');
     setFormPriority('medium');
     setFormDueDate(todayStr);
-    setFormChannel('in_app');
+    setFormHour('10');
+    setFormMinute('00');
+    setFormPeriod('AM');
+    setFormChannel('phone_call');
     setFormNotes('');
     setFormError(null);
     setIsFormOpen(true);
   };
 
   const openEditModal = (item: FollowUpItem) => {
+    const parsedTime = parse12HourTime(item.dueTime);
     setEditingItem(item);
     setFormProfileId(item.profileId || '');
     setFormPersonName(item.personName || '');
@@ -133,7 +183,14 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
     setFormType(item.type);
     setFormPriority(item.priority);
     setFormDueDate(item.dueDate || todayStr);
-    setFormChannel(item.notificationChannel || 'in_app');
+    setFormHour(parsedTime.hour);
+    setFormMinute(parsedTime.minute);
+    setFormPeriod(parsedTime.period);
+    setFormChannel(
+      item.notificationChannel === 'whatsapp' || item.notificationChannel === 'sms' || item.notificationChannel === 'phone_call'
+        ? item.notificationChannel
+        : 'phone_call'
+    );
     setFormNotes(item.notes || '');
     setFormError(null);
     setIsFormOpen(true);
@@ -141,15 +198,16 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
 
   const handleSelectProfile = (selectedId: string) => {
     setFormProfileId(selectedId);
-    if (!selectedId) return;
+    if (!selectedId) {
+      // Switching to New Person / Matchmaker clears fields so Nadeem can enter fresh details
+      setFormPersonName('');
+      setFormContactPhone('');
+      return;
+    }
     const match = profiles.find((p) => p.id === selectedId || p.databaseId === selectedId);
     if (match) {
-      if (!formPersonName.trim()) {
-        setFormPersonName(match.contactPerson || match.fullName || match.displayName);
-      }
-      if (!formContactPhone.trim() && match.contactPhone) {
-        setFormContactPhone(match.contactPhone);
-      }
+      setFormPersonName(match.contactPerson || match.fullName || match.displayName || '');
+      setFormContactPhone(match.contactPhone || '');
     }
   };
 
@@ -171,6 +229,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
     }
 
     setIsSavingForm(true);
+    const dueTimeFormatted = format12HourTime(formHour, formMinute, formPeriod);
     try {
       if (editingItem && onUpdateFollowUp) {
         await onUpdateFollowUp(editingItem.id, {
@@ -179,6 +238,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
           type: formType,
           priority: formPriority,
           dueDate: formDueDate,
+          dueTime: dueTimeFormatted,
           notificationChannel: formChannel,
           notes: formNotes.trim(),
         });
@@ -190,6 +250,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
           type: formType,
           priority: formPriority,
           dueDate: formDueDate,
+          dueTime: dueTimeFormatted,
           notificationChannel: formChannel,
           notes: formNotes.trim(),
         });
@@ -463,7 +524,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                       </span>
 
                       <span className="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-[#F7F3EA] text-[#587888] border border-[#E7E2D8]">
-                        {typeMeta ? (isRTL ? typeMeta.labelUr : typeMeta.labelEn) : item.type.replace(/_/g, ' ')}
+                        {getFollowUpTypeLabel(item.type, isRTL)}
                       </span>
                     </div>
 
@@ -501,8 +562,15 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                       <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-[#68716D]">
                         <Calendar className="w-4 h-4 text-[#B69A62]" />
                         <span>
-                          {isRTL ? 'مقررہ تاریخ:' : 'Due Date:'}{' '}
-                          <strong className="text-[#182848] font-mono">{item.dueDate}</strong>
+                          {isRTL ? 'تاریخ اور دن:' : 'Date & Day:'}{' '}
+                          <strong className="text-[#182848]">
+                            {formatDateWithDay(item.dueDate, isRTL)}
+                          </strong>
+                          {item.dueTime && (
+                            <span dir="ltr" className="ms-1.5 px-2 py-0.5 rounded-lg bg-[#182848]/10 text-[#182848] font-mono text-xs font-bold">
+                              {item.dueTime}
+                            </span>
+                          )}
                         </span>
                       </span>
                     </div>
@@ -665,22 +733,47 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
               {!editingItem && (
                 <div>
                   <label className="block font-semibold text-[#182848] mb-1">
-                    {isRTL ? 'متعلقہ امیدوار پروفائل (اختیاری)' : 'Linked Candidate Profile (Optional)'}
+                    {isRTL ? 'کس کے لیے کال / فالو اپ ہے؟' : 'Who is this follow-up for?'}
                   </label>
                   <select
                     value={formProfileId}
                     onChange={(e) => handleSelectProfile(e.target.value)}
                     className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
                   >
-                    <option value="">{isRTL ? 'کوئی پروفائل منتخب نہیں' : 'None / General Inquiry'}</option>
+                    <option value="">
+                      {isRTL
+                        ? 'نیا شخص / رشتہ کرانے والا (خود لکھیں)'
+                        : 'New Person / Matchmaker (Enter Manually)'}
+                    </option>
                     {profiles.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.id} — {p.displayName || p.fullName}
+                        {p.id} — {p.contactPerson || p.displayName || p.fullName}
                       </option>
                     ))}
                   </select>
                 </div>
               )}
+
+              <div className="flex items-center justify-between -mt-2">
+                <span className="text-[11px] text-[#68716D]">
+                  {isRTL
+                    ? 'رجسٹرڈ پروفائل منتخب کرنے پر نام اور نمبر خود آ جائے گا'
+                    : 'Selecting a profile auto-fills name & phone; you can clear and edit anytime'}
+                </span>
+                {(formPersonName || formContactPhone || formProfileId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFormProfileId('');
+                      setFormPersonName('');
+                      setFormContactPhone('');
+                    }}
+                    className="text-[11px] font-semibold text-rose-700 hover:underline cursor-pointer shrink-0 ms-2"
+                  >
+                    {isRTL ? 'صاف کریں' : 'Clear'}
+                  </button>
+                )}
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -747,10 +840,10 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block font-semibold text-[#182848] mb-1">
-                    {isRTL ? 'مقررہ تاریخ *' : 'Due Date *'}
+                    {isRTL ? 'مقررہ تاریخ اور دن *' : 'Date & Day *'}
                   </label>
                   <input
                     type="date"
@@ -759,10 +852,53 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                     onChange={(e) => setFormDueDate(e.target.value)}
                     className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
                   />
+                  {formDueDate && (
+                    <p className="mt-1 text-xs font-bold text-[#182848]">
+                      {isRTL ? 'دن:' : 'Day:'} {formatDateWithDay(formDueDate, isRTL)}
+                    </p>
+                  )}
                 </div>
+
                 <div>
                   <label className="block font-semibold text-[#182848] mb-1">
-                    {isRTL ? 'یاد دہانی کا ذریعہ' : 'Reminder Channel'}
+                    {isRTL ? 'وقت (12 گھنٹے AM / PM)' : 'Time (12-Hour AM / PM)'}
+                  </label>
+                  <div className="grid grid-cols-3 gap-2" dir="ltr">
+                    <select
+                      value={formHour}
+                      onChange={(e) => setFormHour(e.target.value)}
+                      className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white font-semibold"
+                      aria-label="Hour"
+                    >
+                      {['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'].map((h) => (
+                        <option key={h} value={h}>{h}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={formMinute}
+                      onChange={(e) => setFormMinute(e.target.value)}
+                      className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white font-semibold"
+                      aria-label="Minute"
+                    >
+                      {['00', '15', '30', '45'].map((m) => (
+                        <option key={m} value={m}>{m}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={formPeriod}
+                      onChange={(e) => setFormPeriod(e.target.value as 'AM' | 'PM')}
+                      className="rounded-xl border border-[#E7E2D8] p-2.5 bg-white font-semibold"
+                      aria-label="AM or PM"
+                    >
+                      <option value="AM">AM</option>
+                      <option value="PM">PM</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'رابطے / یاد دہانی کا طریقہ' : 'Reminder Channel'}
                   </label>
                   <select
                     value={formChannel}
