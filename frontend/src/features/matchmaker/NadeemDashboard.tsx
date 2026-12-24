@@ -16,6 +16,7 @@ import { ProfileDetailModal } from '../../components/ui/ProfileDetailModal';
 import { ControlledSharingModal } from '../../components/matching/ControlledSharingModal';
 import { getCurrentSession } from '../../lib/auth';
 import { matchRepository, profileRepository } from '../../lib/repositories';
+import { useDialogHistory } from '../../hooks/useDialogHistory';
 import { MatchReview } from './MatchReview';
 import { FollowUpsView } from './FollowUpsView';
 import { BestMatchView } from './BestMatchView';
@@ -137,6 +138,12 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   // New Transaction Modal State
   const [isAddTxModalOpen, setIsAddTxModalOpen] = useState(false);
+
+  // Browser Back button closes the active modal or Match Review before navigating away
+  useDialogHistory(Boolean(activeMatchReview), 'match-review', () => setActiveMatchReview(null));
+  useDialogHistory(Boolean(selectedProfileForDetails), 'profile-detail', () => setSelectedProfileForDetails(null));
+  useDialogHistory(Boolean(selectedProfileForSharing), 'controlled-share', () => setSelectedProfileForSharing(null));
+  useDialogHistory(isAddTxModalOpen, 'add-tx', () => setIsAddTxModalOpen(false));
   const [newTxMatchmakerId, setNewTxMatchmakerId] = useState(matchmakers[0]?.id || '');
   const [newTxAmount, setNewTxAmount] = useState(15000);
   const [newTxType, setNewTxType] = useState<'payable' | 'receivable'>('payable');

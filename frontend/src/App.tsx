@@ -17,6 +17,7 @@ import {
   useMatchmakers, 
   useAuditLogs 
 } from './hooks';
+import { useDialogHistory } from './hooks/useDialogHistory';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { LandingPage } from './features/public/LandingPage';
@@ -219,6 +220,33 @@ export default function App() {
     return () => window.removeEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChanged);
   }, []);
 
+  // Sync activeNav with browser Back / Forward navigation (hashchange + popstate)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const syncFromUrlHash = () => {
+      const hashNav = window.location.hash.replace(/^#\/?/, '').trim();
+      const fallbackNav = session.isAuthenticated && currentRole !== 'public' ? 'dashboard' : 'home';
+      const targetNav = hashNav || fallbackNav;
+
+      setActiveNav((prev) => {
+        if (prev === targetNav) return prev;
+        window.localStorage?.setItem('gulistan_active_nav', targetNav);
+        return targetNav;
+      });
+    };
+
+    window.addEventListener('hashchange', syncFromUrlHash);
+    window.addEventListener('popstate', syncFromUrlHash);
+    return () => {
+      window.removeEventListener('hashchange', syncFromUrlHash);
+      window.removeEventListener('popstate', syncFromUrlHash);
+    };
+  }, [session.isAuthenticated, currentRole]);
+
+  // Browser Back closes the Auth modal before navigating away
+  useDialogHistory(isAuthModalOpen, 'auth-modal', () => setIsAuthModalOpen(false));
+
   const handleNavigate = (sec: string) => {
     if (sec === 'login') {
       setIsAuthModalOpen(true);
@@ -226,7 +254,10 @@ export default function App() {
     }
     setActiveNav(sec);
     if (typeof window !== 'undefined') {
-      window.location.hash = sec;
+      const targetHash = `#${sec}`;
+      if (window.location.hash !== targetHash) {
+        window.location.hash = sec;
+      }
       window.localStorage?.setItem('gulistan_active_nav', sec);
       window.localStorage?.setItem('gulistan_active_role', currentRole);
     }
@@ -456,38 +487,35 @@ export default function App() {
             {activeNav === 'home' && (
               <LandingPage
                 language={language}
-                onNavigate={(sec) => {
-                  setActiveNav(sec);
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onNavigate={handleNavigate}
                 onSelectRole={handleSelectRole}
               />
             )}
             {activeNav === 'approach' && (
               <OurApproach
                 language={language}
-                onNavigate={setActiveNav}
+                onNavigate={handleNavigate}
                 onSelectRole={handleSelectRole}
               />
             )}
             {activeNav === 'how-it-works' && (
               <HowItWorksPage
                 language={language}
-                onNavigate={setActiveNav}
+                onNavigate={handleNavigate}
                 onSelectRole={handleSelectRole}
               />
             )}
             {activeNav === 'privacy' && (
               <PrivacyPolicyPage
                 language={language}
-                onNavigate={setActiveNav}
+                onNavigate={handleNavigate}
                 onSelectRole={handleSelectRole}
               />
             )}
             {activeNav === 'contact' && (
               <ContactPage
                 language={language}
-                onNavigate={setActiveNav}
+                onNavigate={handleNavigate}
                 onSelectRole={handleSelectRole}
               />
             )}
@@ -496,7 +524,7 @@ export default function App() {
                 language={language}
                 session={session}
                 onSaveProfile={handleSaveProfile}
-                onCancel={() => setActiveNav('home')}
+                onCancel={() => handleNavigate('home')}
               />
             )}
             {activeNav === 'login' && (
@@ -546,7 +574,7 @@ export default function App() {
                 language={language}
                 session={session}
                 onSaveProfile={handleSaveProfile}
-                onCancel={() => setActiveNav('dashboard')}
+                onCancel={() => handleNavigate('dashboard')}
               />
             ) : (
               <NadeemDashboard
@@ -591,7 +619,7 @@ export default function App() {
                 language={language}
                 session={session}
                 onSaveProfile={handleSaveProfile}
-                onCancel={() => setActiveNav('dashboard')}
+                onCancel={() => handleNavigate('dashboard')}
               />
             ) : (
               <CustomerPortal
@@ -610,9 +638,9 @@ export default function App() {
                     : 'recommendations'
                 }
                 onTabChange={(tab) => {
-                  if (tab === 'privacy') setActiveNav('privacy-center');
-                  else if (tab === 'recommendations') setActiveNav('dashboard');
-                  else setActiveNav(tab);
+                  if (tab === 'privacy') handleNavigate('privacy-center');
+                  else if (tab === 'recommendations') handleNavigate('dashboard');
+                  else handleNavigate(tab);
                 }}
               />
             )}
@@ -639,10 +667,10 @@ export default function App() {
                 : 'dashboard'
             }
             onTabChange={(tab) => {
-              if (tab === 'profiles') setActiveNav('profiles-audit');
-              else if (tab === 'audit') setActiveNav('audit-logs');
-              else if (tab === 'settings') setActiveNav('system-settings');
-              else setActiveNav('dashboard');
+              if (tab === 'profiles') handleNavigate('profiles-audit');
+              else if (tab === 'audit') handleNavigate('audit-logs');
+              else if (tab === 'settings') handleNavigate('system-settings');
+              else handleNavigate('dashboard');
             }}
             onUpdateProfileStatus={handleUpdateProfileStatus}
           />
@@ -652,10 +680,7 @@ export default function App() {
       {/* Brand Footer */}
       <Footer
         language={language}
-        onNavigate={(sec) => {
-          setActiveNav(sec);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        onNavigate={handleNavigate}
         onSelectRole={handleSelectRole}
       />
 

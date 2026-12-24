@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FollowUpItem, Language, ProfileRecord } from '../../types';
 import { translations } from '../../i18n/translations';
+import { useDialogHistory } from '../../hooks/useDialogHistory';
 import {
   Clock,
   Phone,
@@ -212,6 +213,10 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
   const [completingItem, setCompletingItem] = useState<FollowUpItem | null>(null);
   const [completionNotes, setCompletionNotes] = useState('');
   const [isCompleting, setIsCompleting] = useState(false);
+
+  // Browser Back button closes open follow-up dialogs before navigating away
+  useDialogHistory(isFormOpen, 'followup-form', () => setIsFormOpen(false));
+  useDialogHistory(Boolean(completingItem), 'followup-complete', () => setCompletingItem(null));
 
   // Always use the real local current date for overdue / due-today classification
   const todayStr = getLocalTodayIso();
