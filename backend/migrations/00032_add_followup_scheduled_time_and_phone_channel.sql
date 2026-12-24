@@ -16,4 +16,7 @@ ALTER TABLE public.crm_follow_ups
     ADD CONSTRAINT chk_followup_channel
     CHECK (notification_channel IN ('in_app', 'email', 'whatsapp', 'sms', 'phone_call'));
 
+-- Refresh PostgREST schema cache so REST API recognizes scheduled_time immediately
+NOTIFY pgrst, 'reload schema';
+
 COMMIT;
