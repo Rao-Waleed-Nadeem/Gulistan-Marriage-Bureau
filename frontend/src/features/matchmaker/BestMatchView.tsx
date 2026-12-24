@@ -1,6 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { ProfileRecord, Language, MatchRecommendation } from '../../types';
 import { translations } from '../../i18n/translations';
+import {
+  EDUCATION_LEVEL_OPTIONS,
+  getEducationLevelLabel,
+  matchesEducationLevelFilter,
+} from '../../data/educationLevels';
 import { ProfileCard } from '../../components/ui/ProfileCard';
 import { 
   Search, 
@@ -129,8 +134,8 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
         return false;
       }
 
-      // 7. Education
-      if (selectedEducation !== 'all' && !p.education.toLowerCase().includes(selectedEducation.toLowerCase())) {
+      // 7. Education Level (matches explicit educationLevel or infers from legacy degree text)
+      if (selectedEducation !== 'all' && !matchesEducationLevelFilter(p, selectedEducation)) {
         return false;
       }
 
@@ -194,7 +199,7 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
     if (selectedEducation !== 'all') {
       chips.push({
         id: 'education',
-        label: `${isRTL ? 'تعلیم:' : 'Education:'} ${selectedEducation}`,
+        label: `${isRTL ? 'تعلیم:' : 'Education:'} ${getEducationLevelLabel(selectedEducation, language)}`,
         onRemove: () => setSelectedEducation('all'),
       });
     }
@@ -208,6 +213,7 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
     selectedMaritalStatuses,
     selectedEducation,
     isRTL,
+    language,
   ]);
 
   return (
@@ -408,10 +414,10 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
               </div>
             </div>
 
-            {/* Education Degree Filter */}
+            {/* Education Level Filter (shared with ProfileWizard) */}
             <div className="space-y-1.5">
               <label className="font-semibold text-[#182848] block">
-                {isRTL ? 'تعلیمی قابلیت' : 'Education Level'}
+                {t.educationLevel}
               </label>
               <select
                 value={selectedEducation}
@@ -419,9 +425,11 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
                 className="w-full p-2.5 rounded-xl border border-[#E7E2D8] bg-[#F7F3EA]/30 text-xs focus:ring-1 focus:ring-[#182848]"
               >
                 <option value="all">{isRTL ? 'تمام تعلیمی درجات' : 'All Education Levels'}</option>
-                <option value="postgraduate">{isRTL ? 'پوسٹ گریجویٹ / ماسٹرز' : 'Postgraduate / Masters / MBBS'}</option>
-                <option value="bachelor">{isRTL ? 'گریجویشن / بیچلرز' : 'Bachelors'}</option>
-                <option value="phd">PhD / Doctorate</option>
+                {EDUCATION_LEVEL_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {isRTL ? opt.labelUr : opt.labelEn}
+                  </option>
+                ))}
               </select>
             </div>
           </div>

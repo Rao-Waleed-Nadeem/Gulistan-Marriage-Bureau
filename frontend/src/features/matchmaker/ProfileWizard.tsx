@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ProfileRecord, SiblingRecord, PropertyDetails, Language, MaritalStatus, Gender } from '../../types';
 import { translations } from '../../i18n/translations';
+import { EDUCATION_LEVEL_OPTIONS, getEducationLevelLabel } from '../../data/educationLevels';
 import { convertMarlaToKanal } from '../../utils/units';
 import { AuthSession } from '../../lib/auth';
 import { getClientConfig } from '../../lib/config';
@@ -105,6 +106,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
     aqeedah: '',
     caste: '',
     subCaste: '',
+    educationLevel: '',
     education: '',
     educationField: '',
     occupation: '',
@@ -268,12 +270,16 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         return false;
       }
     } else if (step === 2) {
+      if (!formData.educationLevel || !formData.educationLevel.trim()) {
+        setValidationError(language === 'ur' ? 'براہ کرم تعلیمی سطح (درجہ) منتخب فرمائیں۔' : 'Please select an education level.');
+        return false;
+      }
       if (!formData.education || formData.education.trim().length < 2 || !isValidCareerEduText(formData.education)) {
-        setValidationError(language === 'ur' ? 'براہ کرم درست تعلیمی ڈگری درج فرمائیں۔' : 'Please enter a valid education level / degree.');
+        setValidationError(language === 'ur' ? 'براہ کرم درست ڈگری پروگرام / اسپیشلائزیشن درج فرمائیں۔' : 'Please enter a valid degree program / specialization.');
         return false;
       }
       if (!formData.educationField || formData.educationField.trim().length < 2 || !isValidCareerEduText(formData.educationField)) {
-        setValidationError(language === 'ur' ? 'براہ کرم درست تعلیمی شعبہ درج فرمائیں۔' : 'Please enter a valid education field / specialization.');
+        setValidationError(language === 'ur' ? 'براہ کرم درست تعلیمی شعبہ درج فرمائیں۔' : 'Please enter a valid field of study / major.');
         return false;
       }
       if (!formData.occupation || formData.occupation.trim().length < 2 || !isValidCareerEduText(formData.occupation)) {
@@ -547,6 +553,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
       aqeedah: formData.aqeedah?.trim() || '',
       caste: formData.caste?.trim() || '',
       subCaste: formData.subCaste?.trim() || undefined,
+      educationLevel: formData.educationLevel || undefined,
       education: formData.education?.trim() || '',
       educationField: formData.educationField?.trim() || '',
       occupation: formData.occupation?.trim() || '',
@@ -930,12 +937,30 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 text-sm">
               <div>
+                <label className="block font-semibold text-[#182848] mb-1">{t.educationLevel} *</label>
+                <select
+                  value={formData.educationLevel || ''}
+                  onChange={(e) => setFormData({ ...formData, educationLevel: e.target.value })}
+                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
+                >
+                  <option value="">
+                    {language === 'ur' ? 'تعلیمی سطح منتخب کریں...' : 'Select education level...'}
+                  </option>
+                  {EDUCATION_LEVEL_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {language === 'ur' ? opt.labelUr : opt.labelEn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
                 <label className="block font-semibold text-[#182848] mb-1">{t.education} *</label>
                 <input
                   type="text"
                   value={formData.education}
                   onChange={(e) => setFormData({ ...formData, education: toTitleCaseInput(e.target.value) })}
-                  placeholder="e.g. MBBS / MS Computer Science / CA"
+                  placeholder={language === 'ur' ? 'مثلاً BS Computer Science، MBBS، MSc Physics، FSc' : 'e.g. BS Computer Science, MBBS, MSc Physics, FSc'}
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
               </div>
@@ -1908,7 +1933,10 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 </div>
                 <div>
                   <span className="text-[#68716D] block">Education & Career:</span>
-                  <span className="font-bold text-sm text-[#182848]">{formData.education} • {formData.occupation}</span>
+                  <span className="font-bold text-sm text-[#182848]">
+                    {formData.educationLevel ? `${getEducationLevelLabel(formData.educationLevel, language)} — ` : ''}
+                    {formData.education} • {formData.occupation}
+                  </span>
                 </div>
                 <div>
                   <span className="text-[#68716D] block">Caste & Location:</span>

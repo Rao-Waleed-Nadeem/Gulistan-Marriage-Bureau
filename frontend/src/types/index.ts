@@ -75,6 +75,7 @@ export interface ProfileRecord {
   aqeedah: string;
   caste: string;
   subCaste?: string;
+  educationLevel?: string;
   education: string;
   educationField: string;
   occupation: string;

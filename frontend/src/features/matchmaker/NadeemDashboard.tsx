@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   ProfileRecord, 
+  ProfileStatus,
   MatchRecommendation, 
   FollowUpItem, 
   ExternalMatchmaker, 
@@ -53,6 +54,7 @@ interface NadeemDashboardProps {
   onNavigateToWizard: () => void;
   onUpdateFollowUpStatus: (id: string, status: 'pending' | 'completed') => void;
   onAddTransaction: (tx: FinancialTransaction) => void;
+  onUpdateProfileStatus?: (id: string, newStatus: ProfileStatus) => Promise<void> | void;
 }
 
 export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
@@ -67,6 +69,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   onNavigateToWizard,
   onUpdateFollowUpStatus,
   onAddTransaction,
+  onUpdateProfileStatus,
 }) => {
   const t = translations[language];
   const isRTL = language === 'ur';
@@ -95,6 +98,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   // Search and Filter state for Profiles tab
   const [searchQuery, setSearchQuery] = useState('');
   const [genderFilter, setGenderFilter] = useState<'all' | 'female' | 'male'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | ProfileStatus>('all');
   const [cityFilter, setCityFilter] = useState<string>('all');
   const [casteFilter, setCasteFilter] = useState<string>('all');
 
@@ -144,11 +148,25 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
       p.id.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesGender = genderFilter === 'all' || p.gender === genderFilter;
+    const matchesStatus = statusFilter === 'all' || p.status === statusFilter;
     const matchesCity = cityFilter === 'all' || p.currentCity === cityFilter;
     const matchesCaste = casteFilter === 'all' || p.caste.includes(casteFilter);
 
-    return matchesSearch && matchesGender && matchesCity && matchesCaste;
+    return matchesSearch && matchesGender && matchesStatus && matchesCity && matchesCaste;
   });
+
+  const pendingReviewProfiles = profiles.filter((p) => p.status === 'pending_review');
+
+  // Keep open detail modal's status/updatedAt synced with authoritative profiles state
+  useEffect(() => {
+    if (!selectedProfileForDetails) return;
+    const latest = profiles.find((p) => p.id === selectedProfileForDetails.id);
+    if (latest && latest.status !== selectedProfileForDetails.status) {
+      setSelectedProfileForDetails((prev) =>
+        prev ? { ...prev, status: latest.status, updatedAt: latest.updatedAt } : prev
+      );
+    }
+  }, [profiles, selectedProfileForDetails]);
 
   const todayStr = new Date().toISOString().split('T')[0];
   const dueFollowUps = followUps.filter(
@@ -355,8 +373,41 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
             </button>
           </div>
 
-          {/* OVERVIEW CONTENT: Follow-ups Alert & Active Profiles Spotlight */}
+          {/* OVERVIEW CONTENT: Pending Review Queue, Follow-ups Alert & Active Profiles Spotlight */}
           <div className="space-y-8 animate-fadeIn">
+            {pendingReviewProfiles.length > 0 && (
+              <div className="rounded-3xl border border-amber-300/80 bg-white/80 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                    <AlertCircle className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-sm sm:text-base text-[#182848]">
+                      {isRTL
+                        ? `${pendingReviewProfiles.length} پروفائلز منظوری یا جائزے کی منتظر ہیں`
+                        : `${pendingReviewProfiles.length} profile${pendingReviewProfiles.length === 1 ? '' : 's'} awaiting review`}
+                    </h3>
+                    <p className="text-xs text-[#68716D] mt-0.5">
+                      {isRTL
+                        ? 'تفصیلات کا جائزہ لے کر منظور یا مسترد/محدود کرنے کے لیے کلک کریں۔'
+                        : 'Open each profile to inspect details and approve, decline, or activate.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('pending_review');
+                    setActiveTab('profiles');
+                  }}
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#182848] hover:bg-[#283848] px-4 py-2.5 text-xs font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <span>{isRTL ? 'زیرِ جائزہ پروفائلز دیکھیں' : 'Review Pending Profiles'}</span>
+                  <ChevronRight className="w-4 h-4 rtl:rotate-180" />
+                </button>
+              </div>
+            )}
+
             {/* Follow-ups Due Alert Box */}
             <div className="rounded-3xl border border-amber-200/80 bg-amber-50/70 p-6 shadow-sm">
               <div className="flex items-center justify-between mb-4">
@@ -565,17 +616,45 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
             </div>
 
             {/* Filter Chips & Count */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-[#E7E2D8] pt-3">
+              {([
+                { value: 'all', labelEn: 'All Statuses', labelUr: 'تمام کیفیات' },
+                { value: 'pending_review', labelEn: `Pending Review (${pendingReviewProfiles.length})`, labelUr: `زیرِ جائزہ (${pendingReviewProfiles.length})` },
+                { value: 'approved', labelEn: 'Approved', labelUr: 'منظور شدہ' },
+                { value: 'active', labelEn: 'Active', labelUr: 'فعال' },
+                { value: 'introduction_authorized', labelEn: 'Intro Authorized', labelUr: 'تعارف کی اجازت' },
+                { value: 'restricted', labelEn: 'Restricted', labelUr: 'محدود' },
+                { value: 'inactive', labelEn: 'Inactive', labelUr: 'غیر فعال' },
+              ] as Array<{ value: 'all' | ProfileStatus; labelEn: string; labelUr: string }>).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setStatusFilter(opt.value)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
+                    statusFilter === opt.value
+                      ? 'bg-[#182848] text-white'
+                      : opt.value === 'pending_review' && pendingReviewProfiles.length > 0
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200'
+                        : 'bg-[#F7F3EA] text-[#68716D] hover:text-[#182848]'
+                  }`}
+                >
+                  {isRTL ? opt.labelUr : opt.labelEn}
+                </button>
+              ))}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs border-t border-[#E7E2D8] pt-3">
               <span className="text-[#68716D]">
                 Showing <strong className="text-[#182848]">{filteredProfiles.length}</strong> profiles
               </span>
 
-              {(searchQuery || genderFilter !== 'all') && (
+              {(searchQuery || genderFilter !== 'all' || statusFilter !== 'all') && (
                 <button
                   type="button"
                   onClick={() => {
                     setSearchQuery('');
                     setGenderFilter('all');
+                    setStatusFilter('all');
                   }}
                   className="text-xs text-[#68716D] hover:text-[#182848] underline cursor-pointer"
                 >
@@ -799,6 +878,13 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
               prev ? { ...prev, monthlyIncomeDisclosed: updated.monthlyIncomeDisclosed } : prev
             );
           }}
+          onUpdateStatus={
+            onUpdateProfileStatus
+              ? async (prof, nextStatus) => {
+                  await onUpdateProfileStatus(prof.id, nextStatus);
+                }
+              : undefined
+          }
         />
       )}
 

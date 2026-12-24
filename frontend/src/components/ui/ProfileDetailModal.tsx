@@ -1,7 +1,8 @@
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { ProfileRecord, Language } from '../../types';
+import { ProfileRecord, ProfileStatus, Language } from '../../types';
 import { translations } from '../../i18n/translations';
+import { PERMITTED_STATUS_TRANSITIONS } from '../../lib/profiles';
 import {
   INITIAL_DISCLOSURE_DRAFT,
   stageDisclosureChange,
@@ -39,6 +40,7 @@ interface ProfileDetailModalProps {
   onShareWhatsApp?: (profile: ProfileRecord) => void;
   showInternalNotes?: boolean;
   onToggleIncomeDisclosure?: (profile: ProfileRecord, nextDisclosed: boolean) => Promise<void> | void;
+  onUpdateStatus?: (profile: ProfileRecord, nextStatus: ProfileStatus) => Promise<void> | void;
 }
 
 export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
@@ -50,8 +52,10 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   onShareWhatsApp,
   showInternalNotes = false,
   onToggleIncomeDisclosure,
+  onUpdateStatus,
 }) => {
   const [disclosureDraft, setDisclosureDraft] = React.useState<DisclosureDraftState>(INITIAL_DISCLOSURE_DRAFT);
+  const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
 
   useEffect(() => {
     setDisclosureDraft(INITIAL_DISCLOSURE_DRAFT);
@@ -116,6 +120,56 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   const handleRequestClose = () => {
     setDisclosureDraft(cancelDisclosureChange());
     onClose();
+  };
+
+  const permittedTransitions = onUpdateStatus
+    ? (PERMITTED_STATUS_TRANSITIONS[profile.status] ?? [])
+    : [];
+
+  const transitionActionMeta: Record<
+    ProfileStatus,
+    { labelEn: string; labelUr: string; className: string }
+  > = {
+    approved: {
+      labelEn: 'Approve Profile',
+      labelUr: 'پروفائل منظور کریں',
+      className: 'bg-emerald-700 hover:bg-emerald-800 text-white border border-emerald-800',
+    },
+    active: {
+      labelEn: 'Activate Profile',
+      labelUr: 'پروفائل فعال کریں',
+      className: 'bg-[#182848] hover:bg-[#283848] text-white border border-[#182848]',
+    },
+    introduction_authorized: {
+      labelEn: 'Authorize Intro',
+      labelUr: 'تعارف کی اجازت دیں',
+      className: 'bg-[#B69A62] hover:bg-[#9E834E] text-[#182848] border border-[#9E834E]',
+    },
+    pending_review: {
+      labelEn: 'Return to Review',
+      labelUr: 'دوبارہ جائزے میں بھیجیں',
+      className: 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300',
+    },
+    inactive: {
+      labelEn: 'Mark Inactive',
+      labelUr: 'غیر فعال کریں',
+      className: 'bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300',
+    },
+    restricted: {
+      labelEn: profile.status === 'pending_review' ? 'Decline / Restrict' : 'Restrict Profile',
+      labelUr: profile.status === 'pending_review' ? 'مسترد / محدود کریں' : 'پروفائل محدود کریں',
+      className: 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300',
+    },
+  };
+
+  const handleStatusTransition = async (nextStatus: ProfileStatus) => {
+    if (!onUpdateStatus || isUpdatingStatus) return;
+    setIsUpdatingStatus(true);
+    try {
+      await onUpdateStatus(profile, nextStatus);
+    } finally {
+      setIsUpdatingStatus(false);
+    }
   };
 
   const modalContent = (
@@ -587,7 +641,25 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         </div>
 
         {/* Pinned Modal Footer */}
-        <div className="shrink-0 z-20 flex flex-wrap items-center justify-end gap-3 px-4 sm:px-6 py-3 sm:py-4 bg-[#FFFEFA]/95 backdrop-blur-md border-t border-[#E7E2D8]">
+        <div className="shrink-0 z-20 flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-4 bg-[#FFFEFA]/95 backdrop-blur-md border-t border-[#E7E2D8]">
+          <div className="flex flex-wrap items-center gap-2">
+            {permittedTransitions.map((nextStatus) => {
+              const meta = transitionActionMeta[nextStatus];
+              if (!meta) return null;
+              return (
+                <button
+                  key={nextStatus}
+                  type="button"
+                  disabled={isUpdatingStatus}
+                  onClick={() => handleStatusTransition(nextStatus)}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${meta.className}`}
+                >
+                  {isRTL ? meta.labelUr : meta.labelEn}
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={handleRequestClose}

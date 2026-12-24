@@ -551,6 +551,7 @@ export default function App() {
                 }}
                 onUpdateFollowUpStatus={handleUpdateFollowUpStatus}
                 onAddTransaction={handleAddTransaction}
+                onUpdateProfileStatus={handleUpdateProfileStatus}
               />
             )}
           </>
