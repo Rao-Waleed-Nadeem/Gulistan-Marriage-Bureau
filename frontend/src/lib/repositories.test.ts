@@ -379,10 +379,37 @@ test('CRMRepository: enforces role security, creates and completes follow-ups (C
   assert.equal(correction.status, 'pending');
   assert.equal(correction.type, 'profile_correction');
 
-  // findById retrieves the item
+  // findById enforces staff authorization and retrieves the item
+  await assert.rejects(
+    async () => {
+      await crmRepository.findById(created.id, customerSession);
+    },
+    /UNAUTHORIZED/
+  );
   const found = await crmRepository.findById(created.id, staffSession);
   assert.ok(found);
   assert.equal(found.id, created.id);
+
+  // update enforces staff authorization and supports rescheduling, cancelling, and reopening
+  await assert.rejects(
+    async () => {
+      await crmRepository.update(created.id, { priority: 'low' }, customerSession);
+    },
+    /UNAUTHORIZED/
+  );
+  const rescheduled = await crmRepository.update(
+    created.id,
+    { dueDate: '2026-12-30', priority: 'urgent', notificationChannel: 'whatsapp' },
+    staffSession
+  );
+  assert.equal(rescheduled.dueDate, '2026-12-30');
+  assert.equal(rescheduled.priority, 'urgent');
+  assert.equal(rescheduled.notificationChannel, 'whatsapp');
+
+  const cancelled = await crmRepository.update(created.id, { status: 'cancelled' }, staffSession);
+  assert.equal(cancelled.status, 'cancelled');
+  const reopened = await crmRepository.update(created.id, { status: 'pending' }, staffSession);
+  assert.equal(reopened.status, 'pending');
 
   // Staff can complete follow-up with resolution notes (CRM-03)
   const completed = await crmRepository.complete(

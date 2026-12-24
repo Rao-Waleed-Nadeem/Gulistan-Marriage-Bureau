@@ -9,6 +9,7 @@ export interface UseCRMResult {
   error: string | null;
   refetch: () => Promise<void>;
   createFollowUp: (itemData: Partial<FollowUpItem>) => Promise<FollowUpItem>;
+  updateFollowUp: (id: string, patch: Partial<FollowUpItem>) => Promise<FollowUpItem>;
   completeFollowUp: (id: string, notes?: string) => Promise<FollowUpItem>;
 }
 
@@ -55,6 +56,15 @@ export function useCRM(
     [session]
   );
 
+  const updateFollowUp = useCallback(
+    async (id: string, patch: Partial<FollowUpItem>): Promise<FollowUpItem> => {
+      const updated = await crmRepository.update(id, patch, session);
+      setFollowUps((prev) => prev.map((f) => (f.id === id ? updated : f)));
+      return updated;
+    },
+    [session]
+  );
+
   const completeFollowUp = useCallback(
     async (id: string, notes?: string): Promise<FollowUpItem> => {
       const completed = await crmRepository.complete(id, session, notes);
@@ -70,6 +80,7 @@ export function useCRM(
     error,
     refetch: fetchFollowUps,
     createFollowUp,
+    updateFollowUp,
     completeFollowUp,
   };
 }

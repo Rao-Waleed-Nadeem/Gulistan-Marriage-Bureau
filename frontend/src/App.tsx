@@ -100,6 +100,8 @@ export default function App() {
 
   const {
     followUps,
+    createFollowUp: createFollowUpRepo,
+    updateFollowUp: updateFollowUpRepo,
     completeFollowUp: completeFollowUpRepo,
   } = useCRM(session);
 
@@ -332,17 +334,39 @@ export default function App() {
     }
   };
 
-  const handleUpdateFollowUpStatus = async (id: string, status: 'pending' | 'completed') => {
-    if (status === 'completed') {
-      // Never manufacture staff identity in the client. A real authenticated
-      // session is required before attempting a protected CRM operation.
-      if (!canAccessRole(session, 'nadeem')) return;
-      try {
-        await completeFollowUpRepo(id, 'Marked completed from Lead Matchmaker desk.');
-      } catch (err: any) {
-        console.error('[Gulistan] Failed to complete follow-up:', err);
+  const handleUpdateFollowUpStatus = async (
+    id: string,
+    status: 'pending' | 'completed',
+    completionNotes?: string
+  ) => {
+    if (!canAccessRole(session, 'nadeem')) return;
+    try {
+      if (status === 'completed') {
+        await completeFollowUpRepo(
+          id,
+          completionNotes || 'Marked completed from Lead Matchmaker desk.'
+        );
+      } else {
+        await updateFollowUpRepo(id, { status });
       }
+    } catch (err: any) {
+      console.error('[Gulistan] Failed to update follow-up status:', err);
+      alert(
+        language === 'ur'
+          ? 'فالو اپ کی کیفیت تبدیل کرنے میں خرابی پیش آئی۔'
+          : `Failed to update follow-up status: ${err?.message || 'Unknown error'}`
+      );
     }
+  };
+
+  const handleCreateFollowUp = async (itemData: Partial<FollowUpItem>) => {
+    if (!canAccessRole(session, 'nadeem')) return;
+    await createFollowUpRepo(itemData);
+  };
+
+  const handleUpdateFollowUp = async (id: string, patch: Partial<FollowUpItem>) => {
+    if (!canAccessRole(session, 'nadeem')) return;
+    await updateFollowUpRepo(id, patch);
   };
 
   const handleAddTransaction = async (newTx: FinancialTransaction) => {
@@ -550,6 +574,8 @@ export default function App() {
                   handleNavigate('create-profile');
                 }}
                 onUpdateFollowUpStatus={handleUpdateFollowUpStatus}
+                onCreateFollowUp={handleCreateFollowUp}
+                onUpdateFollowUp={handleUpdateFollowUp}
                 onAddTransaction={handleAddTransaction}
                 onUpdateProfileStatus={handleUpdateProfileStatus}
               />

@@ -139,6 +139,7 @@ export interface ICRMRepository {
   ): Promise<FollowUpItem[]>;
   findById(id: string, session: AuthSession | null): Promise<FollowUpItem | null>;
   create(itemData: Partial<FollowUpItem>, session: AuthSession | null): Promise<FollowUpItem>;
+  update(id: string, patch: Partial<FollowUpItem>, session: AuthSession | null): Promise<FollowUpItem>;
   complete(id: string, session: AuthSession | null, completionNotes?: string): Promise<FollowUpItem>;
 }
 
@@ -1882,16 +1883,21 @@ class CRMRepositoryImpl implements ICRMRepository {
   }
 
   async findById(id: string, session: AuthSession | null): Promise<FollowUpItem | null> {
+    if (!canAccessRole(session, 'nadeem') && !canAccessRole(session, 'admin')) {
+      throw new Error('UNAUTHORIZED: Only bureau staff can access CRM follow-ups.');
+    }
+
     const config = getClientConfig();
 
     if (config.mode === 'backend') {
       const client = getSupabaseClient();
       if (!client) throw new Error('BACKEND_NOT_CONFIGURED');
 
+      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
       const { data, error } = await client
         .from('crm_follow_ups')
         .select('*')
-        .or(`reference_code.eq.${id},id.eq.${id}`)
+        .eq(isUUID ? 'id' : 'reference_code', id)
         .maybeSingle();
 
       if (error || !data) return null;
@@ -1931,7 +1937,11 @@ class CRMRepositoryImpl implements ICRMRepository {
     }
 
     const config = getClientConfig();
-    const newRef = itemData.id || `FU-${100 + demoFollowUpsStore.length + 1}`;
+    const newRef =
+      itemData.id ||
+      (config.mode === 'backend'
+        ? `FU-${generateCryptoUUID().slice(0, 8).toUpperCase()}`
+        : `FU-${100 + demoFollowUpsStore.length + 1}`);
     const now = new Date().toISOString().split('T')[0];
 
     // P1-31: Do NOT fabricate fallback contact info
@@ -2042,6 +2052,86 @@ class CRMRepositoryImpl implements ICRMRepository {
     return newItem;
   }
 
+  async update(
+    id: string,
+    updates: Partial<FollowUpItem>,
+    session: AuthSession | null
+  ): Promise<FollowUpItem> {
+    if (!canAccessRole(session, 'nadeem') && !canAccessRole(session, 'admin')) {
+      throw new Error('UNAUTHORIZED: Only bureau staff can update CRM follow-ups.');
+    }
+
+    const config = getClientConfig();
+
+    if (config.mode === 'backend') {
+      const client = getSupabaseClient();
+      if (!client) throw new Error('BACKEND_NOT_CONFIGURED');
+
+      const updatePayload: Record<string, unknown> = {};
+      if (updates.personName !== undefined) updatePayload.contact_person = updates.personName.trim();
+      if (updates.contactPhone !== undefined) updatePayload.contact_phone = updates.contactPhone.trim();
+      if (updates.type !== undefined) updatePayload.follow_up_type = updates.type;
+      if (updates.priority !== undefined) updatePayload.priority = updates.priority;
+      if (updates.dueDate !== undefined) updatePayload.scheduled_date = updates.dueDate;
+      if (updates.status !== undefined) updatePayload.status = updates.status;
+      if (updates.notes !== undefined) updatePayload.notes = updates.notes;
+      if (updates.notificationChannel !== undefined) updatePayload.notification_channel = updates.notificationChannel;
+      if (updates.assignedTo !== undefined) updatePayload.assigned_to = updates.assignedTo || null;
+
+      if (updates.status === 'pending') {
+        updatePayload.completed_at = null;
+        updatePayload.completed_by = null;
+      }
+
+      if (Object.keys(updatePayload).length === 0) {
+        const existing = await this.findById(id, session);
+        if (!existing) throw new Error(`NOT_FOUND: Follow-up ${id} not found.`);
+        return existing;
+      }
+
+      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+      const { data, error } = await client
+        .from('crm_follow_ups')
+        .update(updatePayload)
+        .eq(isUUID ? 'id' : 'reference_code', id)
+        .select()
+        .single();
+
+      if (error || !data) throw new Error(`DATABASE_ERROR: ${error?.message}`);
+
+      return {
+        id: data.reference_code || data.id,
+        profileId: data.profile_id || '',
+        candidateId: data.match_case_id || undefined,
+        personName: data.contact_person,
+        contactPhone: data.contact_phone,
+        type: data.follow_up_type,
+        dueDate: data.scheduled_date,
+        priority: data.priority,
+        status: data.status,
+        assignedTo: data.assigned_to || undefined,
+        reminderSentAt: data.reminder_sent_at || undefined,
+        notificationChannel: data.notification_channel || 'in_app',
+        notes: data.notes || '',
+      };
+    }
+
+    const item = demoFollowUpsStore.find((f) => f.id === id);
+    if (!item) throw new Error(`NOT_FOUND: Follow-up ${id} not found.`);
+
+    if (updates.personName !== undefined) item.personName = updates.personName.trim();
+    if (updates.contactPhone !== undefined) item.contactPhone = updates.contactPhone.trim();
+    if (updates.type !== undefined) item.type = updates.type;
+    if (updates.priority !== undefined) item.priority = updates.priority;
+    if (updates.dueDate !== undefined) item.dueDate = updates.dueDate;
+    if (updates.status !== undefined) item.status = updates.status;
+    if (updates.notes !== undefined) item.notes = updates.notes;
+    if (updates.notificationChannel !== undefined) item.notificationChannel = updates.notificationChannel;
+    if (updates.assignedTo !== undefined) item.assignedTo = updates.assignedTo;
+
+    return { ...item };
+  }
+
   async complete(
     id: string,
     session: AuthSession | null,
@@ -2070,6 +2160,7 @@ class CRMRepositoryImpl implements ICRMRepository {
           : completionNotes
         : existing?.notes;
 
+      const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
       const { data, error } = await client
         .from('crm_follow_ups')
         .update({
@@ -2078,7 +2169,7 @@ class CRMRepositoryImpl implements ICRMRepository {
           completed_by: session?.user?.id || null,
           notes: updatedNotes,
         })
-        .or(`reference_code.eq.${id},id.eq.${id}`)
+        .eq(isUUID ? 'id' : 'reference_code', id)
         .select()
         .single();
 

@@ -52,7 +52,9 @@ interface NadeemDashboardProps {
   activeTab?: 'overview' | 'profiles' | 'search' | 'followups' | 'finances';
   onTabChange?: (tab: 'overview' | 'profiles' | 'search' | 'followups' | 'finances') => void;
   onNavigateToWizard: () => void;
-  onUpdateFollowUpStatus: (id: string, status: 'pending' | 'completed') => void;
+  onUpdateFollowUpStatus: (id: string, status: 'pending' | 'completed', completionNotes?: string) => Promise<void> | void;
+  onCreateFollowUp?: (itemData: Partial<FollowUpItem>) => Promise<void> | void;
+  onUpdateFollowUp?: (id: string, patch: Partial<FollowUpItem>) => Promise<void> | void;
   onAddTransaction: (tx: FinancialTransaction) => void;
   onUpdateProfileStatus?: (id: string, newStatus: ProfileStatus) => Promise<void> | void;
 }
@@ -68,6 +70,8 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   onTabChange,
   onNavigateToWizard,
   onUpdateFollowUpStatus,
+  onCreateFollowUp,
+  onUpdateFollowUp,
   onAddTransaction,
   onUpdateProfileStatus,
 }) => {
@@ -526,6 +530,8 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
           profiles={profiles}
           language={language}
           onUpdateFollowUpStatus={onUpdateFollowUpStatus}
+          onCreateFollowUp={onCreateFollowUp}
+          onUpdateFollowUp={onUpdateFollowUp}
           onViewProfile={(prof) => handleOpenProfileDetails(prof)}
           onBackToDashboard={() => setActiveTab('overview')}
         />
