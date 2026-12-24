@@ -104,6 +104,51 @@ const format12HourTime = (hour: string, minute: string, period: 'AM' | 'PM'): st
   return `${Number(hour)}:${minute.padStart(2, '0')} ${period}`;
 };
 
+// Local YYYY-MM-DD (avoids UTC off-by-one date near midnight in Pakistan UTC+5)
+const getLocalTodayIso = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const toLocalScheduledDateTime = (
+  isoDate: string,
+  hour: string,
+  minute: string,
+  period: 'AM' | 'PM'
+): Date | null => {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  let hour24 = Number(hour) % 12;
+  if (period === 'PM') hour24 += 12;
+  const min = Number(minute);
+  if (isNaN(hour24) || isNaN(min)) return null;
+  const dt = new Date(parts[0], parts[1] - 1, parts[2], hour24, min, 0, 0);
+  return isNaN(dt.getTime()) ? null : dt;
+};
+
+// Default to the next upcoming 15-minute slot so new follow-ups start in the future
+const getNextValidSlot = (): { date: string; hour: string; minute: string; period: 'AM' | 'PM' } => {
+  const next = new Date();
+  next.setSeconds(0, 0);
+  const remainder = next.getMinutes() % 15;
+  next.setMinutes(next.getMinutes() + (15 - remainder));
+  const y = next.getFullYear();
+  const m = String(next.getMonth() + 1).padStart(2, '0');
+  const d = String(next.getDate()).padStart(2, '0');
+  const h24 = next.getHours();
+  const period: 'AM' | 'PM' = h24 >= 12 ? 'PM' : 'AM';
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return {
+    date: `${y}-${m}-${d}`,
+    hour: String(h12),
+    minute: String(next.getMinutes()).padStart(2, '0'),
+    period,
+  };
+};
+
 export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
   followUps,
   profiles,
@@ -146,8 +191,8 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
   const [completionNotes, setCompletionNotes] = useState('');
   const [isCompleting, setIsCompleting] = useState(false);
 
-  // Always use the real current date for overdue / due-today classification
-  const todayStr = new Date().toISOString().split('T')[0];
+  // Always use the real local current date for overdue / due-today classification
+  const todayStr = getLocalTodayIso();
 
   const handleCopyPhone = (id: string, phone: string) => {
     if (navigator.clipboard) {
@@ -158,16 +203,17 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
   };
 
   const openCreateModal = () => {
+    const slot = getNextValidSlot();
     setEditingItem(null);
     setFormProfileId('');
     setFormPersonName('');
     setFormContactPhone('');
     setFormType('initial_consult');
     setFormPriority('medium');
-    setFormDueDate(todayStr);
-    setFormHour('10');
-    setFormMinute('00');
-    setFormPeriod('AM');
+    setFormDueDate(slot.date);
+    setFormHour(slot.hour);
+    setFormMinute(slot.minute);
+    setFormPeriod(slot.period);
     setFormChannel('phone_call');
     setFormNotes('');
     setFormError(null);
@@ -225,6 +271,17 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
     }
     if (!formDueDate) {
       setFormError(isRTL ? 'مقررہ تاریخ منتخب کریں۔' : 'Due date is required.');
+      return;
+    }
+
+    // Disallow scheduling before the current local date and time
+    const scheduledDt = toLocalScheduledDateTime(formDueDate, formHour, formMinute, formPeriod);
+    if (!scheduledDt || scheduledDt.getTime() < Date.now()) {
+      setFormError(
+        isRTL
+          ? 'فالو اپ کی تاریخ اور وقت گزرے ہوئے نہیں ہو سکتے۔ براہ کرم موجودہ یا آئندہ تاریخ اور وقت منتخب کریں۔'
+          : 'Follow-up date and time cannot be in the past. Please choose a future date and time.'
+      );
       return;
     }
 
@@ -848,6 +905,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                   <input
                     type="date"
                     required
+                    min={todayStr}
                     value={formDueDate}
                     onChange={(e) => setFormDueDate(e.target.value)}
                     className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
