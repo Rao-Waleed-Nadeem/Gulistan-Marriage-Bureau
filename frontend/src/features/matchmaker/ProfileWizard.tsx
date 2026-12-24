@@ -358,7 +358,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ کار کا نام درج فرمائیں (صرف حروف)۔' : 'Please enter a valid contact person name (letters only).');
         return false;
       }
-      if (!formData.contactPhone || formData.contactPhone.replace(/\D/g, '').length < 7) {
+      if (!formData.contactPhone || !/^\+?[0-9]+( [0-9]+)?$/.test(formData.contactPhone.trim()) || formData.contactPhone.replace(/\D/g, '').length < 7 || formData.contactPhone.replace(/\D/g, '').length > 15) {
         setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ فون نمبر درج فرمائیں (کم از کم ۷ ہندسے)۔' : 'Please enter a valid contact phone number (at least 7 digits).');
         return false;
       }
@@ -1258,7 +1258,17 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                   type="tel"
                   dir="ltr"
                   value={formData.contactPhone || ''}
-                  onChange={(e) => setFormData({ ...formData, contactPhone: e.target.value })}
+                  onChange={(e) => {
+                    let cleaned = e.target.value.replace(/[^0-9+ ]/g, '');
+                    const hasLeadingPlus = cleaned.startsWith('+');
+                    cleaned = cleaned.replace(/\+/g, '');
+                    if (hasLeadingPlus) cleaned = `+${cleaned}`;
+                    const firstSpace = cleaned.indexOf(' ');
+                    if (firstSpace !== -1) {
+                      cleaned = cleaned.slice(0, firstSpace + 1) + cleaned.slice(firstSpace + 1).replace(/ /g, '');
+                    }
+                    setFormData({ ...formData, contactPhone: cleaned });
+                  }}
                   placeholder="+92 300 1234567"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
                 />

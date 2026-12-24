@@ -104,6 +104,28 @@ const format12HourTime = (hour: string, minute: string, period: 'AM' | 'PM'): st
   return `${Number(hour)}:${minute.padStart(2, '0')} ${period}`;
 };
 
+// Allow only digits, optional leading '+', and at most one space (no alphabets or other symbols)
+const sanitizeContactPhone = (raw: string): string => {
+  let cleaned = raw.replace(/[^0-9+ ]/g, '');
+  const hasLeadingPlus = cleaned.startsWith('+');
+  cleaned = cleaned.replace(/\+/g, '');
+  if (hasLeadingPlus) cleaned = `+${cleaned}`;
+  const firstSpace = cleaned.indexOf(' ');
+  if (firstSpace !== -1) {
+    cleaned =
+      cleaned.slice(0, firstSpace + 1) +
+      cleaned.slice(firstSpace + 1).replace(/ /g, '');
+  }
+  return cleaned;
+};
+
+const isValidContactPhone = (phone: string): boolean => {
+  const trimmed = phone.trim();
+  if (!/^\+?[0-9]+( [0-9]+)?$/.test(trimmed)) return false;
+  const digitCount = trimmed.replace(/\D/g, '').length;
+  return digitCount >= 7 && digitCount <= 15;
+};
+
 // Local YYYY-MM-DD (avoids UTC off-by-one date near midnight in Pakistan UTC+5)
 const getLocalTodayIso = (): string => {
   const now = new Date();
@@ -267,6 +289,14 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
     }
     if (!formContactPhone.trim()) {
       setFormError(isRTL ? 'فون نمبر درج کریں۔' : 'Contact phone number is required.');
+      return;
+    }
+    if (!isValidContactPhone(formContactPhone)) {
+      setFormError(
+        isRTL
+          ? 'فون نمبر میں صرف ہندسے، شروع میں + اور زیادہ سے زیادہ ایک اسپیس کی اجازت ہے۔'
+          : 'Contact phone may only contain numbers, an optional leading +, and at most one space (7–15 digits).'
+      );
       return;
     }
     if (!formDueDate) {
@@ -852,11 +882,12 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                   </label>
                   <input
                     type="tel"
+                    inputMode="tel"
                     dir="ltr"
                     required
                     value={formContactPhone}
-                    onChange={(e) => setFormContactPhone(e.target.value)}
-                    placeholder="+92 300 1234567"
+                    onChange={(e) => setFormContactPhone(sanitizeContactPhone(e.target.value))}
+                    placeholder="+92 3001234567"
                     className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white font-mono"
                   />
                 </div>
