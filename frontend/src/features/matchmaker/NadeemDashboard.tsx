@@ -185,8 +185,22 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   );
 
   const handleLaunchMatchReview = (profile: ProfileRecord) => {
-    // Pick an opposite gender candidate
-    const candidate = profiles.find((p) => p.gender !== profile.gender) || profiles[1];
+    // Only active and introduction_authorized profiles are eligible for matching
+    const eligiblePool = profiles.filter(
+      (p) =>
+        p.id !== profile.id &&
+        (p.status === 'active' || p.status === 'introduction_authorized')
+    );
+    const candidate =
+      eligiblePool.find((p) => p.gender !== profile.gender) || eligiblePool[0];
+    if (!candidate) {
+      alert(
+        isRTL
+          ? 'میچنگ کے لیے کوئی فعال یا تعارف کی اجازت یافتہ پروفائل دستیاب نہیں ہے۔'
+          : 'No active or introduction-authorized candidate profiles are available for matching.'
+      );
+      return;
+    }
     const rec = recommendations.find(
       (r) =>
         (r.requestingProfileId === profile.id && r.candidateProfileId === candidate.id) ||
