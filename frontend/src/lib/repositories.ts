@@ -1626,12 +1626,21 @@ class FinanceRepositoryImpl implements IFinanceRepository {
     const config = getClientConfig();
     const now = new Date().toISOString().split('T')[0];
     const newId = generateCryptoUUID();
-    const newRef = txData.referenceCode || txData.id || `TXN-${1000 + demoTransactionsStore.length + 1}`;
+    const newRef =
+      txData.referenceCode ||
+      txData.id ||
+      (config.mode === 'backend'
+        ? `TXN-${generateCryptoUUID().slice(0, 8).toUpperCase()}`
+        : `TXN-${1000 + demoTransactionsStore.length + 1}`);
 
     const defaultStatus = (txData.type === 'paid' || txData.type === 'received' || txData.type === 'reversal')
       ? 'settled'
       : 'pending';
     const status = txData.status || defaultStatus;
+
+    if (config.mode === 'backend' && !txData.matchmakerId?.trim()) {
+      throw new Error('VALIDATION_ERROR: Please select a partner matchmaker before recording a transaction.');
+    }
 
     const newTx: FinancialTransaction = {
       id: newId,
@@ -2328,7 +2337,7 @@ class MatchmakerRepositoryImpl implements IMatchmakerRepository {
     const id = matchmakerData.id || `mm-${100 + demoMatchmakersStore.length + 1}`;
     const code =
       matchmakerData.code ||
-      `MM-${matchmakerData.city?.slice(0, 3).toUpperCase() || 'GEN'}-${Math.floor(10 + Math.random() * 90)}`;
+      `MM-${(matchmakerData.city || 'GEN').replace(/[^a-zA-Z]/g, '').slice(0, 3).toUpperCase() || 'GEN'}-${generateCryptoUUID().slice(0, 4).toUpperCase()}`;
     const now = new Date().toISOString();
 
     const newMatchmaker: DetailedExternalMatchmaker = {

@@ -113,6 +113,9 @@ export default function App() {
 
   const {
     matchmakers,
+    createMatchmaker: createMatchmakerRepo,
+    updateStatus: updateMatchmakerStatusRepo,
+    createAgreement: createMatchmakerAgreementRepo,
   } = useMatchmakers(session);
 
   const {
@@ -606,6 +609,18 @@ export default function App() {
                 onUpdateFollowUp={handleUpdateFollowUp}
                 onAddTransaction={handleAddTransaction}
                 onUpdateProfileStatus={handleUpdateProfileStatus}
+                onCreateMatchmaker={async (data) => {
+                  if (!canAccessRole(session, 'nadeem')) throw new Error('UNAUTHORIZED');
+                  return createMatchmakerRepo(data);
+                }}
+                onUpdateMatchmakerStatus={async (id, status) => {
+                  if (!canAccessRole(session, 'nadeem')) throw new Error('UNAUTHORIZED');
+                  await updateMatchmakerStatusRepo(id, status);
+                }}
+                onCreateMatchmakerAgreement={async (matchmakerId, agreement) => {
+                  if (!canAccessRole(session, 'nadeem')) throw new Error('UNAUTHORIZED');
+                  await createMatchmakerAgreementRepo(matchmakerId, agreement);
+                }}
               />
             )}
           </>

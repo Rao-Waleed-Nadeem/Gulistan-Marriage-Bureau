@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   ProfileRecord, 
   ProfileStatus,
@@ -6,6 +7,7 @@ import {
   FollowUpItem, 
   ExternalMatchmaker, 
   DetailedExternalMatchmaker,
+  PartnerAgreement,
   FinancialTransaction, 
   Language, 
   Role 
@@ -58,6 +60,9 @@ interface NadeemDashboardProps {
   onUpdateFollowUp?: (id: string, patch: Partial<FollowUpItem>) => Promise<void> | void;
   onAddTransaction: (tx: FinancialTransaction) => void;
   onUpdateProfileStatus?: (id: string, newStatus: ProfileStatus) => Promise<void> | void;
+  onCreateMatchmaker?: (data: Partial<DetailedExternalMatchmaker>) => Promise<DetailedExternalMatchmaker>;
+  onUpdateMatchmakerStatus?: (id: string, status: 'active' | 'suspended' | 'inactive') => Promise<void>;
+  onCreateMatchmakerAgreement?: (matchmakerId: string, agreement: Partial<PartnerAgreement>) => Promise<void>;
 }
 
 export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
@@ -75,6 +80,9 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   onUpdateFollowUp,
   onAddTransaction,
   onUpdateProfileStatus,
+  onCreateMatchmaker,
+  onUpdateMatchmakerStatus,
+  onCreateMatchmakerAgreement,
 }) => {
   const t = translations[language];
   const isRTL = language === 'ur';
@@ -138,16 +146,37 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   // New Transaction Modal State
   const [isAddTxModalOpen, setIsAddTxModalOpen] = useState(false);
+  const [txError, setTxError] = useState<string | null>(null);
+
+  // Add Matchmaker Modal State
+  const [isAddMatchmakerOpen, setIsAddMatchmakerOpen] = useState(false);
+  const [mmName, setMmName] = useState('');
+  const [mmAgency, setMmAgency] = useState('');
+  const [mmCity, setMmCity] = useState('');
+  const [mmPhone, setMmPhone] = useState('');
+  const [mmEmail, setMmEmail] = useState('');
+  const [mmCommissionModel, setMmCommissionModel] = useState<'percentage' | 'flat_fee'>('percentage');
+  const [mmCommissionValue, setMmCommissionValue] = useState<number>(20);
+  const [mmError, setMmError] = useState<string | null>(null);
+  const [isSavingMm, setIsSavingMm] = useState(false);
 
   // Browser Back button closes the active modal or Match Review before navigating away
   useDialogHistory(Boolean(activeMatchReview), 'match-review', () => setActiveMatchReview(null));
   useDialogHistory(Boolean(selectedProfileForDetails), 'profile-detail', () => setSelectedProfileForDetails(null));
   useDialogHistory(Boolean(selectedProfileForSharing), 'controlled-share', () => setSelectedProfileForSharing(null));
   useDialogHistory(isAddTxModalOpen, 'add-tx', () => setIsAddTxModalOpen(false));
+  useDialogHistory(isAddMatchmakerOpen, 'add-mm', () => setIsAddMatchmakerOpen(false));
   const [newTxMatchmakerId, setNewTxMatchmakerId] = useState(matchmakers[0]?.id || '');
   const [newTxAmount, setNewTxAmount] = useState(15000);
   const [newTxType, setNewTxType] = useState<'payable' | 'receivable'>('payable');
   const [newTxDesc, setNewTxDesc] = useState('Referral milestone bonus');
+
+  // Keep selected matchmaker ID synced when matchmakers finish loading or a new one is added
+  useEffect(() => {
+    if (!newTxMatchmakerId && matchmakers.length > 0) {
+      setNewTxMatchmakerId(matchmakers[0].id);
+    }
+  }, [matchmakers, newTxMatchmakerId]);
 
   // Filter profiles for profiles directory
   const filteredProfiles = profiles.filter((p) => {
@@ -222,7 +251,26 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   const handleCreateTransaction = (e: React.FormEvent) => {
     e.preventDefault();
+    setTxError(null);
     const mm = matchmakers.find((m) => m.id === newTxMatchmakerId) || matchmakers[0];
+    if (!mm) {
+      setTxError(
+        isRTL
+          ? 'پہلے ایک پارٹنر میچ میکر شامل کریں۔'
+          : 'Please add a partner matchmaker first before recording a transaction.'
+      );
+      return;
+    }
+    if (!Number.isFinite(newTxAmount) || newTxAmount <= 0) {
+      setTxError(
+        isRTL ? 'درست رقم (PKR 0 سے زیادہ) درج کریں۔' : 'Please enter a valid amount greater than 0 PKR.'
+      );
+      return;
+    }
+    if (!newTxDesc.trim()) {
+      setTxError(isRTL ? 'تفصیل درج کریں۔' : 'Please enter a transaction description.');
+      return;
+    }
     const newTx: FinancialTransaction = {
       id: `TX-${generateCryptoUUID().slice(0, 8)}`,
       matchmakerId: mm.id,
@@ -230,11 +278,88 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
       date: new Date().toISOString().split('T')[0],
       type: newTxType,
       amount: newTxAmount,
-      description: newTxDesc,
+      description: newTxDesc.trim(),
       status: 'pending',
     };
     onAddTransaction(newTx);
     setIsAddTxModalOpen(false);
+  };
+
+  const handleCreateMatchmaker = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onCreateMatchmaker) return;
+    setMmError(null);
+
+    const trimmedName = mmName.trim();
+    const trimmedAgency = mmAgency.trim();
+    const trimmedCity = mmCity.trim();
+    const trimmedPhone = mmPhone.trim();
+
+    if (!trimmedName || !trimmedAgency || !trimmedCity) {
+      setMmError(
+        isRTL
+          ? 'نام، بیورو کا نام، اور شہر درج کرنا ضروری ہے۔'
+          : 'Contact person name, bureau/agency name, and city are required.'
+      );
+      return;
+    }
+    if (!/^\+?[0-9]+( [0-9]+)?$/.test(trimmedPhone) || trimmedPhone.replace(/\D/g, '').length < 7) {
+      setMmError(
+        isRTL
+          ? 'فون نمبر میں صرف ہندسے، شروع میں + اور زیادہ سے زیادہ ایک اسپیس کی اجازت ہے۔'
+          : 'Phone may only contain digits, an optional leading +, and at most one space (7–15 digits).'
+      );
+      return;
+    }
+    if (!Number.isFinite(mmCommissionValue) || mmCommissionValue < 0) {
+      setMmError(isRTL ? 'درست کمیشن شرح درج کریں۔' : 'Please enter a valid commission value.');
+      return;
+    }
+
+    setIsSavingMm(true);
+    try {
+      const created = await onCreateMatchmaker({
+        name: trimmedName,
+        agencyName: trimmedAgency,
+        city: trimmedCity,
+        phone: trimmedPhone,
+        email: mmEmail.trim() || undefined,
+        status: 'active',
+        commissionModel: mmCommissionModel,
+        commissionRatePercent: mmCommissionModel === 'percentage' ? mmCommissionValue : 0,
+      });
+
+      if (onCreateMatchmakerAgreement && created?.id) {
+        try {
+          await onCreateMatchmakerAgreement(created.id, {
+            feeType: mmCommissionModel,
+            percentageRate: mmCommissionModel === 'percentage' ? mmCommissionValue : undefined,
+            flatFeePKR: mmCommissionModel === 'flat_fee' ? mmCommissionValue : undefined,
+            termsText:
+              mmCommissionModel === 'percentage'
+                ? `${mmCommissionValue}% commission on completed introductions`
+                : `Flat fee ${formatPKR(mmCommissionValue)} per completed introduction`,
+            isActive: true,
+          });
+        } catch (agrErr) {
+          console.warn('[Gulistan] Initial agreement creation skipped:', agrErr);
+        }
+      }
+
+      setNewTxMatchmakerId(created.id);
+      setMmName('');
+      setMmAgency('');
+      setMmCity('');
+      setMmPhone('');
+      setMmEmail('');
+      setMmCommissionModel('percentage');
+      setMmCommissionValue(20);
+      setIsAddMatchmakerOpen(false);
+    } catch (err: any) {
+      setMmError(err?.message || (isRTL ? 'میچ میکر محفوظ نہ ہو سکا۔' : 'Failed to save matchmaker.'));
+    } finally {
+      setIsSavingMm(false);
+    }
   };
 
   if (activeMatchReview) {
@@ -783,16 +908,61 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setIsAddTxModalOpen(true)}
-                className="inline-flex items-center gap-2 rounded-full bg-[#182848] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#283848] shadow-md border border-[#B69A62]/30 transition-all cursor-pointer"
-              >
-                <Plus className="w-4 h-4 text-[#B69A62]" />
-                <span>Record New Transaction</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {onCreateMatchmaker && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMmError(null);
+                      setIsAddMatchmakerOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full border border-[#182848] bg-white px-5 py-2.5 text-xs font-semibold text-[#182848] hover:bg-[#F7F3EA] transition-all cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4 text-[#B69A62]" />
+                    <span>{isRTL ? 'نیا میچ میکر شامل کریں' : 'Add Matchmaker'}</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTxError(null);
+                    setIsAddTxModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-[#182848] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#283848] shadow-md border border-[#B69A62]/30 transition-all cursor-pointer"
+                >
+                  <Plus className="w-4 h-4 text-[#B69A62]" />
+                  <span>{isRTL ? 'نیا لین دین درج کریں' : 'Record New Transaction'}</span>
+                </button>
+              </div>
             </div>
 
+            {matchmakers.length === 0 ? (
+              <div className="mb-8 p-8 rounded-2xl border border-dashed border-[#B69A62]/50 bg-[#F7F3EA]/40 text-center space-y-3">
+                <Users className="w-8 h-8 text-[#B69A62] mx-auto" />
+                <p className="font-serif text-lg font-bold text-[#182848]">
+                  {isRTL ? 'ابھی کوئی پارٹنر میچ میکر شامل نہیں ہے' : 'No Partner Matchmakers Registered Yet'}
+                </p>
+                <p className="text-xs text-[#68716D] max-w-md mx-auto">
+                  {isRTL
+                    ? 'مالی کھاتہ اور کمیشن ریکارڈ کرنے کے لیے پہلے اپنا پہلا پارٹنر میچ میکر شامل کریں۔'
+                    : 'Add a partner marriage bureau or matchmaker first so you can record payable/receivable commissions against them.'}
+                </p>
+                {onCreateMatchmaker && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMmError(null);
+                      setIsAddMatchmakerOpen(true);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-full bg-[#182848] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#283848] shadow-sm cursor-pointer"
+                  >
+                    <UserPlus className="w-4 h-4 text-[#B69A62]" />
+                    <span>{isRTL ? 'پہلا میچ میکر شامل کریں' : 'Add First Matchmaker'}</span>
+                  </button>
+                )}
+              </div>
+            ) : (
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
               {matchmakers.map((mm) => {
                 const detailed = mm as Partial<DetailedExternalMatchmaker>;
@@ -807,18 +977,29 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
                 return (
                   <div key={mm.id} className="rounded-2xl border border-[#E7E2D8] bg-[#F7F3EA]/40 p-4 text-xs space-y-2 shadow-xs">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-bold text-sm text-[#182848]">{mm.name}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="font-bold text-sm text-[#182848] truncate">{mm.name}</span>
                         {detailed.code && (
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#182848]/10 text-[#182848] font-medium">
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#182848]/10 text-[#182848] font-medium shrink-0">
                             {detailed.code}
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] text-[#68716D]">{mm.city}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize shrink-0 ${
+                          mm.status === 'active'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : mm.status === 'suspended'
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-gray-100 text-gray-700'
+                        }`}
+                      >
+                        {mm.status}
+                      </span>
                     </div>
-                    <p className="text-[#68716D]">{mm.agencyName}</p>
+                    <p className="text-[#68716D]">{mm.agencyName} • {mm.city}</p>
+                    <p className="font-mono text-[11px] text-[#182848]" dir="ltr">{mm.phone}</p>
 
                     {/* Active Agreement Terms */}
                     <div className="rounded-lg bg-white/70 p-2 border border-[#E7E2D8]/60 space-y-1">
@@ -836,6 +1017,25 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                       </div>
                     </div>
 
+                    {onUpdateMatchmakerStatus && (
+                      <div className="flex items-center gap-1 pt-1">
+                        {(['active', 'inactive', 'suspended'] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => onUpdateMatchmakerStatus(mm.id, st)}
+                            className={`flex-1 py-1 rounded-lg text-[10px] font-semibold capitalize cursor-pointer transition-colors ${
+                              mm.status === st
+                                ? 'bg-[#182848] text-white'
+                                : 'bg-white border border-[#E7E2D8] text-[#68716D] hover:text-[#182848]'
+                            }`}
+                          >
+                            {st}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="pt-2 border-t border-[#E7E2D8] flex items-center justify-between">
                       <span className="text-[#68716D]">Balance:</span>
                       <span className={`font-bold ${mm.outstandingBalancePKR > 0 ? 'text-emerald-800' : mm.outstandingBalancePKR < 0 ? 'text-amber-800' : 'text-[#68716D]'}`}>
@@ -850,6 +1050,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 );
               })}
             </div>
+            )}
 
             {/* Transaction Ledger Table */}
             <h4 className="font-serif text-lg font-bold text-[#182848] mb-3">
@@ -945,78 +1146,280 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
         />
       )}
 
-      {/* Add Transaction Modal */}
-      {isAddTxModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-md p-4">
-          <div className="w-full max-w-md rounded-3xl bg-[#FFFEFA] p-6 shadow-2xl border border-[#B69A62]/40 text-xs">
-            <h3 className="font-serif text-xl font-bold text-[#182848] mb-4">Record Financial Entry</h3>
-            <form onSubmit={handleCreateTransaction} className="space-y-4">
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">Matchmaker</label>
-                <select
-                  value={newTxMatchmakerId}
-                  onChange={(e) => setNewTxMatchmakerId(e.target.value)}
-                  className="w-full p-2.5 rounded-xl border border-[#E7E2D8] bg-white"
-                >
-                  {matchmakers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name} ({m.city})
-                    </option>
-                  ))}
-                </select>
+      {/* Add Matchmaker Modal (Portaled above header stacking context) */}
+      {isAddMatchmakerOpen && typeof document !== 'undefined' && document.body &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            role="dialog"
+            aria-modal="true"
+            dir={isRTL ? 'rtl' : 'ltr'}
+          >
+            <div className="w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col rounded-3xl bg-[#FFFEFA] shadow-2xl border border-[#B69A62]/40 text-xs overflow-hidden">
+              <div className="shrink-0 px-6 py-4 border-b border-[#E7E2D8]">
+                <h3 className="font-serif text-xl font-bold text-[#182848]">
+                  {isRTL ? 'نیا پارٹنر میچ میکر شامل کریں' : 'Add Partner Matchmaker'}
+                </h3>
               </div>
+              <form onSubmit={handleCreateMatchmaker} className="p-6 space-y-3 overflow-y-auto">
+                {mmError && (
+                  <div role="alert" className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+                    {mmError}
+                  </div>
+                )}
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'رابطہ شخص کا نام *' : 'Contact Person Name *'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={mmName}
+                    onChange={(e) => setMmName(e.target.value)}
+                    placeholder="e.g. Tariq Mahmood"
+                    className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'بیورو / ایجنسی کا نام *' : 'Bureau / Agency Name *'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={mmAgency}
+                    onChange={(e) => setMmAgency(e.target.value)}
+                    placeholder="e.g. Multan Nikah Desk"
+                    className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#182848] mb-1">
+                      {isRTL ? 'شہر *' : 'City *'}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={mmCity}
+                      onChange={(e) => setMmCity(e.target.value)}
+                      placeholder="e.g. Multan"
+                      className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#182848] mb-1">
+                      {isRTL ? 'فون نمبر *' : 'Phone *'}
+                    </label>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      dir="ltr"
+                      required
+                      value={mmPhone}
+                      onChange={(e) => {
+                        let cleaned = e.target.value.replace(/[^0-9+ ]/g, '');
+                        const hasPlus = cleaned.startsWith('+');
+                        cleaned = cleaned.replace(/\+/g, '');
+                        if (hasPlus) cleaned = `+${cleaned}`;
+                        const sp = cleaned.indexOf(' ');
+                        if (sp !== -1) cleaned = cleaned.slice(0, sp + 1) + cleaned.slice(sp + 1).replace(/ /g, '');
+                        setMmPhone(cleaned);
+                      }}
+                      placeholder="+92 3001234567"
+                      className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white font-mono"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'ای میل (اختیاری)' : 'Email (Optional)'}
+                  </label>
+                  <input
+                    type="email"
+                    value={mmEmail}
+                    onChange={(e) => setMmEmail(e.target.value)}
+                    placeholder="partner@example.com"
+                    className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#182848] mb-1">
+                      {isRTL ? 'کمیشن ماڈل' : 'Commission Model'}
+                    </label>
+                    <select
+                      value={mmCommissionModel}
+                      onChange={(e) => setMmCommissionModel(e.target.value as 'percentage' | 'flat_fee')}
+                      className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                    >
+                      <option value="percentage">{isRTL ? 'فیصد (%)' : 'Percentage (%)'}</option>
+                      <option value="flat_fee">{isRTL ? 'مقررہ فیس (PKR)' : 'Flat Fee (PKR)'}</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-[#182848] mb-1">
+                      {mmCommissionModel === 'percentage'
+                        ? isRTL ? 'کمیشن (%)' : 'Commission (%)'
+                        : isRTL ? 'فیس (PKR)' : 'Flat Fee (PKR)'}
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={mmCommissionModel === 'percentage' ? 100 : undefined}
+                      value={mmCommissionValue}
+                      onChange={(e) => setMmCommissionValue(Number(e.target.value))}
+                      className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-3">
+                  <button
+                    type="button"
+                    disabled={isSavingMm}
+                    onClick={() => setIsAddMatchmakerOpen(false)}
+                    className="min-h-[40px] rounded-xl border border-[#E7E2D8] px-4 py-2 font-medium cursor-pointer"
+                  >
+                    {t.btnCancel}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingMm}
+                    className="min-h-[40px] rounded-xl bg-[#182848] hover:bg-[#283848] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-60"
+                  >
+                    {isSavingMm
+                      ? isRTL ? 'محفوظ ہو رہا ہے...' : 'Saving...'
+                      : isRTL ? 'محفوظ کریں' : 'Save Matchmaker'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">Transaction Type</label>
-                <select
-                  value={newTxType}
-                  onChange={(e) => setNewTxType(e.target.value as any)}
-                  className="w-full p-2.5 rounded-xl border border-[#E7E2D8] bg-white"
-                >
-                  <option value="payable">Payable (We owe matchmaker)</option>
-                  <option value="receivable">Receivable (Matchmaker owes us)</option>
-                </select>
-              </div>
+      {/* Add Transaction Modal (Portaled above header stacking context) */}
+      {isAddTxModalOpen && typeof document !== 'undefined' && document.body &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            role="dialog"
+            aria-modal="true"
+            dir={isRTL ? 'rtl' : 'ltr'}
+          >
+            <div className="w-full max-w-md rounded-3xl bg-[#FFFEFA] p-6 shadow-2xl border border-[#B69A62]/40 text-xs">
+              <h3 className="font-serif text-xl font-bold text-[#182848] mb-4">
+                {isRTL ? 'مالی اندراج درج کریں' : 'Record Financial Entry'}
+              </h3>
+              <form onSubmit={handleCreateTransaction} className="space-y-4">
+                {txError && (
+                  <div role="alert" className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+                    {txError}
+                  </div>
+                )}
 
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">Amount (PKR)</label>
-                <input
-                  type="number"
-                  value={newTxAmount}
-                  onChange={(e) => setNewTxAmount(Number(e.target.value))}
-                  className="w-full rounded-xl border border-[#E7E2D8] p-2.5"
-                />
-              </div>
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'میچ میکر' : 'Matchmaker'}
+                  </label>
+                  {matchmakers.length === 0 ? (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-2">
+                      <p>
+                        {isRTL
+                          ? 'پہلے ایک پارٹنر میچ میکر شامل کریں۔'
+                          : 'No partner matchmakers found yet. Add one first.'}
+                      </p>
+                      {onCreateMatchmaker && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsAddTxModalOpen(false);
+                            setMmError(null);
+                            setIsAddMatchmakerOpen(true);
+                          }}
+                          className="rounded-lg bg-[#182848] text-white px-3 py-1.5 text-[11px] font-semibold cursor-pointer"
+                        >
+                          {isRTL ? 'نیا میچ میکر شامل کریں' : 'Add Matchmaker'}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <select
+                      value={newTxMatchmakerId}
+                      onChange={(e) => setNewTxMatchmakerId(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#E7E2D8] bg-white"
+                    >
+                      {matchmakers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name} ({m.city})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
 
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">Description</label>
-                <input
-                  type="text"
-                  value={newTxDesc}
-                  onChange={(e) => setNewTxDesc(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7E2D8] p-2.5"
-                />
-              </div>
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'لین دین کی قسم' : 'Transaction Type'}
+                  </label>
+                  <select
+                    value={newTxType}
+                    onChange={(e) => setNewTxType(e.target.value as 'payable' | 'receivable')}
+                    className="w-full p-2.5 rounded-xl border border-[#E7E2D8] bg-white"
+                  >
+                    <option value="payable">{isRTL ? 'واجب الادا (ہم نے دینا ہے)' : 'Payable (We owe matchmaker)'}</option>
+                    <option value="receivable">{isRTL ? 'وصول طلب (انہوں نے دینا ہے)' : 'Receivable (Matchmaker owes us)'}</option>
+                  </select>
+                </div>
 
-              <div className="flex items-center justify-end gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setIsAddTxModalOpen(false)}
-                  className="rounded-xl border border-[#E7E2D8] px-4 py-2 font-medium cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-xl bg-[#182848] px-5 py-2 font-semibold text-white cursor-pointer"
-                >
-                  Save Transaction
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'رقم (PKR)' : 'Amount (PKR)'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={newTxAmount}
+                    onChange={(e) => setNewTxAmount(Number(e.target.value))}
+                    className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {isRTL ? 'تفصیل' : 'Description'}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newTxDesc}
+                    onChange={(e) => setNewTxDesc(e.target.value)}
+                    className="w-full rounded-xl border border-[#E7E2D8] p-2.5 bg-white"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setIsAddTxModalOpen(false)}
+                    className="min-h-[40px] rounded-xl border border-[#E7E2D8] px-4 py-2 font-medium cursor-pointer"
+                  >
+                    {t.btnCancel}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={matchmakers.length === 0}
+                    className="min-h-[40px] rounded-xl bg-[#182848] px-5 py-2 font-semibold text-white cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {isRTL ? 'محفوظ کریں' : 'Save Transaction'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Mobile Bottom Navigation Bar (Android phone ergonomics for Nadeem per Section 5.2) */}
       <div className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#FFFEFA]/95 backdrop-blur-md border-t border-[#E7E2D8] py-2 px-3 flex items-center justify-around shadow-2xl">
