@@ -94,6 +94,11 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
   // Filter application logic
   const filteredCandidates = useMemo(() => {
     return profiles.filter((p) => {
+      // Never show restricted profiles in match search
+      if (p.status === 'restricted') {
+        return false;
+      }
+
       // 1. Search Query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase().trim();

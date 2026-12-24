@@ -55,10 +55,12 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   onUpdateStatus,
 }) => {
   const [disclosureDraft, setDisclosureDraft] = React.useState<DisclosureDraftState>(INITIAL_DISCLOSURE_DRAFT);
+  const [pendingStatus, setPendingStatus] = React.useState<ProfileStatus | null>(null);
   const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
 
   useEffect(() => {
     setDisclosureDraft(INITIAL_DISCLOSURE_DRAFT);
+    setPendingStatus(null);
   }, [profile?.id, isOpen]);
 
   useEffect(() => {
@@ -70,6 +72,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
           return;
         }
         setDisclosureDraft(cancelDisclosureChange());
+        setPendingStatus(null);
         onClose();
       }
     };
@@ -115,10 +118,28 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       badge: 'bg-rose-100 text-rose-900 border-rose-300',
     },
   };
-  const statusConfig = statusConfigMap[profile.status] ?? statusConfigMap.pending_review;
+  const statusConfig = statusConfigMap[pendingStatus ?? profile.status] ?? statusConfigMap.pending_review;
 
-  const handleRequestClose = () => {
+  // Cancel discards any staged status change without touching the database
+  const handleCancelClose = () => {
     setDisclosureDraft(cancelDisclosureChange());
+    setPendingStatus(null);
+    onClose();
+  };
+
+  // Cross (X) icon commits any staged status change to the database, then closes
+  const handleConfirmClose = async () => {
+    if (isUpdatingStatus) return;
+    setDisclosureDraft(cancelDisclosureChange());
+    if (onUpdateStatus && pendingStatus && pendingStatus !== profile.status) {
+      setIsUpdatingStatus(true);
+      try {
+        await onUpdateStatus(profile, pendingStatus);
+      } finally {
+        setIsUpdatingStatus(false);
+        setPendingStatus(null);
+      }
+    }
     onClose();
   };
 
@@ -162,14 +183,10 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     },
   };
 
-  const handleStatusTransition = async (nextStatus: ProfileStatus) => {
+  // Stage status locally only; database write happens when closing via the cross (X) icon
+  const handleStatusTransition = (nextStatus: ProfileStatus) => {
     if (!onUpdateStatus || isUpdatingStatus) return;
-    setIsUpdatingStatus(true);
-    try {
-      await onUpdateStatus(profile, nextStatus);
-    } finally {
-      setIsUpdatingStatus(false);
-    }
+    setPendingStatus((prev) => (prev === nextStatus ? null : nextStatus));
   };
 
   const modalContent = (
@@ -196,9 +213,19 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
           <button
             type="button"
-            onClick={handleRequestClose}
-            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full p-2 text-[#68716D] hover:text-[#182848] hover:bg-gray-100 transition-colors cursor-pointer shrink-0"
-            aria-label="Close modal"
+            disabled={isUpdatingStatus}
+            onClick={handleConfirmClose}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full p-2 text-[#68716D] hover:text-[#182848] hover:bg-gray-100 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            aria-label={pendingStatus ? 'Save status change and close modal' : 'Close modal'}
+            title={
+              pendingStatus
+                ? isRTL
+                  ? 'تبدیلی محفوظ کر کے بند کریں'
+                  : 'Save status change and close'
+                : isRTL
+                  ? 'بند کریں'
+                  : 'Close'
+            }
           >
             <X className="w-5 h-5" />
           </button>
@@ -646,24 +673,36 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             {permittedTransitions.map((nextStatus) => {
               const meta = transitionActionMeta[nextStatus];
               if (!meta) return null;
+              const isSelected = pendingStatus === nextStatus;
               return (
                 <button
                   key={nextStatus}
                   type="button"
                   disabled={isUpdatingStatus}
                   onClick={() => handleStatusTransition(nextStatus)}
-                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${meta.className}`}
+                  aria-pressed={isSelected}
+                  className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${meta.className} ${
+                    isSelected ? 'ring-2 ring-offset-2 ring-[#182848] scale-[1.02]' : ''
+                  }`}
                 >
                   {isRTL ? meta.labelUr : meta.labelEn}
                 </button>
               );
             })}
+            {pendingStatus && (
+              <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                {isRTL
+                  ? 'محفوظ کرنے کے لیے (X) دبائیں یا منسوخ کرنے کے لیے Cancel دبائیں'
+                  : 'Click X to save change, or Cancel to discard'}
+              </span>
+            )}
           </div>
 
           <button
             type="button"
-            onClick={handleRequestClose}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#E7E2D8] text-xs font-semibold text-[#252E2C] hover:bg-gray-100 transition-colors cursor-pointer"
+            disabled={isUpdatingStatus}
+            onClick={handleCancelClose}
+            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#E7E2D8] text-xs font-semibold text-[#252E2C] hover:bg-gray-100 transition-colors cursor-pointer disabled:opacity-60"
           >
             {t.btnCancel}
           </button>

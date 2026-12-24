@@ -144,6 +144,11 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   // Filter profiles for profiles directory
   const filteredProfiles = profiles.filter((p) => {
+    // Restricted profiles are hidden unless Nadeem explicitly selects the 'restricted' filter
+    if (statusFilter === 'all' && p.status === 'restricted') {
+      return false;
+    }
+
     const matchesSearch =
       p.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       p.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -159,6 +164,8 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
     return matchesSearch && matchesGender && matchesStatus && matchesCity && matchesCaste;
   });
 
+  const nonRestrictedProfiles = profiles.filter((p) => p.status !== 'restricted');
+  const restrictedProfilesCount = profiles.filter((p) => p.status === 'restricted').length;
   const pendingReviewProfiles = profiles.filter((p) => p.status === 'pending_review');
 
   // Keep open detail modal's status/updatedAt synced with authoritative profiles state
@@ -481,14 +488,14 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {profiles.length === 0 ? (
+                {nonRestrictedProfiles.length === 0 ? (
                   <div className="col-span-full p-8 text-center text-xs text-[#68716D] porcelain-card rounded-2xl">
                     {isRTL
                       ? 'کوئی فعال پروفائل نہیں ملی۔ نیا رشتہ درج کریں۔'
                       : 'No candidate profiles registered yet. Use the 7-step wizard to register candidates.'}
                   </div>
                 ) : (
-                  profiles.slice(0, 4).map((prof) => (
+                  nonRestrictedProfiles.slice(0, 4).map((prof) => (
                     <ProfileCard
                       key={prof.id}
                       profile={prof}
@@ -629,7 +636,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 { value: 'approved', labelEn: 'Approved', labelUr: 'منظور شدہ' },
                 { value: 'active', labelEn: 'Active', labelUr: 'فعال' },
                 { value: 'introduction_authorized', labelEn: 'Intro Authorized', labelUr: 'تعارف کی اجازت' },
-                { value: 'restricted', labelEn: 'Restricted', labelUr: 'محدود' },
+                { value: 'restricted', labelEn: `Restricted (${restrictedProfilesCount})`, labelUr: `محدود (${restrictedProfilesCount})` },
                 { value: 'inactive', labelEn: 'Inactive', labelUr: 'غیر فعال' },
               ] as Array<{ value: 'all' | ProfileStatus; labelEn: string; labelUr: string }>).map((opt) => (
                 <button
