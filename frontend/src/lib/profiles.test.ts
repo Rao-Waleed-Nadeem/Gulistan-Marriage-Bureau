@@ -159,7 +159,8 @@ test('canTransitionStatus enforces state machine graph and blocks illegal transi
   assert.equal(canTransitionStatus('approved', 'active', 'nadeem').allowed, true);
   assert.equal(canTransitionStatus('active', 'introduction_authorized', 'admin').allowed, true);
   assert.equal(canTransitionStatus('active', 'inactive', 'nadeem').allowed, true);
-  assert.equal(canTransitionStatus('inactive', 'pending_review', 'admin').allowed, true);
+  assert.equal(canTransitionStatus('inactive', 'active', 'nadeem').allowed, true);
+  assert.equal(canTransitionStatus('inactive', 'restricted', 'admin').allowed, true);
   assert.equal(canTransitionStatus('restricted', 'pending_review', 'admin').allowed, true);
 
   // Illegal transitions (cannot jump straight to introduction_authorized without approval)

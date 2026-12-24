@@ -119,19 +119,43 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     },
   };
   const statusConfig = statusConfigMap[pendingStatus ?? profile.status] ?? statusConfigMap.pending_review;
+  const effectiveIncomeDisclosed =
+    disclosureDraft.pendingValue !== null
+      ? disclosureDraft.pendingValue
+      : Boolean(profile.monthlyIncomeDisclosed);
+  const hasPendingStatusChange = pendingStatus !== null && pendingStatus !== profile.status;
+  const hasPendingDisclosureChange =
+    disclosureDraft.pendingValue !== null &&
+    disclosureDraft.pendingValue !== Boolean(profile.monthlyIncomeDisclosed);
+  const hasPendingChanges = hasPendingStatusChange || hasPendingDisclosureChange;
+  const isSavingAny = isUpdatingStatus || disclosureDraft.isSaving;
 
-  // Cancel discards any staged status change without touching the database
-  const handleCancelClose = () => {
+  // Cancel, Cross (X), and Escape discard all staged changes without touching the database
+  const handleDiscardAndClose = () => {
+    if (isSavingAny) return;
     setDisclosureDraft(cancelDisclosureChange());
     setPendingStatus(null);
     onClose();
   };
 
-  // Cross (X) icon commits any staged status change to the database, then closes
-  const handleConfirmClose = async () => {
-    if (isUpdatingStatus) return;
-    setDisclosureDraft(cancelDisclosureChange());
-    if (onUpdateStatus && pendingStatus && pendingStatus !== profile.status) {
+  // Save commits all staged status and disclosure changes to the database, then closes
+  const handleSaveChanges = async () => {
+    if (!hasPendingChanges || isSavingAny) return;
+
+    if (hasPendingDisclosureChange && onToggleIncomeDisclosure) {
+      setDisclosureDraft((prev) => ({ ...prev, isSaving: true, error: null }));
+      const result = await commitDisclosureChange(
+        profile,
+        { ...disclosureDraft, isSaving: false },
+        onToggleIncomeDisclosure
+      );
+      setDisclosureDraft(result.nextState);
+      if (!result.committed) {
+        return;
+      }
+    }
+
+    if (hasPendingStatusChange && onUpdateStatus && pendingStatus) {
       setIsUpdatingStatus(true);
       try {
         await onUpdateStatus(profile, pendingStatus);
@@ -139,7 +163,10 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
         setIsUpdatingStatus(false);
         setPendingStatus(null);
       }
+    } else {
+      setPendingStatus(null);
     }
+
     onClose();
   };
 
@@ -213,19 +240,10 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
 
           <button
             type="button"
-            disabled={isUpdatingStatus}
-            onClick={handleConfirmClose}
+            disabled={isSavingAny}
+            onClick={handleDiscardAndClose}
             className="min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full p-2 text-[#68716D] hover:text-[#182848] hover:bg-gray-100 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-            aria-label={pendingStatus ? 'Save status change and close modal' : 'Close modal'}
-            title={
-              pendingStatus
-                ? isRTL
-                  ? 'تبدیلی محفوظ کر کے بند کریں'
-                  : 'Save status change and close'
-                : isRTL
-                  ? 'بند کریں'
-                  : 'Close'
-            }
+            aria-label="Close modal"
           >
             <X className="w-5 h-5" />
           </button>
@@ -385,105 +403,38 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                   </span>
                   <span
                     className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
-                      profile.monthlyIncomeDisclosed
+                      effectiveIncomeDisclosed
                         ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                         : 'bg-amber-50 text-amber-800 border-amber-200'
                     }`}
                   >
-                    {profile.monthlyIncomeDisclosed
+                    {effectiveIncomeDisclosed
                       ? (isRTL ? 'ظاہر شدہ' : 'Disclosed')
                       : (isRTL ? 'رازداری کے تحت خفیہ' : 'Withheld (Private)')}
                   </span>
                   {showInternalNotes && onToggleIncomeDisclosure && (
                     <button
                       type="button"
-                      disabled={disclosureDraft.isSaving}
-                      onClick={() =>
+                      disabled={isSavingAny}
+                      onClick={() => {
+                        const nextVal = !effectiveIncomeDisclosed;
                         setDisclosureDraft(
-                          stageDisclosureChange(profile.monthlyIncomeDisclosed, !profile.monthlyIncomeDisclosed)
-                        )
-                      }
+                          stageDisclosureChange(profile.monthlyIncomeDisclosed, nextVal)
+                        );
+                      }}
                       className="px-2.5 py-1.5 min-h-[36px] rounded-lg bg-[#182848] text-[#F7F3EA] text-[10px] font-semibold hover:bg-[#283848] disabled:opacity-50 cursor-pointer transition-colors"
                     >
-                      {profile.monthlyIncomeDisclosed
+                      {effectiveIncomeDisclosed
                         ? (isRTL ? 'آمدنی خفیہ کریں' : 'Set Do Not Disclose')
                         : (isRTL ? 'آمدنی ظاہر کریں' : 'Set Disclose Salary')}
                     </button>
                   )}
                 </div>
 
-                {showInternalNotes && onToggleIncomeDisclosure && disclosureDraft.pendingValue !== null && (
-                  <div
-                    role="alertdialog"
-                    aria-modal="true"
-                    aria-label={isRTL ? 'آمدنی ظاہر کرنے کی تصدیق' : 'Confirm salary disclosure change'}
-                    className="mt-3 rounded-xl border-2 border-[#B69A62] bg-[#F7F3EA] p-3.5 space-y-2.5 shadow-sm"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="space-y-1 min-w-0">
-                        <p className="font-bold text-[#182848] text-xs">
-                          {isRTL
-                            ? 'ماہانہ آمدنی کی رازداری تبدیل کرنے کی تصدیق'
-                            : 'Confirm Salary Disclosure Change'}
-                        </p>
-                        <p className="text-[11px] text-[#252E2C] break-words">
-                          {isRTL ? 'موجودہ حیثیت: ' : 'Current: '}
-                          <strong>
-                            {profile.monthlyIncomeDisclosed
-                              ? (isRTL ? 'ظاہر شدہ' : 'Disclosed')
-                              : (isRTL ? 'خفیہ' : 'Withheld')}
-                          </strong>
-                          {' → '}
-                          {isRTL ? 'نئی حیثیت: ' : 'Proposed: '}
-                          <strong>
-                            {disclosureDraft.pendingValue
-                              ? (isRTL ? 'ظاہر شدہ' : 'Disclosed')
-                              : (isRTL ? 'خفیہ' : 'Withheld')}
-                          </strong>
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={disclosureDraft.isSaving}
-                        onClick={async () => {
-                          setDisclosureDraft((prev) => ({ ...prev, isSaving: true, error: null }));
-                          const result = await commitDisclosureChange(
-                            profile,
-                            { ...disclosureDraft, isSaving: false },
-                            onToggleIncomeDisclosure
-                          );
-                          setDisclosureDraft(result.nextState);
-                        }}
-                        aria-label={isRTL ? 'محفوظ کریں اور تصدیق کریں' : 'Save and confirm salary disclosure change'}
-                        title={isRTL ? 'محفوظ کریں (Save)' : 'Save & Confirm'}
-                        className="inline-flex items-center gap-1 min-h-[40px] px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50 shrink-0"
-                      >
-                        <X className="w-4 h-4" />
-                        <span>
-                          {disclosureDraft.isSaving
-                            ? (isRTL ? 'محفوظ ہو رہا ہے...' : 'Saving...')
-                            : (isRTL ? 'محفوظ کریں' : 'Save')}
-                        </span>
-                      </button>
-                    </div>
-
-                    {disclosureDraft.error && (
-                      <p className="text-[11px] text-rose-700 font-medium break-words">
-                        {disclosureDraft.error}
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        disabled={disclosureDraft.isSaving}
-                        onClick={() => setDisclosureDraft(cancelDisclosureChange())}
-                        className="min-h-[36px] px-3 py-1 rounded-lg border border-[#E7E2D8] bg-white text-[#252E2C] text-[11px] font-semibold hover:bg-gray-100 cursor-pointer disabled:opacity-50"
-                      >
-                        {t.btnCancel}
-                      </button>
-                    </div>
-                  </div>
+                {disclosureDraft.error && (
+                  <p role="alert" className="mt-1.5 text-[11px] font-medium text-rose-700">
+                    {disclosureDraft.error}
+                  </p>
                 )}
               </div>
             </div>
@@ -678,7 +629,7 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 <button
                   key={nextStatus}
                   type="button"
-                  disabled={isUpdatingStatus}
+                  disabled={isSavingAny}
                   onClick={() => handleStatusTransition(nextStatus)}
                   aria-pressed={isSelected}
                   className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${meta.className} ${
@@ -689,23 +640,28 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
                 </button>
               );
             })}
-            {pendingStatus && (
-              <span className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                {isRTL
-                  ? 'محفوظ کرنے کے لیے (X) دبائیں یا منسوخ کرنے کے لیے Cancel دبائیں'
-                  : 'Click X to save change, or Cancel to discard'}
-              </span>
-            )}
           </div>
 
-          <button
-            type="button"
-            disabled={isUpdatingStatus}
-            onClick={handleCancelClose}
-            className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#E7E2D8] text-xs font-semibold text-[#252E2C] hover:bg-gray-100 transition-colors cursor-pointer disabled:opacity-60"
-          >
-            {t.btnCancel}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={!hasPendingChanges || isSavingAny}
+              onClick={handleSaveChanges}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#182848] hover:bg-[#283848] text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              {isSavingAny
+                ? (isRTL ? 'محفوظ ہو رہا ہے...' : 'Saving...')
+                : (isRTL ? 'محفوظ کریں' : 'Save')}
+            </button>
+            <button
+              type="button"
+              disabled={isSavingAny}
+              onClick={handleDiscardAndClose}
+              className="min-h-[44px] px-5 py-2.5 rounded-xl border border-[#E7E2D8] text-xs font-semibold text-[#252E2C] hover:bg-gray-100 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              {t.btnCancel}
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -171,7 +171,7 @@ export const PERMITTED_STATUS_TRANSITIONS: Record<ProfileStatus, ProfileStatus[]
   approved: ['active', 'restricted'],
   active: ['introduction_authorized', 'inactive', 'restricted'],
   introduction_authorized: ['active', 'inactive'],
-  inactive: ['pending_review'],
+  inactive: ['active', 'restricted'],
   restricted: ['pending_review'],
 };
 
