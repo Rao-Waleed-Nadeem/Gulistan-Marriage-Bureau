@@ -728,7 +728,7 @@ export const FollowUpsView: React.FC<FollowUpsViewProps> = ({
                           className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-xs font-semibold cursor-pointer"
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
-                          <span>{isRTL ? 'دوبارہ کھولیں' : 'Reopen'}</span>
+                          <span>{isRTL ? 'کھولیں' : 'Open'}</span>
                         </button>
                       )}
                     </div>
