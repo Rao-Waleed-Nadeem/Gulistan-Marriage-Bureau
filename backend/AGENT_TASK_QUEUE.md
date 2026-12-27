@@ -1312,13 +1312,14 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Scope:** Partner UI to submit cross-match request (clearly marked as request, not approval).
 
 ### EMM-042 — Nadeem match-request review queue
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-040
 **Scope:** Audited staff review actions (more info, consent verification, proceed, defer, reject, duplicate close).
+**Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00045_external_match_request_review.sql` and `backend/tests/emm042_external_match_request_review.test.js`. Verified `npm --prefix backend run migrate:validate` (`45/45`) and all 13 EMM contract suites (`56/56` PASS). Note: `00045` is verified statically; not yet applied to staging or production.
 
 ### EMM-043 — Existing match-case integration
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-042
 **Scope:** Link `proceeding_to_evaluation` into existing `match_cases`/`match_decisions` workflow.
