@@ -1215,3 +1215,162 @@ The Product Owner has approved implementation of all existing recorded DECIDED/A
 - [x] Verification: `frontend lint` (`0` errors), `frontend test` (`213/213` PASS), `frontend build` (PASS), `verify:a11y` (PASS), `migrate:validate` (`30/30` PASS), `backend test` (`223/223` PASS).
 **Remaining Owner Actions:** Apply `00029`–`00030` to production when ready for release; verify live camera permission prompt & modal layout on physical Android Chrome after Vercel deployment.
 
+---
+
+# External Matchmaker Module (GMB-EMM)
+
+Roadmap source: `MODULES/Matchmaker Module/Gulistan-External-Matchmaker-Module/09-IMPLEMENTATION-ROADMAP-AND-TASKS.md`.
+Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public signup closed (`shouldCreateUser: false`).
+
+### EMM-000 — Re-verify repository baseline
+**Status:** DONE
+**Priority:** P0
+**Dependencies:** None
+**Scope:** Re-verify auth roles, `external_matchmakers`, `referral_attributions`, `search_profiles_paginated`, `match_cases`, `share_grants`, notifications, and task queue on live `main` (`b32ca5e`) and produce a `BR-01`–`BR-12` requirement-to-code gap matrix.
+**Completion record:** Completed on 2026-12-27. Verified all baseline findings on `main` (`b32ca5e`); confirmed 32 existing migrations contain no `external_matchmaker_users`, `external_matchmaker_applications`, `external_match_requests`, `partner_discovery`, or `notifications` tables. Confirmed unsafe defaults (`+92 300 0000000`, `status: 'active'`) remain in `MatchmakerRepositoryImpl.create`. No production code modified.
+
+### EMM-010 — Application data model and validation
+**Status:** DONE
+**Priority:** P0
+**Dependencies:** EMM-000
+**Scope:** Additive migration `00033_external_matchmaker_applications.sql` creating `public.external_matchmaker_applications`, append-only `public.external_matchmaker_application_events`, default-deny RLS (staff-only `SELECT`, no direct `anon`/`authenticated` writes), explicit `unverified`/`contact_verified`/`identity_verified` separation, duplicate phone/email flagging without merging, and validated `public.submit_external_matchmaker_application` RPC (not granted to `anon` pending rate-limiting policy). Does not open public signup or auto-provision accounts.
+**Completion record:** Completed on 2026-12-27. Created `backend/migrations/00033_external_matchmaker_applications.sql` and `backend/tests/emm010_partner_applications.test.js`. Verified `npm --prefix backend run migrate:validate` (`33/33` SQL files passed) and `npm --prefix backend test` (`230/230` PASS, `0` failed, `0` skipped). Note: `00033` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
+
+### EMM-011 — Nadeem application review workflow
+**Status:** READY
+**Priority:** P0
+**Dependencies:** EMM-010
+**Scope:** Staff-only application review queue and audited transition RPC (`under_review`, `more_information_required`, `approved_activation_pending`, `rejected`, `expired`).
+
+### EMM-012 — Secure invitation/account linking
+**Status:** BLOCKED
+**Priority:** P0
+**Dependencies:** EMM-010
+**Scope:** Separate external partner identity (`external_matchmaker_users`) and invitation/activation flow preserving staff `matchmaker` role. Pending owner confirmation on multi-user mapping (`10-DECISIONS-AND-OPEN-QUESTIONS.md` #5).
+
+### EMM-013 — Lifecycle and suspension enforcement
+**Status:** BLOCKED
+**Priority:** P0
+**Dependencies:** EMM-012
+**Scope:** Active/suspended/revoked checks at trusted backend boundaries.
+
+### EMM-020 — Partner profile submission API
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-012, EMM-013
+**Scope:** Own-profile creation with immutable partner provenance and server validation.
+
+### EMM-021 — Partner profile management
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-020
+**Scope:** Partner access to own permitted profiles only with audited edits.
+
+### EMM-022 — Nadeem review of partner profiles
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-020
+**Scope:** Pending/approved/rejected workflow controlling discovery eligibility.
+
+### EMM-030 — Consent purpose and privacy matrix
+**Status:** BLOCKED
+**Priority:** P0
+**Dependencies:** EMM-022
+**Scope:** Separate `partner_discovery` consent purpose and owner-approved discovery field allowlist (#3, #4).
+
+### EMM-031 — Safe discovery backend projection
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-030
+**Scope:** Dedicated allowlisted partner search RPC masking source partner identity.
+
+### EMM-032 — Partner discovery UI
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-031
+**Scope:** Android-first bilingual discovery UI with zero sensitive data caching.
+
+### EMM-040 — Pair eligibility constraints and service
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-031
+**Scope:** Enforce 1 own + 1 network profile, no same-owner pair, and canonical duplicate protection.
+
+### EMM-041 — Partner match request UI
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-040
+**Scope:** Partner UI to submit cross-match request (clearly marked as request, not approval).
+
+### EMM-042 — Nadeem match-request review queue
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-040
+**Scope:** Audited staff review actions (more info, consent verification, proceed, defer, reject, duplicate close).
+
+### EMM-043 — Existing match-case integration
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-042
+**Scope:** Link `proceeding_to_evaluation` into existing `match_cases`/`match_decisions` workflow.
+
+### EMM-050 — Notification persistence and RLS
+**Status:** READY
+**Priority:** P1
+**Dependencies:** EMM-000
+**Scope:** Durable recipient-scoped `notifications` table, idempotency keys, and safe event payloads.
+
+### EMM-051 — Nadeem and partner notification UI
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-050
+**Scope:** Unread/read inbox with pagination and authorized deep links.
+
+### EMM-052 — Event/outbox reliability
+**Status:** BLOCKED
+**Priority:** P2
+**Dependencies:** EMM-050
+**Scope:** Transactional event outbox and retry handling if required.
+
+### EMM-060 — Follow-up integration
+**Status:** BLOCKED
+**Priority:** P2
+**Dependencies:** EMM-042, EMM-050
+**Scope:** CRM reminders integrated with match requests.
+
+### EMM-061 — Partner metrics
+**Status:** BLOCKED
+**Priority:** P2
+**Dependencies:** EMM-042
+**Scope:** Own-partner metrics only.
+
+### EMM-062 — Agreement-linked financial attribution
+**Status:** BLOCKED
+**Priority:** P2
+**Dependencies:** EMM-012
+**Scope:** Agreement-specific milestone attribution (#11).
+
+### EMM-070 — Cross-role security test suite
+**Status:** BLOCKED
+**Priority:** P0
+**Dependencies:** EMM-043, EMM-050
+**Scope:** Full anon/customer/partner A/partner B/suspended/staff/admin negative tests.
+
+### EMM-071 — Android/Urdu/RTL acceptance
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-032, EMM-041, EMM-051
+**Scope:** Mobile, Urdu RTL, and accessibility acceptance.
+
+### EMM-072 — 100k active-profile query/performance validation
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-031
+**Scope:** Live PostgreSQL benchmark for partner discovery queries at 100k+ active profiles.
+
+### EMM-073 — Staging migration/recovery and operational review
+**Status:** BLOCKED
+**Priority:** P1
+**Dependencies:** EMM-070, EMM-072
+**Scope:** Staging migration, recovery, and operational readiness review.
+
