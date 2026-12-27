@@ -1293,10 +1293,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00043_partner_discovery_search_rpc.sql` and `backend/tests/emm031_partner_discovery_search.test.js`. Verified `npm --prefix backend run migrate:validate` (`43/43`) and EMM contract suites (`49/49` PASS). Note: `00043` is verified statically; not yet applied to staging or production.
 
 ### EMM-032 — Partner discovery UI
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-031
 **Scope:** Android-first bilingual discovery UI with zero sensitive data caching.
+**Completion record:** Completed on 2026-12-28. Created `frontend/src/lib/partnerDiscovery.ts`, `frontend/src/components/partner/PartnerDiscoveryView.tsx` (Android-first `44px` touch targets, bilingual Urdu/English RTL-aware, allowlisted fields only, zero photos/PII/caching), and `frontend/src/lib/partnerDiscovery.test.ts` (registered in `frontend/package.json`). Note: standalone component ready to mount once `00043` is applied to staging/production.
 
 ### EMM-040 — Pair eligibility constraints and service
 **Status:** DONE
