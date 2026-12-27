@@ -1258,19 +1258,20 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00038_external_matchmaker_lifecycle_enforcement.sql` and `backend/tests/emm013_lifecycle_enforcement.test.js`. Verified `npm --prefix backend run migrate:validate` (`38/38` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js backend/tests/emm012_account_linking.test.js backend/tests/emm013_lifecycle_enforcement.test.js backend/tests/emm050_notifications.test.js backend/tests/emm052_notification_outbox.test.js` (`32/32` PASS). Note: `00038` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-020 — Partner profile submission API
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-012, EMM-013
 **Scope:** Own-profile creation with immutable partner provenance and server validation.
+**Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00039_partner_profile_submission.sql` and `backend/tests/emm020_partner_profile_submission.test.js`. Verified `npm --prefix backend run migrate:validate` (`39/39` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js backend/tests/emm012_account_linking.test.js backend/tests/emm013_lifecycle_enforcement.test.js backend/tests/emm020_partner_profile_submission.test.js backend/tests/emm050_notifications.test.js backend/tests/emm052_notification_outbox.test.js` (`36/36` PASS). Note: `00039` is verified statically; not yet applied to staging or production.
 
 ### EMM-021 — Partner profile management
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-020
 **Scope:** Partner access to own permitted profiles only with audited edits.
 
 ### EMM-022 — Nadeem review of partner profiles
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-020
 **Scope:** Pending/approved/rejected workflow controlling discovery eligibility.
