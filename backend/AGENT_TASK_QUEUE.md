@@ -1265,10 +1265,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00039_partner_profile_submission.sql` and `backend/tests/emm020_partner_profile_submission.test.js`. Verified `npm --prefix backend run migrate:validate` (`39/39` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js backend/tests/emm012_account_linking.test.js backend/tests/emm013_lifecycle_enforcement.test.js backend/tests/emm020_partner_profile_submission.test.js backend/tests/emm050_notifications.test.js backend/tests/emm052_notification_outbox.test.js` (`36/36` PASS). Note: `00039` is verified statically; not yet applied to staging or production.
 
 ### EMM-021 — Partner profile management
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-020
 **Scope:** Partner access to own permitted profiles only with audited edits.
+**Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00040_partner_profile_management.sql` and `backend/tests/emm021_partner_profile_management.test.js`. Verified `npm --prefix backend run migrate:validate` (`40/40` SQL files passed) and EMM contract suites (`39/39` PASS). Note: `00040` is verified statically; not yet applied to staging or production.
 
 ### EMM-022 — Nadeem review of partner profiles
 **Status:** READY
