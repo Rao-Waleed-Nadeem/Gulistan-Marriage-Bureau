@@ -1355,10 +1355,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Scope:** CRM reminders integrated with match requests.
 
 ### EMM-061 — Partner metrics
-**Status:** BLOCKED
+**Status:** DONE
 **Priority:** P2
 **Dependencies:** EMM-042
 **Scope:** Own-partner metrics only.
+**Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00047_partner_metrics_rpc.sql` and `backend/tests/emm061_partner_metrics.test.js`. Verified `npm --prefix backend run migrate:validate` (`47/47`) and all 15 EMM contract suites (`61/61` PASS). Note: `00047` is verified statically; not yet applied to staging or production.
 
 ### EMM-062 — Agreement-linked financial attribution
 **Status:** BLOCKED
