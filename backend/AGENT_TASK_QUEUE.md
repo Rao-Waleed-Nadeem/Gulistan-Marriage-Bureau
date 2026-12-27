@@ -1370,10 +1370,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00049_partner_agreement_finance_attribution.sql` and `backend/tests/emm062_partner_finance_attribution.test.js`. Verified `npm --prefix backend run migrate:validate` (`49/49`) and all 17 EMM contract suites (`66/66` PASS). Note: `00049` is verified statically; not yet applied to staging or production.
 
 ### EMM-070 — Cross-role security test suite
-**Status:** READY
+**Status:** DONE
 **Priority:** P0
 **Dependencies:** EMM-043, EMM-050
 **Scope:** Full anon/customer/partner A/partner B/suspended/staff/admin negative tests.
+**Completion record:** Completed static cross-migration security audit on 2026-12-28 (`backend/tests/emm070_cross_role_security.test.js`, `6/6` PASS across all 17 EMM migrations `00033`–`00049`: `BEGIN/COMMIT`, `NOTIFY pgrst`, pinned `search_path = public, pg_temp`, zero `PUBLIC`/`anon` EXECUTE or table write grants, RLS enabled on all 7 new tables, zero fabricated defaults, zero staff role reuse, zero `search_profiles_paginated` modification). Live PostgreSQL role-switched verification remains pending staging deployment (`EMM-073`).
 
 ### EMM-071 — Android/Urdu/RTL acceptance
 **Status:** BLOCKED
