@@ -1279,13 +1279,14 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00041_partner_profile_review.sql` and `backend/tests/emm022_partner_profile_review.test.js`. Verified `npm --prefix backend run migrate:validate` (`41/41` SQL files passed) and EMM contract suites (`42/42` PASS). Note: `00041` is verified statically; not yet applied to staging or production.
 
 ### EMM-030 — Consent purpose and privacy matrix
-**Status:** READY
+**Status:** DONE
 **Priority:** P0
 **Dependencies:** EMM-022
 **Scope:** Separate `partner_discovery` consent purpose and owner-approved discovery field allowlist (`09-open-decisions.md` §9.7 #3, #4).
+**Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00042_partner_discovery_consent_and_matrix.sql` and `backend/tests/emm030_partner_discovery_consent.test.js`. Extended `chk_consent_type` with `partner_discovery`, added `has_active_partner_discovery_consent` and staff-only `record_partner_discovery_consent`, and fixed `submit_partner_profile` `candidate_consents` column alignment (`00001`/`00005`). Verified `npm --prefix backend run migrate:validate` (`42/42`) and EMM contract suites (`46/46` PASS). Note: `00042` is verified statically; not yet applied to staging or production.
 
 ### EMM-031 — Safe discovery backend projection
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-030
 **Scope:** Dedicated allowlisted partner search RPC masking source partner identity.
