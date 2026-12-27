@@ -1299,19 +1299,20 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Scope:** Android-first bilingual discovery UI with zero sensitive data caching.
 
 ### EMM-040 — Pair eligibility constraints and service
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-031
 **Scope:** Enforce 1 own + 1 network profile, no same-owner pair, and canonical duplicate protection.
+**Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00044_external_match_requests.sql` and `backend/tests/emm040_external_match_requests.test.js`. Verified `npm --prefix backend run migrate:validate` (`44/44`) and all 12 EMM contract suites (`53/53` PASS). Note: `00044` is verified statically; not yet applied to staging or production.
 
 ### EMM-041 — Partner match request UI
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-040
 **Scope:** Partner UI to submit cross-match request (clearly marked as request, not approval).
 
 ### EMM-042 — Nadeem match-request review queue
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-040
 **Scope:** Audited staff review actions (more info, consent verification, proceed, defer, reject, duplicate close).
