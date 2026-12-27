@@ -1323,10 +1323,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00035_notifications_inbox_and_rls.sql` and `backend/tests/emm050_notifications.test.js`. Verified `npm --prefix backend run migrate:validate` (`35/35` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js backend/tests/emm050_notifications.test.js` (`19/19` PASS). Note: `00035` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-051 — Nadeem and partner notification UI
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-050
 **Scope:** Unread/read inbox with pagination and authorized deep links.
+**Completion record:** Completed on 2026-12-27. Created `frontend/src/lib/notifications.ts`, `frontend/src/components/notifications/NotificationInbox.tsx` (Android-first `44px` touch targets, bilingual Urdu/English RTL-aware, unread filter, pagination, role-checked deep links, mark-read decoupled from business tasks), and `frontend/src/lib/notifications.test.ts`. Verified `tsc --noEmit` (`0` errors), `vite build` (`11.75s`), and `npm --prefix frontend test` (`213/213` prior + `6/6` new notifications tests). Note: standalone component ready to mount once `00035` is deployed to staging/production.
 
 ### EMM-052 — Event/outbox reliability
 **Status:** READY
