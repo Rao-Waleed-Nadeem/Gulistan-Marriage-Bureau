@@ -1237,10 +1237,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created `backend/migrations/00033_external_matchmaker_applications.sql` and `backend/tests/emm010_partner_applications.test.js`. Verified `npm --prefix backend run migrate:validate` (`33/33` SQL files passed) and `npm --prefix backend test` (`230/230` PASS, `0` failed, `0` skipped). Note: `00033` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-011 — Nadeem application review workflow
-**Status:** READY
+**Status:** DONE
 **Priority:** P0
 **Dependencies:** EMM-010
-**Scope:** Staff-only application review queue and audited transition RPC (`under_review`, `more_information_required`, `approved_activation_pending`, `rejected`, `expired`).
+**Scope:** Staff-only application review queue and audited transition RPC (`under_review`, `more_information_required`, `approved_activation_pending`, `rejected`, `expired`, `suspended`, `revoked`).
+**Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00034_external_matchmaker_application_review.sql` and `backend/tests/emm011_application_review.test.js`. Verified `npm --prefix backend run migrate:validate` (`34/34` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js` (`13/13` PASS). Note: `00034` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-012 — Secure invitation/account linking
 **Status:** BLOCKED
