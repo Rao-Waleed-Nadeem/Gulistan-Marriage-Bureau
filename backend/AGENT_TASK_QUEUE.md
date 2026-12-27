@@ -1319,10 +1319,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00045_external_match_request_review.sql` and `backend/tests/emm042_external_match_request_review.test.js`. Verified `npm --prefix backend run migrate:validate` (`45/45`) and all 13 EMM contract suites (`56/56` PASS). Note: `00045` is verified statically; not yet applied to staging or production.
 
 ### EMM-043 — Existing match-case integration
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-042
 **Scope:** Link `proceeding_to_evaluation` into existing `match_cases`/`match_decisions` workflow.
+**Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00046_link_match_request_to_match_case.sql` and `backend/tests/emm043_match_case_integration.test.js`. Verified `npm --prefix backend run migrate:validate` (`46/46`) and all 14 EMM contract suites (`59/59` PASS). Note: `00046` is verified statically; not yet applied to staging or production.
 
 ### EMM-050 — Notification persistence and RLS
 **Status:** DONE
