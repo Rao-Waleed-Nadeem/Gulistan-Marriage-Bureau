@@ -85,3 +85,17 @@ Per explicit owner directive ("choose yourself and read agent-prompt.md and foll
 The Product Owner approved implementation of all business/product decisions already recorded as DECIDED in this file and as Approved in `BIBLE/DECISION-REGISTER.md`. Antigravity must not ask the owner to reconfirm those decisions. The binding scope and limits are in `backend/docs/refactor/07-OWNER-APPROVAL-AND-EXECUTION-MANDATE-2026-12-06.md` (GMB-DEC-006).
 
 This approval does not silently close unresolved technical/provider matters. In particular, OPEN-015 remains OPEN: external AI processing of candidate PII stays disabled until provider, data categories, purpose, notice/consent, retention, region and deletion behavior are explicitly decided. MFA enforcement, exact public signup/auth provisioning behavior, legal wording, production account/credentials, domain, billing, real-data batch consent and final production go-live require their documented technical or human steps. Antigravity must implement already-approved behavior and identify exact blockers without reopening settled business decisions.
+
+## 9.7 External Matchmaker Module (GMB-EMM) Owner Decisions — 2026-12-27
+
+Per explicit owner approval ("approved with recommended defaults"), the following decisions from `MODULES/Matchmaker Module/Gulistan-External-Matchmaker-Module/10-DECISIONS-AND-OPEN-QUESTIONS.md` §C are **DECIDED**:
+
+1. **Partner Users (#5 — `EMM-012`):** Strict **1:1** mapping — one authenticated login maps to at most one `external_matchmakers` record, and each partner record has at most one login (`UNIQUE` on both `auth_user_id` and `external_matchmaker_id`). Does not reuse staff `matchmaker` role.
+2. **Public Application Intake (#6 — `EMM-010`):** Keep `submit_external_matchmaker_application` **authenticated-only** until a public rate-limited intake mechanism is approved and deployed.
+3. **Network Scope (#1 — `EMM-030`):** Partner discovery includes all active, Nadeem-approved profiles with explicit `partner_discovery` consent — including profiles submitted by other active partners — with source partner identity masked under the neutral label `Gulistan Network Profile`.
+4. **Discovery Fields & Photos (#3, #4 — `EMM-030`):** Small explicit allowlist only (bureau reference code, age, gender, city, education, occupation, neutral source label). **No photographs**, phone numbers, exact addresses, income, family details, internal notes, or source partner identity in partner discovery.
+5. **Lifecycle Rules (#7, #8, #9 — `EMM-021`, `EMM-040`):**
+   - Edits to matching/disclosure fields on an approved partner profile return it to `pending_review`.
+   - Re-requesting a rejected or closed pair is **disallowed** by default (staff override only).
+   - Partners may withdraw their own match request only while `submitted` or `under_review`.
+6. **Finance Milestone (#11 — `EMM-062`):** Commission eligibility is strictly agreement-specific and triggered only by an explicitly agreed milestone — never automatically on profile submission or match-request submission.

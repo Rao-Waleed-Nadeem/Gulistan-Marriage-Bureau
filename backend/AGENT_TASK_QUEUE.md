@@ -1244,13 +1244,14 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00034_external_matchmaker_application_review.sql` and `backend/tests/emm011_application_review.test.js`. Verified `npm --prefix backend run migrate:validate` (`34/34` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js` (`13/13` PASS). Note: `00034` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-012 — Secure invitation/account linking
-**Status:** BLOCKED
+**Status:** DONE
 **Priority:** P0
 **Dependencies:** EMM-010
-**Scope:** Separate external partner identity (`external_matchmaker_users`) and invitation/activation flow preserving staff `matchmaker` role. Pending owner confirmation on multi-user mapping (`10-DECISIONS-AND-OPEN-QUESTIONS.md` #5).
+**Scope:** Separate external partner identity (`external_matchmaker_users`) and invitation/activation flow preserving staff `matchmaker` role. Strict 1:1 mapping per owner decision `9.7 #1`.
+**Completion record:** Completed on 2026-12-27. Recorded owner-approved GMB-EMM decisions in `backend/docs/09-open-decisions.md` §9.7. Created additive migration `backend/migrations/00037_external_matchmaker_users_and_activation.sql` and `backend/tests/emm012_account_linking.test.js`. Verified `npm --prefix backend run migrate:validate` (`37/37` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js backend/tests/emm012_account_linking.test.js backend/tests/emm050_notifications.test.js backend/tests/emm052_notification_outbox.test.js` (`29/29` PASS). Note: `00037` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-013 — Lifecycle and suspension enforcement
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P0
 **Dependencies:** EMM-012
 **Scope:** Active/suspended/revoked checks at trusted backend boundaries.
