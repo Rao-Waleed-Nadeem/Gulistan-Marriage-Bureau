@@ -1363,13 +1363,14 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00047_partner_metrics_rpc.sql` and `backend/tests/emm061_partner_metrics.test.js`. Verified `npm --prefix backend run migrate:validate` (`47/47`) and all 15 EMM contract suites (`61/61` PASS). Note: `00047` is verified statically; not yet applied to staging or production.
 
 ### EMM-062 — Agreement-linked financial attribution
-**Status:** BLOCKED
+**Status:** DONE
 **Priority:** P2
 **Dependencies:** EMM-012
-**Scope:** Agreement-specific milestone attribution (#11).
+**Scope:** Support varied agreements; no invented universal commission model; owner approval of milestone logic (`09-open-decisions.md` §9.7 #6).
+**Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00049_partner_agreement_finance_attribution.sql` and `backend/tests/emm062_partner_finance_attribution.test.js`. Verified `npm --prefix backend run migrate:validate` (`49/49`) and all 17 EMM contract suites (`66/66` PASS). Note: `00049` is verified statically; not yet applied to staging or production.
 
 ### EMM-070 — Cross-role security test suite
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P0
 **Dependencies:** EMM-043, EMM-050
 **Scope:** Full anon/customer/partner A/partner B/suspended/staff/admin negative tests.
