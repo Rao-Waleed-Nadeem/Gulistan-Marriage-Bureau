@@ -1316,19 +1316,20 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Scope:** Link `proceeding_to_evaluation` into existing `match_cases`/`match_decisions` workflow.
 
 ### EMM-050 — Notification persistence and RLS
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-000
 **Scope:** Durable recipient-scoped `notifications` table, idempotency keys, and safe event payloads.
+**Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00035_notifications_inbox_and_rls.sql` and `backend/tests/emm050_notifications.test.js`. Verified `npm --prefix backend run migrate:validate` (`35/35` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js backend/tests/emm050_notifications.test.js` (`19/19` PASS). Note: `00035` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-051 — Nadeem and partner notification UI
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-050
 **Scope:** Unread/read inbox with pagination and authorized deep links.
 
 ### EMM-052 — Event/outbox reliability
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P2
 **Dependencies:** EMM-050
 **Scope:** Transactional event outbox and retry handling if required.
