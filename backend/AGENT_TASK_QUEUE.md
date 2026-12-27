@@ -1307,10 +1307,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00044_external_match_requests.sql` and `backend/tests/emm040_external_match_requests.test.js`. Verified `npm --prefix backend run migrate:validate` (`44/44`) and all 12 EMM contract suites (`53/53` PASS). Note: `00044` is verified statically; not yet applied to staging or production.
 
 ### EMM-041 — Partner match request UI
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-040
 **Scope:** Partner UI to submit cross-match request (clearly marked as request, not approval).
+**Completion record:** Completed on 2026-12-28. Created `frontend/src/lib/partnerMatchRequests.ts`, `frontend/src/components/partner/PartnerMatchRequestForm.tsx` (Android-first `44px` touch targets, bilingual Urdu/English RTL-aware, explicitly states submission is NOT match approval), and `frontend/src/lib/partnerMatchRequests.test.ts` (registered in `frontend/package.json`). Verified `tsc --noEmit` (`0` errors), `partnerMatchRequests.test.ts` (`3/3` PASS), and `vite build` (`1.60s`). Note: standalone component ready to mount once `00044` is applied to staging/production.
 
 ### EMM-042 — Nadeem match-request review queue
 **Status:** DONE
