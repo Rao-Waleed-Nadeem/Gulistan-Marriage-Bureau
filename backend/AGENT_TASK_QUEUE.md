@@ -1286,19 +1286,20 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00042_partner_discovery_consent_and_matrix.sql` and `backend/tests/emm030_partner_discovery_consent.test.js`. Extended `chk_consent_type` with `partner_discovery`, added `has_active_partner_discovery_consent` and staff-only `record_partner_discovery_consent`, and fixed `submit_partner_profile` `candidate_consents` column alignment (`00001`/`00005`). Verified `npm --prefix backend run migrate:validate` (`42/42`) and EMM contract suites (`46/46` PASS). Note: `00042` is verified statically; not yet applied to staging or production.
 
 ### EMM-031 — Safe discovery backend projection
-**Status:** READY
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-030
 **Scope:** Dedicated allowlisted partner search RPC masking source partner identity.
+**Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00043_partner_discovery_search_rpc.sql` and `backend/tests/emm031_partner_discovery_search.test.js`. Verified `npm --prefix backend run migrate:validate` (`43/43`) and EMM contract suites (`49/49` PASS). Note: `00043` is verified statically; not yet applied to staging or production.
 
 ### EMM-032 — Partner discovery UI
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-031
 **Scope:** Android-first bilingual discovery UI with zero sensitive data caching.
 
 ### EMM-040 — Pair eligibility constraints and service
-**Status:** BLOCKED
+**Status:** READY
 **Priority:** P1
 **Dependencies:** EMM-031
 **Scope:** Enforce 1 own + 1 network profile, no same-owner pair, and canonical duplicate protection.
