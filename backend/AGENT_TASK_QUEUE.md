@@ -1349,10 +1349,11 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Completion record:** Completed on 2026-12-27. Created additive migration `backend/migrations/00036_notification_outbox_and_delivery.sql` and `backend/tests/emm052_notification_outbox.test.js`. Verified `npm --prefix backend run migrate:validate` (`36/36` SQL files passed) and `node --test backend/tests/emm010_partner_applications.test.js backend/tests/emm011_application_review.test.js backend/tests/emm050_notifications.test.js backend/tests/emm052_notification_outbox.test.js` (`23/23` PASS). Note: `00036` is verified in source control and contract tests; it has **not** yet been applied to staging or production databases.
 
 ### EMM-060 — Follow-up integration
-**Status:** BLOCKED
+**Status:** DONE
 **Priority:** P2
 **Dependencies:** EMM-042, EMM-050
 **Scope:** CRM reminders integrated with match requests.
+**Completion record:** Completed on 2026-12-28. Created additive migration `backend/migrations/00048_match_request_followup_link.sql` and `backend/tests/emm060_followup_integration.test.js`. Verified `npm --prefix backend run migrate:validate` (`48/48`) and all 16 EMM contract suites (`63/63` PASS). Note: `00048` is verified statically; not yet applied to staging or production.
 
 ### EMM-061 — Partner metrics
 **Status:** DONE
