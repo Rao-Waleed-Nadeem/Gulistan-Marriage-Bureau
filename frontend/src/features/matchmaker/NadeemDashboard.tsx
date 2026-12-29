@@ -16,6 +16,10 @@ import { translations } from '../../i18n/translations';
 import { ProfileCard } from '../../components/ui/ProfileCard';
 import { ProfileDetailModal } from '../../components/ui/ProfileDetailModal';
 import { ControlledSharingModal } from '../../components/matching/ControlledSharingModal';
+import { NotificationInbox } from '../../components/notifications/NotificationInbox';
+import { PartnerDiscoveryView } from '../../components/partner/PartnerDiscoveryView';
+import { PartnerMatchRequestForm } from '../../components/partner/PartnerMatchRequestForm';
+import { PartnerDiscoveryProfile } from '../../lib/partnerDiscovery';
 import { getCurrentSession } from '../../lib/auth';
 import { matchRepository, profileRepository } from '../../lib/repositories';
 import { useDialogHistory } from '../../hooks/useDialogHistory';
@@ -42,7 +46,9 @@ import {
   SlidersHorizontal,
   Home,
   Briefcase,
-  ArrowLeft
+  ArrowLeft,
+  Bell,
+  ShieldCheck
 } from 'lucide-react';
 
 interface NadeemDashboardProps {
@@ -100,7 +106,13 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   const activeTab = activeTabProp || internalTab;
 
+  // Embedded GMB-EMM panels (Notifications Inbox + Partner Network Discovery & Match Request)
+  const [emmPanel, setEmmPanel] = useState<'none' | 'notifications' | 'partners'>('none');
+  const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
+
   const setActiveTab = (tab: 'overview' | 'profiles' | 'search' | 'followups' | 'finances') => {
+    setEmmPanel('none');
+    setSelectedNetworkProfile(null);
     setInternalTab(tab);
     if (onTabChange) {
       onTabChange(tab);
@@ -528,7 +540,141 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 {isRTL ? 'کمیشن و بیلنس کھاتہ' : 'Matchmaker ledger'}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNetworkProfile(null);
+                setEmmPanel((prev) => (prev === 'notifications' ? 'none' : 'notifications'));
+              }}
+              className={`flex flex-col items-start p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all text-start group cursor-pointer ${
+                emmPanel === 'notifications'
+                  ? 'bg-[#182848] border-[#182848] text-white'
+                  : 'bg-white/70 hover:bg-white border-[#E7E2D8] hover:border-[#182848] text-[#252E2C]'
+              }`}
+            >
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl border mb-3 group-hover:scale-105 transition-transform ${
+                  emmPanel === 'notifications'
+                    ? 'bg-white/15 text-white border-white/25'
+                    : 'bg-indigo-50 text-indigo-900 border-indigo-200'
+                }`}
+              >
+                <Bell className="w-5 h-5" />
+              </div>
+              <span
+                className={`font-bold text-sm sm:text-base leading-snug ${
+                  emmPanel === 'notifications' ? 'text-white' : 'text-[#182848]'
+                }`}
+              >
+                {isRTL ? 'اطلاعات مرکز' : 'Notifications'}
+              </span>
+              <span
+                className={`text-[11px] mt-1 ${
+                  emmPanel === 'notifications' ? 'text-white/80' : 'text-[#68716D]'
+                }`}
+              >
+                {isRTL ? 'انباکس اور اپ ڈیٹس' : 'Inbox & live alerts'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNetworkProfile(null);
+                setEmmPanel((prev) => (prev === 'partners' ? 'none' : 'partners'));
+              }}
+              className={`flex flex-col items-start p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all text-start group cursor-pointer ${
+                emmPanel === 'partners'
+                  ? 'bg-[#182848] border-[#182848] text-white'
+                  : 'bg-white/70 hover:bg-white border-[#E7E2D8] hover:border-[#182848] text-[#252E2C]'
+              }`}
+            >
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl border mb-3 group-hover:scale-105 transition-transform ${
+                  emmPanel === 'partners'
+                    ? 'bg-white/15 text-white border-white/25'
+                    : 'bg-teal-50 text-teal-900 border-teal-200'
+                }`}
+              >
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <span
+                className={`font-bold text-sm sm:text-base leading-snug ${
+                  emmPanel === 'partners' ? 'text-white' : 'text-[#182848]'
+                }`}
+              >
+                {isRTL ? 'پارٹنر نیٹ ورک' : 'Partner Network'}
+              </span>
+              <span
+                className={`text-[11px] mt-1 ${
+                  emmPanel === 'partners' ? 'text-white/80' : 'text-[#68716D]'
+                }`}
+              >
+                {isRTL ? 'محفوظ تلاش و درخواست' : 'Discovery & cross-match'}
+              </span>
+            </button>
           </div>
+
+          {emmPanel === 'notifications' && (
+            <div className="space-y-3 animate-fadeIn">
+              <button
+                type="button"
+                onClick={() => setEmmPanel('none')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
+              </button>
+              <NotificationInbox
+                session={getCurrentSession()}
+                language={language}
+                onNavigate={(target) => {
+                  setEmmPanel('none');
+                  if (target.section === 'follow_ups') setActiveTab('followups');
+                  else if (target.section === 'profiles') setActiveTab('profiles');
+                }}
+              />
+            </div>
+          )}
+
+          {emmPanel === 'partners' && (
+            <div className="space-y-4 animate-fadeIn">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedNetworkProfile(null);
+                  setEmmPanel('none');
+                }}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
+              </button>
+              {selectedNetworkProfile ? (
+                <PartnerMatchRequestForm
+                  session={getCurrentSession()}
+                  language={language}
+                  ownProfiles={profiles
+                    .filter((p) => p.status === 'active')
+                    .map((p) => ({
+                      id: p.databaseId || p.id,
+                      referenceCode: p.referenceCode || p.id,
+                      label: `${p.currentCity || ''} · ${p.age} ${isRTL ? 'سال' : 'yrs'}`,
+                    }))}
+                  selectedNetworkProfile={selectedNetworkProfile}
+                  onCancel={() => setSelectedNetworkProfile(null)}
+                  onSubmitted={() => setSelectedNetworkProfile(null)}
+                />
+              ) : (
+                <PartnerDiscoveryView
+                  session={getCurrentSession()}
+                  language={language}
+                  onRequestMatch={(netProfile) => setSelectedNetworkProfile(netProfile)}
+                />
+              )}
+            </div>
+          )}
 
           {/* OVERVIEW CONTENT: Pending Review Queue, Follow-ups Alert & Active Profiles Spotlight */}
           <div className="space-y-8 animate-fadeIn">
