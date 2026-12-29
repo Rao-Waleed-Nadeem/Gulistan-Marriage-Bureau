@@ -158,13 +158,42 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     }
 
     const row = data as {
+      id?: string;
       reference_code?: string;
       status?: string;
       submitted_at?: string;
     };
 
+    const referenceCode = String(row.reference_code || '');
+
+    // Notify all Bureau Staff (matchmaker / admin) in persistent Notification Inbox (zero PII)
+    if (row.id && referenceCode) {
+      const { data: staffRoles } = await supabase
+        .from('user_roles')
+        .select('user_id')
+        .in('role', ['matchmaker', 'admin']);
+
+      const uniqueStaffIds = Array.from(
+        new Set((staffRoles || []).map((r: { user_id: string }) => r.user_id).filter(Boolean))
+      );
+
+      await Promise.allSettled(
+        uniqueStaffIds.map((staffUserId) =>
+          supabase.rpc('create_notification', {
+            p_recipient_user_id: staffUserId,
+            p_event_type: 'new_external_matchmaker_application',
+            p_safe_title: 'New partner application',
+            p_safe_body: `Partner application ${referenceCode} requires review.`,
+            p_idempotency_key: `emm-app-${row.id}-${staffUserId}`,
+            p_resource_type: 'emm_application',
+            p_resource_id: referenceCode,
+          })
+        )
+      );
+    }
+
     res.status(201).json({
-      referenceCode: String(row.reference_code || ''),
+      referenceCode,
       status: String(row.status || 'submitted'),
       submittedAt: String(row.submitted_at || new Date().toISOString()),
     });
