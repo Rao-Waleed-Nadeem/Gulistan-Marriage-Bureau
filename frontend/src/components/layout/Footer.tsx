@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Language, Role } from '../../types';
 import { translations } from '../../i18n/translations';
 import { Shield, Lock, MapPin, Phone, Mail, Heart } from 'lucide-react';
+import { PartnerApplicationModal } from '../partner/PartnerApplicationModal';
 
 interface FooterProps {
   language: Language;
@@ -11,6 +12,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ language, onNavigate, onSelectRole }) => {
   const t = translations[language];
+  const [isPartnerModalOpen, setIsPartnerModalOpen] = useState(false);
 
   return (
     <footer className="border-t border-[#B69A62]/35 bg-gradient-to-b from-[#182848]/85 via-[#283848]/90 to-[#121e36]/95 backdrop-blur-xl text-[#F7F3EA] pt-16 pb-12">
@@ -93,7 +95,24 @@ export const Footer: React.FC<FooterProps> = ({ language, onNavigate, onSelectRo
                   <span className="text-[10px] bg-[#B69A62]/20 text-[#B69A62] px-1.5 py-0.5 rounded">Oversight</span>
                 </button>
               </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => setIsPartnerModalOpen(true)}
+                  className="hover:text-[#F7F3EA] transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>{language === 'ur' ? 'پارٹنر میچ میکر بنیں' : 'Apply as Partner'}</span>
+                  <span className="text-[10px] bg-emerald-500/20 text-emerald-200 px-1.5 py-0.5 rounded">
+                    {language === 'ur' ? 'درخواست' : 'Apply'}
+                  </span>
+                </button>
+              </li>
             </ul>
+            <PartnerApplicationModal
+              isOpen={isPartnerModalOpen}
+              language={language}
+              onClose={() => setIsPartnerModalOpen(false)}
+            />
           </div>
 
           {/* Contact & Hours Placeholder (no fake numbers, official placeholders as requested in 6.7) */}
