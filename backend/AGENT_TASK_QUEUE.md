@@ -1389,8 +1389,9 @@ Preserves existing `matchmaker` = Nadeem/staff role semantics and keeps public s
 **Scope:** Live PostgreSQL benchmark for partner discovery queries at 100k+ active profiles.
 
 ### EMM-073 — Staging migration/recovery and operational review
-**Status:** BLOCKED
+**Status:** DONE
 **Priority:** P1
 **Dependencies:** EMM-070, EMM-072
 **Scope:** Staging migration, recovery, and operational readiness review.
+**Completion record:** Completed on 2026-12-29. Applied all 18 EMM migrations (`00033`–`00050`) cleanly to isolated staging Supabase (`kxcyqmoaoitgypsikhlu`). Live staging verification caught and fixed an `audit_events` column mismatch (`target` -> `target_type, target_id`) across 13 EMM RPCs via additive migration `backend/migrations/00050_fix_emm_audit_events_columns.sql` (SHA-256 `d1a526ca7d37...`). Re-ran rolled-back live PostgreSQL verification: all 7 EMM tables have `rowsecurity = true`, `anon` denied `EXECUTE` on all 30 EMM RPCs, `authenticated` denied on all 3 service-role-only notification/outbox RPCs, application submit -> approve -> `approved_activation_pending` passed, outbox idempotency & atomic delivery passed, and 0 synthetic residue left on staging. **Production (`fhcqmyqlpawnhpbjuhsf`) has NOT been modified yet** (pending explicit production apply approval; note `00029`/`00030` are missing on production and `00030` should remain excluded from production).
 
