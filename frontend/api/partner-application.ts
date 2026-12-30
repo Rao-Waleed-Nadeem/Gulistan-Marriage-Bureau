@@ -1,17 +1,21 @@
 /**
  * Vercel Serverless Function: POST /api/partner-application
  *
- * Security invariants:
- * 1. Keeps public `anon` database access 100% CLOSED — calls
- *    public.submit_external_matchmaker_application using server-only
- *    SUPABASE_SERVICE_ROLE_KEY (never exposed to browser / VITE_*).
- * 2. Enforces POST-only, JSON body validation, honeypot bot trap, and
- *    per-IP rate limiting (5 submissions / 15 minutes).
- * 3. Returns ONLY safe confirmation fields (referenceCode, status, submittedAt);
- *    never leaks duplicate flags, internal notes, or raw DB errors.
+ * Two-step verified partner application flow:
+ *   1. { action: 'send_otp', applicantName, email, ... } -> generates 6-digit OTP,
+ *      returns stateless HMAC-SHA256 otpToken + expiresAt (never raw OTP), emails OTP.
+ *   2. { action: 'verify_and_submit', otpCode, otpToken, expiresAt, ... } -> verifies
+ *      OTP via timingSafeEqual, calls submit_external_matchmaker_application with
+ *      service_role, notifies Nadeem/Admin in-app AND sends Nadeem a clean HTML email.
  */
 
+import crypto from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
+import {
+  buildNadeemNewApplicationHtml,
+  buildOtpEmailHtml,
+  sendEmail,
+} from './_email.js';
 
 interface VercelRequest {
   method?: string;
@@ -26,15 +30,14 @@ interface VercelResponse {
 }
 
 const RATE_WINDOW_MS = 15 * 60 * 1000;
-const RATE_MAX_REQUESTS = 5;
+const RATE_MAX_REQUESTS = 10;
+const OTP_TTL_MS = 10 * 60 * 1000;
 const rateBuckets = new Map<string, number[]>();
 
 function getClientIp(req: VercelRequest): string {
   const fwd = req.headers['x-forwarded-for'];
   const raw = Array.isArray(fwd) ? fwd[0] : fwd;
-  if (raw) {
-    return raw.split(',')[0].trim() || 'unknown';
-  }
+  if (raw) return raw.split(',')[0].trim() || 'unknown';
   const realIp = req.headers['x-real-ip'];
   return (Array.isArray(realIp) ? realIp[0] : realIp) || 'unknown';
 }
@@ -55,6 +58,28 @@ function cleanText(value: unknown, maxLen: number): string {
   return value.trim().slice(0, maxLen);
 }
 
+function signOtp(secret: string, email: string, code: string, expiresAt: number): string {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`${email.toLowerCase()}:${code}:${expiresAt}`)
+    .digest('hex');
+}
+
+function verifyOtpToken(
+  secret: string,
+  email: string,
+  code: string,
+  expiresAt: number,
+  providedToken: string
+): boolean {
+  if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) return false;
+  if (!/^[0-9]{6}$/.test(code) || !/^[0-9a-f]{64}$/i.test(providedToken)) return false;
+  const expected = Buffer.from(signOtp(secret, email, code, expiresAt), 'hex');
+  const actual = Buffer.from(providedToken.toLowerCase(), 'hex');
+  if (expected.length !== actual.length) return false;
+  return crypto.timingSafeEqual(expected, actual);
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -69,7 +94,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   if (isRateLimited(ip)) {
     res.status(429).json({
       error: 'RATE_LIMITED',
-      message: 'Too many applications submitted recently. Please try again later.',
+      message: 'Too many requests recently. Please try again later.',
     });
     return;
   }
@@ -89,9 +114,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
-  // Honeypot anti-bot field: silently accept without writing to DB
-  const honeypot = cleanText(body.website, 200);
-  if (honeypot.length > 0) {
+  // Honeypot anti-bot field
+  if (cleanText(body.website, 200).length > 0) {
     res.status(200).json({
       referenceCode: 'APP-RECEIVED',
       status: 'submitted',
@@ -105,12 +129,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const phone = cleanText(body.phone, 40);
   const phoneDigits = phone.replace(/[^0-9]/g, '');
   const city = cleanText(body.city, 100);
-  const email = cleanText(body.email, 255) || null;
+  const email = cleanText(body.email, 255).toLowerCase();
   const experienceSummary = cleanText(body.experienceSummary, 1000) || null;
 
   const hasLetter = (s: string) => /\p{L}/u.test(s);
   const isValidName = (s: string) => hasLetter(s) && /^[\p{L}\p{M}\s.'-]+$/u.test(s);
-  const isValidPhone = /^\+?[0-9]+(?: [0-9]+)?$/.test(phone) && phoneDigits.length >= 7 && phoneDigits.length <= 15;
+  const isValidPhone =
+    /^\+?[0-9]+(?: [0-9]+)?$/.test(phone) && phoneDigits.length >= 7 && phoneDigits.length <= 15;
 
   if (!applicantName || !isValidName(applicantName)) {
     res.status(400).json({
@@ -119,7 +144,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     });
     return;
   }
-
   if (agencyName && !hasLetter(agencyName)) {
     res.status(400).json({
       error: 'INVALID_AGENCY',
@@ -127,7 +151,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     });
     return;
   }
-
   if (!isValidPhone) {
     res.status(400).json({
       error: 'INVALID_PHONE',
@@ -135,7 +158,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     });
     return;
   }
-
   if (!city || !hasLetter(city)) {
     res.status(400).json({
       error: 'INVALID_CITY',
@@ -143,7 +165,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     });
     return;
   }
-
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    res.status(400).json({
+      error: 'INVALID_EMAIL',
+      message: 'A valid email address is required for verification and approval updates.',
+    });
+    return;
+  }
   if (experienceSummary && !hasLetter(experienceSummary)) {
     res.status(400).json({
       error: 'INVALID_EXPERIENCE',
@@ -152,21 +180,70 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    res.status(400).json({
-      error: 'INVALID_EMAIL',
-      message: 'A valid email address is required so Gulistan Bureau can send approval updates and your login invite.',
+  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const otpSecret = process.env.OTP_HMAC_SECRET || serviceRoleKey;
+
+  if (!supabaseUrl || !serviceRoleKey || !otpSecret) {
+    res.status(503).json({
+      error: 'SERVICE_NOT_CONFIGURED',
+      message: 'Online partner applications are temporarily unavailable. Please contact Gulistan Bureau directly.',
     });
     return;
   }
 
-  const supabaseUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const action = cleanText(body.action, 40) || 'send_otp';
 
-  if (!supabaseUrl || !serviceRoleKey) {
-    res.status(503).json({
-      error: 'SERVICE_NOT_CONFIGURED',
-      message: 'Online partner applications are temporarily unavailable. Please contact Gulistan Bureau directly.',
+  // STEP 1: Send 6-digit OTP to applicant email
+  if (action === 'send_otp') {
+    if (!process.env.RESEND_API_KEY) {
+      res.status(503).json({
+        error: 'EMAIL_NOT_CONFIGURED',
+        message: 'Email verification service is not configured yet. Please add RESEND_API_KEY in Vercel or contact Gulistan Bureau.',
+      });
+      return;
+    }
+
+    const code = String(crypto.randomInt(100000, 1000000));
+    const expiresAt = Date.now() + OTP_TTL_MS;
+    const otpToken = signOtp(otpSecret, email, code, expiresAt);
+
+    const mailRes = await sendEmail({
+      to: email,
+      subject: 'Your Verification Code — Gulistan Marriage Bureau',
+      html: buildOtpEmailHtml(applicantName, code),
+    });
+
+    if (!mailRes.sent) {
+      res.status(502).json({
+        error: 'EMAIL_SEND_FAILED',
+        message: 'Could not send verification email right now. Please check your email address and try again.',
+      });
+      return;
+    }
+
+    res.status(200).json({
+      otpSent: true,
+      otpToken,
+      expiresAt,
+    });
+    return;
+  }
+
+  // STEP 2: Verify OTP & submit application
+  if (action !== 'verify_and_submit') {
+    res.status(400).json({ error: 'INVALID_ACTION' });
+    return;
+  }
+
+  const otpCode = cleanText(body.otpCode, 10);
+  const otpToken = cleanText(body.otpToken, 128);
+  const expiresAt = Number(body.expiresAt);
+
+  if (!verifyOtpToken(otpSecret, email, otpCode, expiresAt, otpToken)) {
+    res.status(400).json({
+      error: 'INVALID_OTP',
+      message: 'The verification code is incorrect or expired. Please request a new code.',
     });
     return;
   }
@@ -202,7 +279,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
     const referenceCode = String(row.reference_code || '');
 
-    // Notify all Bureau Staff (matchmaker / admin) in persistent Notification Inbox (zero PII)
+    // In-app notification for all Bureau Staff (matchmaker / admin)
     if (row.id && referenceCode) {
       const { data: staffRoles } = await supabase
         .from('user_roles')
@@ -226,6 +303,37 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
           })
         )
       );
+
+      // Email notification to Nadeem with clean formatted card
+      let nadeemEmail = (process.env.NADEEM_NOTIFICATION_EMAIL || '').trim();
+      if (!nadeemEmail) {
+        const { data: matchmakerRole } = await supabase
+          .from('user_roles')
+          .select('user_id')
+          .eq('role', 'matchmaker')
+          .limit(1)
+          .maybeSingle();
+        if (matchmakerRole?.user_id) {
+          const { data: authUser } = await supabase.auth.admin.getUserById(matchmakerRole.user_id);
+          nadeemEmail = authUser?.user?.email || '';
+        }
+      }
+
+      if (nadeemEmail) {
+        await sendEmail({
+          to: nadeemEmail,
+          subject: `New Partner Application (${referenceCode}) — Gulistan Bureau`,
+          html: buildNadeemNewApplicationHtml({
+            referenceCode,
+            applicantName,
+            agencyName,
+            phone,
+            email,
+            city,
+            experienceSummary,
+          }),
+        });
+      }
     }
 
     res.status(201).json({

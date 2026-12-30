@@ -10,6 +10,16 @@ import {
   NotificationRouteTarget,
   resolveNotificationRoute,
 } from '../../lib/notifications';
+import { getClientConfig } from '../../lib/config';
+import { getSupabaseClient } from '../../lib/supabaseClient';
+
+const FINAL_APPLICATION_STATUSES = new Set([
+  'approved_activation_pending',
+  'active',
+  'rejected',
+  'revoked',
+  'expired',
+]);
 
 interface NotificationInboxProps {
   session: AuthSession | null;
@@ -34,6 +44,7 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
   const [loading, setLoading] = useState(false);
   const [markingId, setMarkingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [appStatusByRef, setAppStatusByRef] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
@@ -57,6 +68,27 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
       setTotalCount(page.totalCount);
       setUnreadCount(page.unreadCount);
       setHasMore(page.hasMore);
+
+      // For staff users, load linked application statuses so pending delete buttons stay disabled with tip
+      const isStaff = session.user?.role === 'nadeem' || session.user?.role === 'admin';
+      const hasAppNotif = page.items.some((n) => n.resourceType === 'emm_application' && n.resourceId);
+      if (isStaff && hasAppNotif && getClientConfig().mode === 'backend') {
+        const client = getSupabaseClient();
+        if (client) {
+          const { data } = await client.rpc('list_external_matchmaker_applications', {
+            p_status: null,
+            p_duplicate_only: false,
+            p_limit: 100,
+            p_offset: 0,
+          });
+          const rows = ((data as { items?: Array<{ reference_code: string; status: string }> })?.items) || [];
+          const map: Record<string, string> = {};
+          for (const r of rows) {
+            map[r.reference_code] = r.status;
+          }
+          setAppStatusByRef(map);
+        }
+      }
     } catch {
       setError(
         isUrdu
@@ -246,20 +278,42 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
                       {isUrdu ? 'پڑھ لیا' : 'Mark read'}
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => void handleDelete(item)}
-                    disabled={deletingId === item.id}
-                    aria-label={isUrdu ? 'اطلاع حذف کریں' : 'Delete notification'}
-                    title={
-                      isUrdu
-                        ? 'منظور یا مسترد کرنے کے بعد حذف کریں'
-                        : 'Delete after approve or reject'
-                    }
-                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  {(() => {
+                    const isAppNotif = item.resourceType === 'emm_application' && Boolean(item.resourceId);
+                    const appStatus = isAppNotif && item.resourceId ? appStatusByRef[item.resourceId] : undefined;
+                    const deleteBlocked = isAppNotif && (!appStatus || !FINAL_APPLICATION_STATUSES.has(appStatus));
+                    const tip = deleteBlocked
+                      ? isUrdu
+                        ? 'حذف صرف درخواست منظور یا مسترد کرنے کے بعد ممکن ہے'
+                        : 'Available only after Approve or Reject'
+                      : isUrdu
+                      ? 'اطلاع حذف کریں'
+                      : 'Delete notification';
+
+                    return (
+                      <div className="flex flex-col items-end">
+                        <button
+                          type="button"
+                          onClick={() => void handleDelete(item)}
+                          disabled={deleteBlocked || deletingId === item.id}
+                          aria-label={tip}
+                          title={tip}
+                          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border ${
+                            deleteBlocked
+                              ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400 opacity-60'
+                              : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100'
+                          } disabled:cursor-not-allowed`}
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                        {deleteBlocked && (
+                          <span className="mt-1 text-[10px] text-amber-700">
+                            {isUrdu ? 'پہلے منظور/مسترد کریں' : 'Approve/reject first'}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               </li>
             );

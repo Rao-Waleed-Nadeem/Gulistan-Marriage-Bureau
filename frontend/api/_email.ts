@@ -1,0 +1,148 @@
+/**
+ * Minimal, dependency-free email helper (Resend HTTP API) with clean
+ * Gulistan-branded HTML templates. Fails closed when RESEND_API_KEY is unset.
+ * Never logs OTP codes, tokens, or recipient PII.
+ */
+
+export interface EmailSendResult {
+  sent: boolean;
+  reason?: string;
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function wrapLayout(title: string, bodyHtml: string): string {
+  return `<!doctype html>
+<html lang="en">
+<body style="margin:0;padding:24px;background:#F7F3EA;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#1e293b;">
+  <div style="max-width:560px;margin:0 auto;background:#ffffff;border:1px solid #E7E2D8;border-radius:16px;overflow:hidden;box-shadow:0 4px 16px rgba(24,40,72,0.08);">
+    <div style="background:#182848;padding:20px 24px;border-bottom:3px solid #B69A62;">
+      <div style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#B69A62;font-weight:700;">Gulistan Marriage Bureau</div>
+      <h1 style="margin:6px 0 0;font-size:20px;color:#F7F3EA;font-weight:700;">${escapeHtml(title)}</h1>
+    </div>
+    <div style="padding:24px;line-height:1.6;font-size:14px;color:#334155;">
+      ${bodyHtml}
+    </div>
+    <div style="padding:14px 24px;background:#f8fafc;border-top:1px solid #e2e8f0;font-size:12px;color:#64748b;">
+      This is an automated message from Gulistan Marriage Bureau. Please do not reply with sensitive personal details.
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+export async function sendEmail(params: {
+  to: string;
+  subject: string;
+  html: string;
+}): Promise<EmailSendResult> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    return { sent: false, reason: 'EMAIL_PROVIDER_NOT_CONFIGURED' };
+  }
+
+  const from = process.env.EMAIL_FROM || 'Gulistan Marriage Bureau <onboarding@resend.dev>';
+
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [params.to],
+        subject: params.subject,
+        html: params.html,
+      }),
+    });
+
+    if (!response.ok) {
+      return { sent: false, reason: `PROVIDER_HTTP_${response.status}` };
+    }
+    return { sent: true };
+  } catch {
+    return { sent: false, reason: 'PROVIDER_NETWORK_ERROR' };
+  }
+}
+
+export function buildOtpEmailHtml(applicantName: string, otpCode: string): string {
+  return wrapLayout(
+    'Email Verification Code',
+    `<p>Assalam-o-Alaikum <strong>${escapeHtml(applicantName)}</strong>,</p>
+     <p>Please use the verification code below to submit your external matchmaker application:</p>
+     <div style="margin:20px 0;padding:16px;text-align:center;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:12px;">
+       <span style="font-size:28px;font-weight:800;letter-spacing:8px;color:#182848;font-family:monospace;">${escapeHtml(otpCode)}</span>
+     </div>
+     <p style="font-size:13px;color:#64748b;">This code expires in <strong>10 minutes</strong>. If you did not request this, you may safely ignore this email.</p>`
+  );
+}
+
+export function buildNadeemNewApplicationHtml(app: {
+  referenceCode: string;
+  applicantName: string;
+  agencyName: string | null;
+  phone: string;
+  email: string;
+  city: string;
+  experienceSummary: string | null;
+}): string {
+  const agencyRow = app.agencyName
+    ? `<tr><td style="padding:8px 0;color:#64748b;width:130px;">Agency</td><td style="padding:8px 0;font-weight:600;color:#0f172a;">${escapeHtml(app.agencyName)}</td></tr>`
+    : '';
+  const expRow = app.experienceSummary
+    ? `<div style="margin-top:16px;padding:12px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;">
+         <div style="font-size:12px;color:#64748b;margin-bottom:4px;font-weight:600;">Experience Summary</div>
+         <div style="font-size:13px;color:#1e293b;">${escapeHtml(app.experienceSummary)}</div>
+       </div>`
+    : '';
+
+  return wrapLayout(
+    'New Partner Application Received',
+    `<p>Assalam-o-Alaikum Nadeem,</p>
+     <p>A verified external matchmaker has submitted a new partner application for your review:</p>
+     <table style="width:100%;border-collapse:collapse;margin-top:12px;font-size:14px;">
+       <tr><td style="padding:8px 0;color:#64748b;width:130px;">Reference</td><td style="padding:8px 0;font-family:monospace;font-weight:700;color:#182848;">${escapeHtml(app.referenceCode)}</td></tr>
+       <tr><td style="padding:8px 0;color:#64748b;">Full Name</td><td style="padding:8px 0;font-weight:600;color:#0f172a;">${escapeHtml(app.applicantName)}</td></tr>
+       ${agencyRow}
+       <tr><td style="padding:8px 0;color:#64748b;">Phone</td><td style="padding:8px 0;font-weight:600;color:#0f172a;">${escapeHtml(app.phone)}</td></tr>
+       <tr><td style="padding:8px 0;color:#64748b;">Email</td><td style="padding:8px 0;font-weight:600;color:#0f172a;">${escapeHtml(app.email)}</td></tr>
+       <tr><td style="padding:8px 0;color:#64748b;">City</td><td style="padding:8px 0;font-weight:600;color:#0f172a;">${escapeHtml(app.city)}</td></tr>
+     </table>
+     ${expRow}
+     <p style="margin-top:18px;font-size:13px;color:#475569;">Please sign in to your <strong>Notifications</strong> panel to review and approve or reject this application.</p>`
+  );
+}
+
+export function buildPartnerDecisionEmailHtml(params: {
+  applicantName: string;
+  referenceCode: string;
+  decision: 'approve' | 'reject';
+}): string {
+  if (params.decision === 'approve') {
+    return wrapLayout(
+      'Application Approved',
+      `<p>Assalam-o-Alaikum <strong>${escapeHtml(params.applicantName)}</strong>,</p>
+       <p>We are pleased to inform you that your partner application (<span style="font-family:monospace;font-weight:700;">${escapeHtml(params.referenceCode)}</span>) has been <strong>approved</strong> by Gulistan Marriage Bureau.</p>
+       <p>Your account activation invitation will be sent separately once your partner profile is provisioned.</p>
+       <p style="margin-top:16px;">Warm regards,<br/><strong>Nadeem Ahmed</strong><br/>Gulistan Marriage Bureau</p>`
+    );
+  }
+
+  return wrapLayout(
+    'Application Update',
+    `<p>Assalam-o-Alaikum <strong>${escapeHtml(params.applicantName)}</strong>,</p>
+     <p>Thank you for your interest in joining the Gulistan Marriage Bureau partner network.</p>
+     <p>After careful review, we are unable to approve your partner application (<span style="font-family:monospace;font-weight:700;">${escapeHtml(params.referenceCode)}</span>) at this time.</p>
+     <p>If you believe additional details may help or would like to discuss this decision, please feel free to contact Gulistan Marriage Bureau directly.</p>
+     <p style="margin-top:16px;">Warm regards,<br/><strong>Nadeem Ahmed</strong><br/>Gulistan Marriage Bureau</p>`
+  );
+}

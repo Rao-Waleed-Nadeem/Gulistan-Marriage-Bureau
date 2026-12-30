@@ -98,9 +98,15 @@ export function validatePartnerApplication(input: PartnerApplicationInput): {
   return { valid: true };
 }
 
-export async function submitPublicPartnerApplication(
+export interface PartnerApplicationOtpResult {
+  otpSent: boolean;
+  otpToken: string;
+  expiresAt: number;
+}
+
+export async function requestPartnerApplicationOtp(
   input: PartnerApplicationInput
-): Promise<PartnerApplicationResult> {
+): Promise<PartnerApplicationOtpResult> {
   const check = validatePartnerApplication(input);
   if (!check.valid) {
     throw new Error(check.errorEn || 'Invalid application input.');
@@ -110,6 +116,7 @@ export async function submitPublicPartnerApplication(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      action: 'send_otp',
       applicantName: input.applicantName.trim(),
       agencyName: input.agencyName?.trim() || '',
       phone: input.phone.trim(),
@@ -121,6 +128,53 @@ export async function submitPublicPartnerApplication(
   });
 
   const payload = (await response.json().catch(() => ({}))) as {
+    otpSent?: boolean;
+    otpToken?: string;
+    expiresAt?: number;
+    message?: string;
+  };
+
+  if (!response.ok || !payload.otpToken || !payload.expiresAt) {
+    throw new Error(payload.message || 'Could not send verification code. Please try again later.');
+  }
+
+  return {
+    otpSent: Boolean(payload.otpSent),
+    otpToken: String(payload.otpToken),
+    expiresAt: Number(payload.expiresAt),
+  };
+}
+
+export async function verifyAndSubmitPartnerApplication(
+  input: PartnerApplicationInput,
+  otpCode: string,
+  otpToken: string,
+  expiresAt: number
+): Promise<PartnerApplicationResult> {
+  const cleanCode = (otpCode || '').trim();
+  if (!/^[0-9]{6}$/.test(cleanCode)) {
+    throw new Error('Please enter the 6-digit verification code sent to your email.');
+  }
+
+  const response = await fetch('/api/partner-application', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'verify_and_submit',
+      applicantName: input.applicantName.trim(),
+      agencyName: input.agencyName?.trim() || '',
+      phone: input.phone.trim(),
+      city: input.city.trim(),
+      email: input.email.trim(),
+      experienceSummary: input.experienceSummary?.trim() || '',
+      website: input.website || '',
+      otpCode: cleanCode,
+      otpToken,
+      expiresAt,
+    }),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
     referenceCode?: string;
     status?: string;
     submittedAt?: string;
@@ -128,7 +182,7 @@ export async function submitPublicPartnerApplication(
   };
 
   if (!response.ok) {
-    throw new Error(payload.message || 'Could not submit application. Please try again later.');
+    throw new Error(payload.message || 'Could not verify code and submit application.');
   }
 
   return {
@@ -136,4 +190,11 @@ export async function submitPublicPartnerApplication(
     status: String(payload.status || 'submitted'),
     submittedAt: String(payload.submittedAt || new Date().toISOString()),
   };
+}
+
+export async function submitPublicPartnerApplication(
+  input: PartnerApplicationInput
+): Promise<PartnerApplicationResult> {
+  const otp = await requestPartnerApplicationOtp(input);
+  throw new Error(otp.otpToken ? 'OTP_REQUIRED' : 'Could not start email verification.');
 }

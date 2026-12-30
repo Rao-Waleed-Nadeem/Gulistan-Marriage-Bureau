@@ -145,10 +145,38 @@ export const PartnerApplicationsReviewPanel: React.FC<PartnerApplicationsReviewP
         return;
       }
 
+      // Trigger branded approval/rejection email to the applicant (non-blocking)
+      let emailNotice = '';
+      if ((action === 'approve' || action === 'reject') && app.email && session?.token) {
+        try {
+          const emailResp = await fetch('/api/partner-application-decision', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${session.token}`,
+            },
+            body: JSON.stringify({
+              applicationId: app.id,
+              decision: action,
+            }),
+          });
+          const emailData = (await emailResp.json().catch(() => ({}))) as { sent?: boolean; reason?: string };
+          if (emailResp.ok && emailData.sent) {
+            emailNotice = isUrdu ? ' اور ای میل بھیج دی گئی۔' : ' Notification email sent.';
+          } else if (emailData.reason === 'EMAIL_PROVIDER_NOT_CONFIGURED') {
+            emailNotice = isUrdu
+              ? ' (ای میل سروس ابھی سیٹ نہیں ہے)'
+              : ' (Email provider not configured in Vercel yet.)';
+          }
+        } catch {
+          // Non-blocking: DB transition already succeeded
+        }
+      }
+
       setFeedback(
         isUrdu
-          ? `${app.reference_code} کی حیثیت کامیابی سے اپ ڈیٹ ہو گئی۔`
-          : `Updated ${app.reference_code} (${action.replace(/_/g, ' ')}).`
+          ? `${app.reference_code} کی حیثیت کامیابی سے اپ ڈیٹ ہو گئی۔${emailNotice}`
+          : `Updated ${app.reference_code} (${action.replace(/_/g, ' ')}).${emailNotice}`
       );
       await loadApplications();
     } catch {
