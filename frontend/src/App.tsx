@@ -25,6 +25,8 @@ import { OurApproach, HowItWorksPage, PrivacyPolicyPage, ContactPage } from './f
 import { NadeemDashboard } from './features/matchmaker/NadeemDashboard';
 import { ProfileWizard } from './features/matchmaker/ProfileWizard';
 import { CustomerPortal } from './features/customer/CustomerPortal';
+import { ExternalPartnerDashboard } from './components/partner/ExternalPartnerDashboard';
+import { getSupabaseClient } from './lib/supabaseClient';
 import { AdminPortal } from './features/admin/AdminPortal';
 import { SecurePhotoViewer } from './features/redemption/SecurePhotoViewer';
 import { ScrollAnimationBackground } from './components/ui/ScrollAnimationBackground';
@@ -76,6 +78,34 @@ export default function App() {
   });
   const [activeNav, setActiveNav] = useState<string>(() => initialRoute.candidateNav);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isExternalPartner, setIsExternalPartner] = useState(false);
+
+  // Detect active external partner link when signed in under non-staff role
+  useEffect(() => {
+    let active = true;
+    const isDemoMode = getClientConfig().mode === 'demo';
+    const checkPartner = async () => {
+      if (!session?.isAuthenticated || session.role !== 'customer' || isDemoMode) {
+        if (active) setIsExternalPartner(false);
+        return;
+      }
+      const client = getSupabaseClient();
+      if (!client) {
+        if (active) setIsExternalPartner(false);
+        return;
+      }
+      try {
+        const { data } = await client.rpc('auth_is_active_external_partner');
+        if (active) setIsExternalPartner(Boolean(data));
+      } catch {
+        if (active) setIsExternalPartner(false);
+      }
+    };
+    void checkPartner();
+    return () => {
+      active = false;
+    };
+  }, [session?.isAuthenticated, session?.user?.id, session?.role]);
   const [securePhotoParams, setSecurePhotoParams] = useState<{ token: string; scope?: string } | null>(() => {
     if (typeof window !== 'undefined') {
       const searchParams = new URLSearchParams(window.location.search);
@@ -572,7 +602,9 @@ export default function App() {
         {/* NADEEM'S MATCHMAKER WORKSPACE */}
         {currentRole === 'nadeem' && (
           <>
-            {activeNav === 'create-profile' ? (
+            {isExternalPartner ? (
+              <ExternalPartnerDashboard session={session} language={language} />
+            ) : activeNav === 'create-profile' ? (
               <ProfileWizard
                 language={language}
                 session={session}
@@ -629,7 +661,9 @@ export default function App() {
         {/* CUSTOMER / PROFILER PORTAL */}
         {currentRole === 'customer' && (
           <>
-            {activeNav === 'create-profile' ? (
+            {isExternalPartner ? (
+              <ExternalPartnerDashboard session={session} language={language} />
+            ) : activeNav === 'create-profile' ? (
               <ProfileWizard
                 language={language}
                 session={session}

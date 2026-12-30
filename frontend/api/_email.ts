@@ -167,13 +167,29 @@ export function buildPartnerDecisionEmailHtml(params: {
   applicantName: string;
   referenceCode: string;
   decision: 'approve' | 'reject';
+  loginEmail?: string;
+  temporaryPassword?: string;
+  loginUrl?: string;
 }): string {
   if (params.decision === 'approve') {
+    const credentialsBlock =
+      params.loginEmail && params.temporaryPassword
+        ? `<div style="margin:18px 0;padding:16px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;">
+             <div style="font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#64748b;font-weight:700;margin-bottom:8px;">Your Login Credentials</div>
+             <div style="font-size:13px;margin-bottom:6px;"><strong>Email:</strong> <span style="font-family:monospace;color:#182848;">${escapeHtml(params.loginEmail)}</span></div>
+             <div style="font-size:13px;margin-bottom:10px;"><strong>Temporary Password:</strong> <span style="font-family:monospace;font-weight:700;color:#182848;background:#e2e8f0;padding:2px 6px;border-radius:4px;">${escapeHtml(params.temporaryPassword)}</span></div>
+             ${params.loginUrl ? `<div style="font-size:13px;"><a href="${escapeHtml(params.loginUrl)}" style="display:inline-block;background:#182848;color:#ffffff;text-decoration:none;padding:8px 16px;border-radius:8px;font-weight:600;">Sign In to Partner Dashboard</a></div>` : ''}
+           </div>
+           <p style="font-size:12px;color:#b45309;background:#fffbeb;border:1px solid #fcd34d;padding:10px 12px;border-radius:8px;">
+             <strong>Security reminder:</strong> After signing in, please go to <strong>Account → Settings</strong> and change this temporary password to a strong password of your own choice.
+           </p>`
+        : `<p>Your account activation invitation will be sent separately once your partner profile is provisioned.</p>`;
+
     return wrapLayout(
-      'Application Approved',
+      'Application Approved — Welcome!',
       `<p>Assalam-o-Alaikum <strong>${escapeHtml(params.applicantName)}</strong>,</p>
-       <p>We are pleased to inform you that your partner application (<span style="font-family:monospace;font-weight:700;">${escapeHtml(params.referenceCode)}</span>) has been <strong>approved</strong> by Gulistan Marriage Bureau.</p>
-       <p>Your account activation invitation will be sent separately once your partner profile is provisioned.</p>
+       <p>We are pleased to inform you that your partner application (<span style="font-family:monospace;font-weight:700;">${escapeHtml(params.referenceCode)}</span>) has been <strong>approved</strong> by Gulistan Marriage Bureau, and your partner account is now ready.</p>
+       ${credentialsBlock}
        <p style="margin-top:16px;">Warm regards,<br/><strong>Nadeem Ahmed</strong><br/>Gulistan Marriage Bureau</p>`
     );
   }

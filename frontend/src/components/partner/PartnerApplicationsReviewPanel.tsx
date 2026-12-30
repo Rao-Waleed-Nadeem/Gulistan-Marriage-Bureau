@@ -160,13 +160,23 @@ export const PartnerApplicationsReviewPanel: React.FC<PartnerApplicationsReviewP
               decision: action,
             }),
           });
-          const emailData = (await emailResp.json().catch(() => ({}))) as { sent?: boolean; reason?: string };
-          if (emailResp.ok && emailData.sent) {
+          const emailData = (await emailResp.json().catch(() => ({}))) as {
+            sent?: boolean;
+            provisioned?: boolean;
+            reason?: string;
+          };
+          if (emailResp.ok && emailData.sent && emailData.provisioned) {
+            emailNotice = isUrdu
+              ? ' اکاؤنٹ بنا دیا گیا اور لاگ اِن پاس ورڈ ای میل کر دیا گیا۔'
+              : ' Account created and login credentials emailed to partner.';
+          } else if (emailResp.ok && emailData.sent) {
             emailNotice = isUrdu ? ' اور ای میل بھیج دی گئی۔' : ' Notification email sent.';
           } else if (emailData.reason === 'EMAIL_PROVIDER_NOT_CONFIGURED') {
             emailNotice = isUrdu
               ? ' (ای میل سروس ابھی سیٹ نہیں ہے)'
               : ' (Email provider not configured in Vercel yet.)';
+          } else if (!emailResp.ok && emailData.reason) {
+            emailNotice = ` (${emailData.reason})`;
           }
         } catch {
           // Non-blocking: DB transition already succeeded

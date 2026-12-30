@@ -184,7 +184,7 @@ export const PartnerApplicationModal: React.FC<PartnerApplicationModalProps> = (
                 <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
               </div>
               <h3 className="text-lg font-bold text-emerald-900">
-                {isUrdu ? 'آپ کی درخواست موصول ہو گئی!' : 'Application Received!'}
+                {isUrdu ? 'درخواست بھیج دی گئی!' : 'Application Sent!'}
               </h3>
               <div className="rounded-xl border border-emerald-200 bg-white px-4 py-2.5">
                 <span className="block text-[11px] text-slate-500">
