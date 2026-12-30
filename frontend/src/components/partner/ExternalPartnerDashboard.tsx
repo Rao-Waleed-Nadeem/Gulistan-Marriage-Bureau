@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, FileText, LayoutGrid, Search, Settings, ShieldCheck, Users } from 'lucide-react';
+import { Bell, FileText, LayoutGrid, Search, Settings, ShieldCheck, UserPlus, Users } from 'lucide-react';
 import { Language } from '../../types';
 import { AuthSession } from '../../lib/auth';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import { NotificationInbox } from '../notifications/NotificationInbox';
 import { PartnerDiscoveryView } from './PartnerDiscoveryView';
 import { PartnerMatchRequestForm } from './PartnerMatchRequestForm';
+import { PartnerProfileSubmissionForm } from './PartnerProfileSubmissionForm';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
 import { PartnerDiscoveryProfile } from '../../lib/partnerDiscovery';
 import {
@@ -38,6 +39,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
   const isUrdu = language === 'ur';
   const [tab, setTab] = useState<PartnerTab>('discovery');
   const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
+  const [showAddProfileForm, setShowAddProfileForm] = useState(false);
   const [ownProfiles, setOwnProfiles] = useState<OwnProfileRow[]>([]);
   const [requests, setRequests] = useState<PartnerMatchRequestItem[]>([]);
   const [metrics, setMetrics] = useState<{ totalProfiles: number; totalRequests: number }>({
@@ -95,6 +97,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       type="button"
       onClick={() => {
         setSelectedNetworkProfile(null);
+        setShowAddProfileForm(false);
         setFeedback(null);
         setTab(key);
       }}
@@ -231,33 +234,75 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       )}
 
       {tab === 'profiles' && (
-        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900">
-            {isUrdu ? 'میری جمع شدہ پروفائلز' : 'My Submitted Profiles'}
-          </h2>
-          {ownProfiles.length === 0 ? (
-            <p className="py-6 text-center text-sm text-slate-500">
-              {isUrdu ? 'ابھی تک کوئی پروفائل جمع نہیں کروائی گئی۔' : 'No submitted profiles yet.'}
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {ownProfiles.map((p) => (
-                <div key={p.id} className="rounded-xl border border-slate-200 p-4 text-sm">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-slate-900">{p.reference_code}</span>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                      {p.status.replace(/_/g, ' ')}
-                    </span>
-                  </div>
-                  <p className="mt-1 font-medium text-slate-800">{p.display_name}</p>
-                  <p className="text-xs text-slate-500">
-                    {p.gender} · {p.age} {isUrdu ? 'سال' : 'yrs'} · {p.current_city}
-                  </p>
-                </div>
-              ))}
+        showAddProfileForm ? (
+          <PartnerProfileSubmissionForm
+            session={session}
+            language={language}
+            onCancel={() => setShowAddProfileForm(false)}
+            onSubmitted={() => {
+              setShowAddProfileForm(false);
+              void loadPartnerData();
+            }}
+          />
+        ) : (
+          <section className="space-y-4 rounded-2xl border border-[#E7E2D8] bg-white/95 p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[#182848]">
+                {isUrdu ? 'میری جمع شدہ پروفائلز' : 'My Submitted Profiles'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowAddProfileForm(true)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#182848] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#101c34] cursor-pointer"
+              >
+                <UserPlus className="h-4 w-4 text-[#B69A62]" aria-hidden="true" />
+                {isUrdu ? 'نئی پروفائل شامل کریں' : 'Add New Profile'}
+              </button>
             </div>
-          )}
-        </section>
+            {ownProfiles.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#B69A62]/60 bg-[#F7F3EA]/70 py-10 px-4 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#182848] text-[#B69A62] shadow-sm">
+                  <UserPlus className="h-6 w-6" aria-hidden="true" />
+                </div>
+                <p className="text-sm font-medium text-[#182848]">
+                  {isUrdu
+                    ? 'ابھی تک کوئی پروفائل جمع نہیں کروائی گئی۔'
+                    : 'No submitted profiles yet.'}
+                </p>
+                <p className="max-w-sm text-xs text-slate-600">
+                  {isUrdu
+                    ? 'نئی امیدوار پروفائل شامل کریں تاکہ آپ کراس میچ کی درخواستیں بھیج سکیں۔'
+                    : 'Add your first candidate profile so you can submit cross-match requests.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowAddProfileForm(true)}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#182848] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#101c34] cursor-pointer"
+                >
+                  <UserPlus className="h-4 w-4 text-[#B69A62]" aria-hidden="true" />
+                  {isUrdu ? 'نئی پروفائل شامل کریں' : 'Add New Profile'}
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {ownProfiles.map((p) => (
+                  <div key={p.id} className="rounded-xl border border-slate-200 p-4 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-semibold text-slate-900">{p.reference_code}</span>
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                        {p.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <p className="mt-1 font-medium text-slate-800">{p.display_name}</p>
+                    <p className="text-xs text-slate-500">
+                      {p.gender} · {p.age} {isUrdu ? 'سال' : 'yrs'} · {p.current_city}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )
       )}
 
       {tab === 'notifications' && (
