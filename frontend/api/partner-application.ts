@@ -14,6 +14,7 @@ import { createClient } from '@supabase/supabase-js';
 import {
   buildNadeemNewApplicationHtml,
   buildOtpEmailHtml,
+  isEmailProviderConfigured,
   sendEmail,
 } from './_email.js';
 
@@ -196,10 +197,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   // STEP 1: Send 6-digit OTP to applicant email
   if (action === 'send_otp') {
-    if (!process.env.RESEND_API_KEY) {
+    if (!isEmailProviderConfigured()) {
       res.status(503).json({
         error: 'EMAIL_NOT_CONFIGURED',
-        message: 'Email verification service is not configured yet. Please add RESEND_API_KEY in Vercel or contact Gulistan Bureau.',
+        message: 'Email verification service is not configured yet. Please add GMAIL_USER and GMAIL_APP_PASSWORD in Vercel.',
       });
       return;
     }

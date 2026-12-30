@@ -1,12 +1,23 @@
 /**
- * Minimal, dependency-free email helper (Resend HTTP API) with clean
- * Gulistan-branded HTML templates. Fails closed when RESEND_API_KEY is unset.
- * Never logs OTP codes, tokens, or recipient PII.
+ * Branded email helper supporting Gmail SMTP (primary — sends directly from
+ * gulistan.marriage.bureau@gmail.com to ANY recipient at $0) with optional
+ * Resend fallback. Fails closed when neither provider is configured.
+ * Never logs OTP codes, tokens, passwords, or recipient PII.
  */
+
+import nodemailer from 'nodemailer';
 
 export interface EmailSendResult {
   sent: boolean;
   reason?: string;
+}
+
+export function isEmailProviderConfigured(): boolean {
+  const hasGmail = Boolean(
+    process.env.GMAIL_USER?.trim() && process.env.GMAIL_APP_PASSWORD?.trim()
+  );
+  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  return hasGmail || hasResend;
 }
 
 function escapeHtml(text: string): string {
@@ -43,7 +54,37 @@ export async function sendEmail(params: {
   subject: string;
   html: string;
 }): Promise<EmailSendResult> {
-  const apiKey = process.env.RESEND_API_KEY;
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, '');
+
+  // Primary: Gmail SMTP (sends from gulistan.marriage.bureau@gmail.com to ANY recipient)
+  if (gmailUser && gmailPass) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: {
+          user: gmailUser,
+          pass: gmailPass,
+        },
+      });
+
+      await transporter.sendMail({
+        from: `Gulistan Marriage Bureau <${gmailUser}>`,
+        to: params.to,
+        subject: params.subject,
+        html: params.html,
+      });
+
+      return { sent: true };
+    } catch {
+      return { sent: false, reason: 'GMAIL_SMTP_ERROR' };
+    }
+  }
+
+  // Fallback: Resend HTTP API (requires verified custom domain for arbitrary recipients)
+  const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
     return { sent: false, reason: 'EMAIL_PROVIDER_NOT_CONFIGURED' };
   }
