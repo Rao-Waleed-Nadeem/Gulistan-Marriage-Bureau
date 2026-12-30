@@ -158,7 +158,7 @@ test('Security Matrix: Customer cannot access bureau settings or modify regional
 });
 
 // =============================================================================
-// 3. Matchmaker (Nadeem Ahmed) Boundary Tests
+// 3. Matchmaker (Rao Nadeem Iqbal) Boundary Tests
 // =============================================================================
 
 test('Security Matrix: Matchmaker cannot execute migration batch import without owner approval', () => {

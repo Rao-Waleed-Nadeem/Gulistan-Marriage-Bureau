@@ -97,7 +97,7 @@ export const HowItWorksPage: React.FC<PublicPageProps> = ({ language, onNavigate
           {
             num: '03',
             title: 'Matchmaker Review & Vetting',
-            desc: 'Nadeem Ahmed analyzes candidate compatibility, verifies factual integrity, and produces a tailored compatibility rationale.',
+            desc: 'Rao Nadeem Iqbal analyzes candidate compatibility, verifies factual integrity, and produces a tailored compatibility rationale.',
           },
           {
             num: '04',

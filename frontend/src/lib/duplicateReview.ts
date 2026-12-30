@@ -3,7 +3,7 @@
  * 
  * ARCHITECTURAL INVARIANTS:
  * 1. Human-Gated Deduplication: Never automatically merges or deletes candidate profiles.
- *    Provides scoring and evidence for Nadeem Ahmed's explicit review (PROF-05).
+ *    Provides scoring and evidence for Rao Nadeem Iqbal's explicit review (PROF-05).
  * 2. Deterministic Matching: Matches on normalized phone numbers, contact emails, and
  *    demographic fingerprints (normalized name, gender, age, city).
  * 3. Provenance & Audit: Tracks match reasons with localized explanations.

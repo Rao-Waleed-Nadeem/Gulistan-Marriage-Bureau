@@ -45,11 +45,11 @@ In Pakistan, marriage bureau candidates and their families have diverse digital 
 
 ## Decision 2: Staff Operational Scope & Access Hierarchy
 * **Tracking ID:** [`OPEN-002`](09-open-decisions.md#91-initial-decision-log)
-* **Question:** Is Mr. Nadeem Ahmed the sole matchmaker initially, or should the database support multiple independent matchmakers with segregated candidate lists?
+* **Question:** Is Mr. Rao Nadeem Iqbal the sole matchmaker initially, or should the database support multiple independent matchmakers with segregated candidate lists?
 
 ### Options
 * **Option A (Recommended for Initial Launch) — Single Lead Matchmaker Model**
-  * *How it works:* Nadeem Ahmed is the authoritative lead matchmaker and has access to all active candidates, follow-ups, and partner ledger transactions. An Administrator account exists for technical and governance oversight.
+  * *How it works:* Rao Nadeem Iqbal is the authoritative lead matchmaker and has access to all active candidates, follow-ups, and partner ledger transactions. An Administrator account exists for technical and governance oversight.
   * *Consequences:* Simpler database security rules (RLS); faster development; matches current operations.
 * **Option B — Multi-Agent Matchmaker Network**
   * *How it works:* The bureau employs multiple staff matchmakers. Each candidate is assigned to a specific matchmaker. Staff only see their assigned candidates, while Nadeem/Admin sees all.

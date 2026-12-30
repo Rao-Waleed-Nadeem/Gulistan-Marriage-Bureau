@@ -73,7 +73,7 @@ import { ProfileRecord } from '../types';
 
 // Helper mock staff sessions
 const nadeemSession: AuthSession = {
-  user: { id: 'usr-nadeem-01', email: 'nadeem@gulistan.pk', role: 'nadeem' as const, displayName: 'Nadeem Ahmed', preferredLanguage: 'en' as const },
+  user: { id: 'usr-nadeem-01', email: 'nadeem@gulistan.pk', role: 'nadeem' as const, displayName: 'Rao Nadeem Iqbal', preferredLanguage: 'en' as const },
   role: 'nadeem' as const,
   token: 'mock-nadeem-token',
   expiresAt: Date.now() + 86400000,
@@ -103,7 +103,7 @@ const customerSession: AuthSession = {
 test('E2E Journey 1: Staff authentication, role assignment & session validation', async () => {
   assert.equal(nadeemSession.isAuthenticated, true);
   assert.equal(nadeemSession.role, 'nadeem');
-  assert.equal(nadeemSession.user?.displayName, 'Nadeem Ahmed');
+  assert.equal(nadeemSession.user?.displayName, 'Rao Nadeem Iqbal');
   assert.ok((nadeemSession.expiresAt || 0) > Date.now());
 
   // Fail-closed role check: public/anonymous cannot access staff portal

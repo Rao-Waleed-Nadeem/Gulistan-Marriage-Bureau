@@ -1,13 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, FileText, LayoutGrid, Search, Settings, ShieldCheck, UserPlus, Users } from 'lucide-react';
-import { Language } from '../../types';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Bell, CheckCircle2, Clock, FileText, LayoutGrid, Search, Settings, ShieldCheck, UserPlus, Users, XCircle } from 'lucide-react';
+import { Language, ProfileRecord } from '../../types';
 import { AuthSession } from '../../lib/auth';
 import { getSupabaseClient } from '../../lib/supabaseClient';
+import { parseFixedHeightParts } from '../../lib/profiles';
 import { NotificationInbox } from '../notifications/NotificationInbox';
 import { PartnerDiscoveryView } from './PartnerDiscoveryView';
 import { PartnerMatchRequestForm } from './PartnerMatchRequestForm';
-import { PartnerProfileSubmissionForm } from './PartnerProfileSubmissionForm';
 import { AccountSettingsPanel } from './AccountSettingsPanel';
+import { ProfileWizard } from '../../features/matchmaker/ProfileWizard';
 import { PartnerDiscoveryProfile } from '../../lib/partnerDiscovery';
 import {
   getMyPartnerMatchRequests,
@@ -16,10 +17,13 @@ import {
 } from '../../lib/partnerMatchRequests';
 
 type PartnerTab = 'discovery' | 'requests' | 'profiles' | 'notifications' | 'settings';
+type ProfileBucket = 'in_review_or_rejected' | 'approved';
 
 interface ExternalPartnerDashboardProps {
   session: AuthSession | null;
   language: Language;
+  openAddProfile?: boolean;
+  onCloseAddProfile?: () => void;
 }
 
 interface OwnProfileRow {
@@ -28,32 +32,100 @@ interface OwnProfileRow {
   display_name: string;
   gender: string;
   age: number;
+  height_display?: string;
+  marital_status?: string;
+  religion?: string;
+  aqeedah?: string;
+  caste?: string;
+  education_level?: string;
+  occupation?: string;
   current_city: string;
   status: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+function mapProfileRecordToPartnerPayload(record: ProfileRecord) {
+  const parsed = parseFixedHeightParts(record.height || '');
+  const feet = typeof parsed.feet === 'number' ? parsed.feet : 5;
+  const inches = typeof parsed.inches === 'number' ? parsed.inches : 6;
+  const heightInches = Math.min(Math.max(feet * 12 + inches, 48), 96);
+  const heightDisplay = `${feet}'${inches}"`;
+
+  const allowedMarital = new Set(['never_married', 'divorced', 'widowed', 'khula']);
+  const maritalRaw = String(record.maritalStatus || 'never_married').toLowerCase();
+  const maritalStatus = allowedMarital.has(maritalRaw) ? maritalRaw : 'never_married';
+
+  return {
+    full_name: record.fullName?.trim() || '',
+    display_name: record.displayName?.trim() || record.fullName?.trim() || '',
+    gender: record.gender === 'female' ? 'female' : 'male',
+    age: Number(record.age),
+    height_inches: heightInches,
+    height_display: heightDisplay,
+    marital_status: maritalStatus,
+    religion: record.religion?.trim() || 'Islam',
+    aqeedah: record.aqeedah?.trim() || 'Not specified',
+    caste: record.caste?.trim() || 'Not specified',
+    sub_caste: record.subCaste?.trim() || null,
+    education_level: record.educationLevel?.trim() || record.education?.trim() || 'Not specified',
+    education_field: record.educationField?.trim() || record.education?.trim() || 'General',
+    occupation: record.occupation?.trim() || 'Not specified',
+    job_title: record.jobTitle?.trim() || record.occupation?.trim() || 'Not specified',
+    company_or_sector: null,
+    monthly_income_pkr:
+      typeof record.monthlyIncomePKR === 'number' && Number.isFinite(record.monthlyIncomePKR) && record.monthlyIncomePKR >= 0
+        ? record.monthlyIncomePKR
+        : null,
+    hometown: record.hometown?.trim() || record.currentCity?.trim() || '',
+    current_city: record.currentCity?.trim() || '',
+    residence_area: record.residenceArea?.trim() || record.currentCity?.trim() || 'City area',
+    contact_person: record.contactPerson?.trim() || record.fullName?.trim() || '',
+    contact_phone: record.contactPhone?.trim() || '',
+    contact_email: null,
+  };
+}
+
+function formatDateTime(iso?: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
 export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> = ({
   session,
   language,
+  openAddProfile = false,
+  onCloseAddProfile,
 }) => {
   const isUrdu = language === 'ur';
   const [tab, setTab] = useState<PartnerTab>('discovery');
+  const [profileBucket, setProfileBucket] = useState<ProfileBucket>('approved');
   const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
   const [showAddProfileForm, setShowAddProfileForm] = useState(false);
+  const [submittingProfile, setSubmittingProfile] = useState(false);
   const [ownProfiles, setOwnProfiles] = useState<OwnProfileRow[]>([]);
   const [requests, setRequests] = useState<PartnerMatchRequestItem[]>([]);
   const [metrics, setMetrics] = useState<{ totalProfiles: number; totalRequests: number }>({
     totalProfiles: 0,
     totalRequests: 0,
   });
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  const isWizardOpen = showAddProfileForm || openAddProfile;
+
+  const closeWizard = useCallback(() => {
+    setShowAddProfileForm(false);
+    if (onCloseAddProfile) onCloseAddProfile();
+  }, [onCloseAddProfile]);
 
   const loadPartnerData = useCallback(async () => {
     const client = getSupabaseClient();
     if (!client || !session?.isAuthenticated) return;
 
     const [profRes, reqList, metRes] = await Promise.allSettled([
-      client.rpc('list_my_partner_profiles', { p_status: null, p_limit: 50, p_offset: 0 }),
+      client.rpc('list_my_partner_profiles', { p_status: null, p_limit: 100, p_offset: 0 }),
       getMyPartnerMatchRequests(session, { limit: 50, offset: 0 }),
       client.rpc('get_my_partner_metrics'),
     ]);
@@ -81,14 +153,110 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
     void loadPartnerData();
   }, [loadPartnerData]);
 
+  const approvedProfiles = useMemo(
+    () =>
+      ownProfiles.filter(
+        (p) => p.status === 'approved' || p.status === 'active' || p.status === 'introduction_authorized'
+      ),
+    [ownProfiles]
+  );
+
+  const pendingOrRejectedProfiles = useMemo(
+    () =>
+      ownProfiles.filter(
+        (p) => p.status === 'pending_review' || p.status === 'restricted' || p.status === 'inactive'
+      ),
+    [ownProfiles]
+  );
+
   const handleWithdraw = async (id: string) => {
     try {
       await withdrawMyPartnerMatchRequest(session, id);
-      setFeedback(isUrdu ? 'درخواست واپس لے لی گئی۔' : 'Request withdrawn.');
+      setFeedback({
+        kind: 'ok',
+        text: isUrdu ? 'درخواست واپس لے لی گئی۔' : 'Request withdrawn.',
+      });
       await loadPartnerData();
     } catch {
-      setFeedback(isUrdu ? 'درخواست واپس نہیں لی جا سکی۔' : 'Could not withdraw request.');
+      setFeedback({
+        kind: 'err',
+        text: isUrdu ? 'درخواست واپس نہیں لی جا سکی۔' : 'Could not withdraw request.',
+      });
     }
+  };
+
+  const handleSaveWizardProfile = async (record: ProfileRecord) => {
+    const client = getSupabaseClient();
+    if (!client) {
+      setFeedback({
+        kind: 'err',
+        text: isUrdu ? 'سرور دستیاب نہیں ہے۔' : 'Backend service is unavailable.',
+      });
+      return;
+    }
+
+    setSubmittingProfile(true);
+    setFeedback(null);
+    try {
+      const payload = mapProfileRecordToPartnerPayload(record);
+      const { error } = await client.rpc('submit_partner_profile', {
+        p_profile: payload,
+        p_collection_consent_certified: true,
+      });
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      closeWizard();
+      setTab('profiles');
+      setProfileBucket('in_review_or_rejected');
+      setFeedback({
+        kind: 'ok',
+        text: isUrdu
+          ? 'پروفائل راؤ ندیم اقبال کو منظوری کے لیے بھیج دی گئی ہے اور اب "زیرِ جائزہ / مسترد" سیکشن میں موجود ہے۔'
+          : 'Profile submitted to Rao Nadeem Iqbal for approval. It is now listed under Pending Review / Rejected.',
+      });
+      await loadPartnerData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Submission failed';
+      setFeedback({
+        kind: 'err',
+        text: isUrdu
+          ? `پروفائل جمع نہیں ہو سکی: ${msg}`
+          : `Could not submit profile: ${msg}`,
+      });
+    } finally {
+      setSubmittingProfile(false);
+    }
+  };
+
+  const renderStatusBadge = (status: string) => {
+    if (status === 'pending_review') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+          <Clock className="h-3 w-3" />
+          {isUrdu ? 'زیرِ جائزہ' : 'Pending Review'}
+        </span>
+      );
+    }
+    if (status === 'restricted' || status === 'inactive') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-800">
+          <XCircle className="h-3 w-3" />
+          {isUrdu ? 'مسترد / غیر فعال' : status === 'restricted' ? 'Rejected' : 'Inactive'}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
+        <CheckCircle2 className="h-3 w-3" />
+        {isUrdu
+          ? status === 'active'
+            ? 'فعال'
+            : 'منظور شدہ'
+          : status.replace(/_/g, ' ')}
+      </span>
+    );
   };
 
   const navBtn = (key: PartnerTab, labelEn: string, labelUr: string, Icon: React.FC<{ className?: string }>) => (
@@ -97,12 +265,12 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       type="button"
       onClick={() => {
         setSelectedNetworkProfile(null);
-        setShowAddProfileForm(false);
+        closeWizard();
         setFeedback(null);
         setTab(key);
       }}
       className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition cursor-pointer ${
-        tab === key
+        tab === key && !isWizardOpen
           ? 'border-[#182848] bg-[#182848] text-white shadow-sm'
           : 'border-slate-200 bg-white/90 text-slate-700 hover:bg-white'
       }`}
@@ -111,6 +279,38 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       <span>{isUrdu ? labelUr : labelEn}</span>
     </button>
   );
+
+  // Full ProfileWizard view (triggered from header "Add New Profile" OR My Profiles → "Add New Profile")
+  if (isWizardOpen) {
+    return (
+      <div dir={isUrdu ? 'rtl' : 'ltr'} className="mx-auto max-w-5xl px-4 pb-16 pt-24 sm:px-6 sm:pt-32">
+        {feedback?.kind === 'err' && (
+          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+            {feedback.text}
+          </div>
+        )}
+        <div className="mb-4 rounded-2xl border border-[#B69A62]/40 bg-[#F7F3EA] px-4 py-3 text-xs font-medium text-[#182848]">
+          {isUrdu
+            ? 'جمع کروانے کے بعد یہ پروفائل منظوری کے لیے راؤ ندیم اقبال کو بھیجی جائے گی۔'
+            : 'After submitting, this profile will be sent to Rao Nadeem Iqbal for approval before appearing in approved listings.'}
+        </div>
+        {submittingProfile && (
+          <div className="mb-4 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+            {isUrdu ? 'پروفائل محفوظ کی جا رہی ہے...' : 'Submitting profile for review...'}
+          </div>
+        )}
+        <ProfileWizard
+          language={language}
+          session={session}
+          onSaveProfile={(record) => void handleSaveWizardProfile(record)}
+          onCancel={closeWizard}
+        />
+      </div>
+    );
+  }
+
+  const displayedProfiles =
+    profileBucket === 'approved' ? approvedProfiles : pendingOrRejectedProfiles;
 
   return (
     <div dir={isUrdu ? 'rtl' : 'ltr'} className="mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-28 sm:px-6 sm:pt-36">
@@ -129,7 +329,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3 text-center">
+        <div className="flex flex-wrap items-center gap-3 text-center">
           <div className="rounded-xl bg-white/10 px-4 py-2">
             <span className="block text-lg font-bold text-[#B69A62]">{metrics.totalProfiles}</span>
             <span className="text-[11px]">{isUrdu ? 'میری پروفائلز' : 'My Profiles'}</span>
@@ -138,6 +338,17 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
             <span className="block text-lg font-bold text-[#B69A62]">{metrics.totalRequests}</span>
             <span className="text-[11px]">{isUrdu ? 'درخواستیں' : 'Requests'}</span>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setFeedback(null);
+              setShowAddProfileForm(true);
+            }}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#B69A62]/60 bg-[#B69A62] px-4 text-sm font-bold text-[#182848] shadow-sm transition hover:bg-[#c6aa70] cursor-pointer"
+          >
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            <span>{isUrdu ? 'نئی پروفائل شامل کریں' : 'Add New Profile'}</span>
+          </button>
         </div>
       </div>
 
@@ -151,8 +362,14 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       </div>
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">
-          {feedback}
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm ${
+            feedback.kind === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
 
@@ -162,13 +379,11 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
           <PartnerMatchRequestForm
             session={session}
             language={language}
-            ownProfiles={ownProfiles
-              .filter((p) => p.status === 'active')
-              .map((p) => ({
-                id: p.id,
-                referenceCode: p.reference_code,
-                label: `${p.current_city} · ${p.age} ${isUrdu ? 'سال' : 'yrs'}`,
-              }))}
+            ownProfiles={approvedProfiles.map((p) => ({
+              id: p.id,
+              referenceCode: p.reference_code,
+              label: `${p.current_city} · ${p.age} ${isUrdu ? 'سال' : 'yrs'}`,
+            }))}
             selectedNetworkProfile={selectedNetworkProfile}
             onCancel={() => setSelectedNetworkProfile(null)}
             onSubmitted={() => {
@@ -234,75 +449,113 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       )}
 
       {tab === 'profiles' && (
-        showAddProfileForm ? (
-          <PartnerProfileSubmissionForm
-            session={session}
-            language={language}
-            onCancel={() => setShowAddProfileForm(false)}
-            onSubmitted={() => {
-              setShowAddProfileForm(false);
-              void loadPartnerData();
-            }}
-          />
-        ) : (
-          <section className="space-y-4 rounded-2xl border border-[#E7E2D8] bg-white/95 p-5 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[#182848]">
-                {isUrdu ? 'میری جمع شدہ پروفائلز' : 'My Submitted Profiles'}
-              </h2>
+        <section className="space-y-4 rounded-2xl border border-[#E7E2D8] bg-white/95 p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-base font-bold text-[#182848]">
+              {isUrdu ? 'میری جمع شدہ پروفائلز' : 'My Submitted Profiles'}
+            </h2>
+            <button
+              type="button"
+              onClick={() => {
+                setFeedback(null);
+                setShowAddProfileForm(true);
+              }}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#182848] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#101c34] cursor-pointer"
+            >
+              <UserPlus className="h-4 w-4 text-[#B69A62]" aria-hidden="true" />
+              {isUrdu ? 'نئی پروفائل شامل کریں' : 'Add New Profile'}
+            </button>
+          </div>
+
+          {/* Separated Sections: Approved vs Rejected / In Review */}
+          <div className="flex flex-wrap gap-2 border-b border-[#E7E2D8] pb-3">
+            <button
+              type="button"
+              onClick={() => setProfileBucket('approved')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-sm font-semibold transition cursor-pointer ${
+                profileBucket === 'approved'
+                  ? 'bg-emerald-700 text-white shadow-sm'
+                  : 'border border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
+              }`}
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              <span>{isUrdu ? 'منظور شدہ پروفائلز' : 'Approved Profiles'}</span>
+              <span className="rounded-full bg-black/15 px-2 py-0.5 text-xs">{approvedProfiles.length}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setProfileBucket('in_review_or_rejected')}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-sm font-semibold transition cursor-pointer ${
+                profileBucket === 'in_review_or_rejected'
+                  ? 'bg-amber-600 text-white shadow-sm'
+                  : 'border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
+              }`}
+            >
+              <Clock className="h-4 w-4" />
+              <span>{isUrdu ? 'مسترد / زیرِ جائزہ پروفائلز' : 'Rejected / In Review'}</span>
+              <span className="rounded-full bg-black/15 px-2 py-0.5 text-xs">
+                {pendingOrRejectedProfiles.length}
+              </span>
+            </button>
+          </div>
+
+          {displayedProfiles.length === 0 ? (
+            <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#B69A62]/60 bg-[#F7F3EA]/70 py-10 px-4 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#182848] text-[#B69A62] shadow-sm">
+                <UserPlus className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <p className="text-sm font-medium text-[#182848]">
+                {profileBucket === 'approved'
+                  ? isUrdu
+                    ? 'ابھی کوئی منظور شدہ پروفائل نہیں ہے۔'
+                    : 'No approved profiles yet.'
+                  : isUrdu
+                    ? 'کوئی مسترد یا زیرِ جائزہ پروفائل نہیں ہے۔'
+                    : 'No rejected or pending-review profiles.'}
+              </p>
               <button
                 type="button"
-                onClick={() => setShowAddProfileForm(true)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#182848] px-4 text-sm font-semibold text-white shadow-sm hover:bg-[#101c34] cursor-pointer"
+                onClick={() => {
+                  setFeedback(null);
+                  setShowAddProfileForm(true);
+                }}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#182848] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#101c34] cursor-pointer"
               >
                 <UserPlus className="h-4 w-4 text-[#B69A62]" aria-hidden="true" />
                 {isUrdu ? 'نئی پروفائل شامل کریں' : 'Add New Profile'}
               </button>
             </div>
-            {ownProfiles.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#B69A62]/60 bg-[#F7F3EA]/70 py-10 px-4 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#182848] text-[#B69A62] shadow-sm">
-                  <UserPlus className="h-6 w-6" aria-hidden="true" />
-                </div>
-                <p className="text-sm font-medium text-[#182848]">
-                  {isUrdu
-                    ? 'ابھی تک کوئی پروفائل جمع نہیں کروائی گئی۔'
-                    : 'No submitted profiles yet.'}
-                </p>
-                <p className="max-w-sm text-xs text-slate-600">
-                  {isUrdu
-                    ? 'نئی امیدوار پروفائل شامل کریں تاکہ آپ کراس میچ کی درخواستیں بھیج سکیں۔'
-                    : 'Add your first candidate profile so you can submit cross-match requests.'}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setShowAddProfileForm(true)}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#182848] px-5 text-sm font-semibold text-white shadow-sm hover:bg-[#101c34] cursor-pointer"
-                >
-                  <UserPlus className="h-4 w-4 text-[#B69A62]" aria-hidden="true" />
-                  {isUrdu ? 'نئی پروفائل شامل کریں' : 'Add New Profile'}
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {ownProfiles.map((p) => (
-                  <div key={p.id} className="rounded-xl border border-slate-200 p-4 text-sm">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-semibold text-slate-900">{p.reference_code}</span>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                        {p.status.replace(/_/g, ' ')}
-                      </span>
-                    </div>
-                    <p className="mt-1 font-medium text-slate-800">{p.display_name}</p>
-                    <p className="text-xs text-slate-500">
-                      {p.gender} · {p.age} {isUrdu ? 'سال' : 'yrs'} · {p.current_city}
-                    </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {displayedProfiles.map((p) => (
+                <div key={p.id} className="rounded-xl border border-[#E7E2D8] bg-white p-4 text-sm shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-semibold text-[#182848]">{p.reference_code}</span>
+                    {renderStatusBadge(p.status)}
                   </div>
-                ))}
-              </div>
-            )}
-          </section>
-        )
+                  <p className="mt-1.5 font-semibold text-[#182848]">{p.display_name}</p>
+                  <p className="text-xs text-slate-600">
+                    {p.gender} · {p.age} {isUrdu ? 'سال' : 'yrs'} · {p.current_city}
+                  </p>
+                  {(p.education_level || p.occupation) && (
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {[p.education_level, p.occupation].filter(Boolean).join(' · ')}
+                    </p>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-3 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
+                    <span>
+                      {isUrdu ? 'جمع شدہ:' : 'Submitted:'} {formatDateTime(p.created_at)}
+                    </span>
+                    <span>
+                      {isUrdu ? 'آخری اپ ڈیٹ:' : 'Updated:'} {formatDateTime(p.updated_at)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       )}
 
       {tab === 'notifications' && (
@@ -311,6 +564,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
           language={language}
           onNavigate={(target) => {
             if (target.section === 'emm_match_requests') setTab('requests');
+            if (target.section === 'profiles') setTab('profiles');
           }}
         />
       )}

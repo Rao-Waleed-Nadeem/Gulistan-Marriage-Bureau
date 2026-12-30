@@ -2,7 +2,7 @@
 
 **Document ID:** GMB-REF-009  
 **Date:** 2026-12-06  
-**Owner:** Nadeem Ahmed  
+**Owner:** Rao Nadeem Iqbal  
 **Status:** Owner action register
 
 Antigravity should automate every engineering step it can. If an item is already completed, it must verify evidence and mark it verified rather than ask the owner again.

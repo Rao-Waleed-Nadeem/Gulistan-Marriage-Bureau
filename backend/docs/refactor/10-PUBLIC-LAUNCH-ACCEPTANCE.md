@@ -3,7 +3,7 @@
 **Document ID:** GMB-REF-010  
 **Created:** 2026-12-06  
 **Status:** NOT YET APPROVED FOR PRODUCTION  
-**Final authority:** Nadeem Ahmed, Product Owner
+**Final authority:** Rao Nadeem Iqbal, Product Owner
 
 ## 1. Public does not mean public candidate data
 

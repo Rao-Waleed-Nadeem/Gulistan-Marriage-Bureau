@@ -32,4 +32,4 @@ Executed against live staging PostgreSQL + Supabase Auth + PostgREST using ephem
 - [x] **Scenario D — Consent Withdrawal & Photo Purge:** Withdraw `photo_storage` / `third_party_share` consent -> verify subsequent share grants are blocked and private photo is purged/inaccessible.
 - [x] **Scenario E — Partner Agreements & Clearinghouse Finance:** Review partner-specific `percentage` vs `fixed_fee` agreement terms, verify `Net = Receivable - Payable`, and witness an auditable `record_financial_reversal` entry.
 
-**Owner Sign-Off:** `[x] Approved by Nadeem Ahmed (Product Owner)` | Date: `2026-12-06`
+**Owner Sign-Off:** `[x] Approved by Rao Nadeem Iqbal (Product Owner)` | Date: `2026-12-06`

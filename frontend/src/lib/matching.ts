@@ -2,7 +2,7 @@
  * Deterministic Matching Engine & Decision Support — Gulistan Marriage Bureau
  * 
  * ARCHITECTURAL SPECIFICATION & DECIDED POLICIES (OPEN-005 & OPEN-009):
- * 1. Decision Support Only: Matching assists human judgment; Nadeem Ahmed must review every match.
+ * 1. Decision Support Only: Matching assists human judgment; Rao Nadeem Iqbal must review every match.
  * 2. Deterministic & Explainable: No paid/unexplainable AI ranking in core matching.
  * 3. Mandatory Hard Gates: Religion, Aqeedah, and Marital Status are strict filters (OPEN-009).
  *    Any mandatory failure disqualifies candidate (score = 0) with clear reason codes.
@@ -830,7 +830,7 @@ export function evaluateCandidateMatch(
  * 2. Gender Complementarity (primary.gender !== candidate.gender)
  * 3. Fresh Profile Status (both profiles must be 'active' or 'introduction_authorized')
  * 4. Mandatory Criteria Satisfaction (evaluation.isMandatorySatisfied === true)
- * 5. Nadeem Ahmed Human Approval (evaluation.humanDecisionStatus === 'approved_by_nadeem')
+ * 5. Rao Nadeem Iqbal Human Approval (evaluation.humanDecisionStatus === 'approved_by_nadeem')
  * 6. Photo Consent Check (when photo disclosure is requested)
  */
 export function verifyPreShareEligibility(
@@ -937,8 +937,8 @@ export function verifyPreShareEligibility(
       isEligible: false,
       blockReason: {
         code: 'HUMAN_APPROVAL_REQUIRED',
-        messageEn: 'Match proposal must be explicitly reviewed and approved by Nadeem Ahmed before disclosure.',
-        messageUrdu: 'معلومات شیئر کرنے سے قبل ندیم احمد صاحب کی باقاعدہ منظوری لازمی ہے۔',
+        messageEn: 'Match proposal must be explicitly reviewed and approved by Rao Nadeem Iqbal before disclosure.',
+        messageUrdu: 'معلومات شیئر کرنے سے قبل راؤ ندیم اقبال صاحب کی باقاعدہ منظوری لازمی ہے۔',
       },
       details: {
         selfPairCheck: true,

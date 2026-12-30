@@ -85,7 +85,7 @@ const staffSession: AuthSession = {
   user: {
     id: 'usr-nadeem',
     email: 'nadeem@gulistan.pk',
-    displayName: 'Nadeem Ahmed',
+    displayName: 'Rao Nadeem Iqbal',
     role: 'nadeem',
     preferredLanguage: 'ur',
   },
@@ -265,7 +265,7 @@ test('generateAuthorizedWhatsAppDraft produces polite, cultural Urdu and English
       includeCity: true,
       includeCaste: true,
       includeSect: true,
-      customNote: 'Recommended by Nadeem Ahmed for family review.',
+      customNote: 'Recommended by Rao Nadeem Iqbal for family review.',
     },
     staffSession
   );

@@ -50,7 +50,7 @@ This document presents the definitive **Release Readiness and Security Review** 
 | **ADR-004** | AI Role | **DECIDED** | Deterministic core matching without paid AI; AI cannot authorize or share data. |
 | **ADR-005** | Schema Truth | **DECIDED** | SQL migrations in `backend/migrations/` are authoritative source of truth. |
 | **OPEN-001** | Authentication | **DECIDED** | Hybrid: Email/Password for staff; Magic Links / WhatsApp links for families. |
-| **OPEN-002** | Staff Hierarchy | **DECIDED** | Single Lead Matchmaker (Nadeem Ahmed) with Admin governance oversight. |
+| **OPEN-002** | Staff Hierarchy | **DECIDED** | Single Lead Matchmaker (Rao Nadeem Iqbal) with Admin governance oversight. |
 | **OPEN-003** | Candidate Intake | **DECIDED** | Closed Concierge Intake: staff enters verified walk-in/phone candidates. |
 | **OPEN-004** | Consent Authority | **DECIDED** | Representative Legal Certification checkbox on intake wizard. |
 | **OPEN-005** | Customer Visibility | **DECIDED** | Human-gated introduction: contact details locked until mutual approval. |
@@ -95,7 +95,7 @@ Before processing real candidate records or production payments:
 - [ ] Apply migrations `00001_initial_schema_baseline.sql`, `00002_financial_ledger.sql`, `00003_complete_normalized_schema.sql`, and `00004_staged_migration_batches.sql` via Supabase CLI or SQL editor.
 - [ ] Configure `CANDIDATE_PHOTO_BUCKET` as a private bucket with RLS policies enabled.
 - [ ] Set production environment variables in cloud hosting environment (Vercel/Cloudflare Pages) without exposing service keys to `VITE_*` variables.
-- [ ] Create initial staff credentials for Nadeem Ahmed and Administrator.
+- [ ] Create initial staff credentials for Rao Nadeem Iqbal and Administrator.
 
 ---
 

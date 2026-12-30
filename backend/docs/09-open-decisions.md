@@ -12,7 +12,7 @@ Do not silently invent answers to these questions. Keep this file updated as the
 | ADR-004 | AI | DECIDED | Basic search/matching works without paid AI. AI is optional and cannot authorize/approve/share. |
 | ADR-005 | Source of truth | DECIDED | SQL migrations and this documentation Bible; UI mock data is not production truth. |
 | OPEN-001 | Authentication method | DECIDED | Hybrid (Option D): Staff uses Email/Password; Candidates/Families use Magic Link or WhatsApp Verified Link (zero SMS cost). |
-| OPEN-002 | Staff access scope | DECIDED | Single Lead Matchmaker (Option A): Nadeem Ahmed is primary operational matchmaker; Admin has governance oversight. |
+| OPEN-002 | Staff access scope | DECIDED | Single Lead Matchmaker (Option A): Rao Nadeem Iqbal is primary operational matchmaker; Admin has governance oversight. |
 | OPEN-003 | Public registration | DECIDED | Assisted & Self-Service Intake (Option C): Staff enters verified walk-in/call profiles; verified families can submit self-service profiles in `pending_review` via web (`source: direct_web`) without bypassing Nadeem review. |
 | OPEN-004 | Consent authority | DECIDED | Representative Legal Certification (Option A): Form captures submitter relationship with explicit legal certification of candidate consent. |
 | OPEN-005 | Customer visibility | DECIDED | Human-gated introduction: candidate families view own data and approved recommendations; contact details/legal names remain locked until mutual consent and matchmaker authorization. |
@@ -62,7 +62,7 @@ Per explicit owner directive ("choose yourself and read agent-prompt.md and foll
 
 1. **ADR-002 & OPEN-013 (Provider & Budget):** Supabase PostgreSQL, Auth, private Storage, and Edge Functions adopted. Free tier during development ($0/mo); upgrade to Pro ($25/mo) at production launch for point-in-time recovery, automated backups, and private candidate storage.
 2. **OPEN-001 (Authentication):** Hybrid Model (Option D). High-entropy Email + Password for staff (Nadeem, Admin); secure Magic Links or WhatsApp verified links for candidate/family views. Avoids ongoing SMS gateway costs.
-3. **OPEN-002 (Staff Scope):** Single Lead Matchmaker (Option A). Mr. Nadeem Ahmed is the authoritative lead matchmaker with global operational visibility. System Admin role handles governance.
+3. **OPEN-002 (Staff Scope):** Single Lead Matchmaker (Option A). Mr. Rao Nadeem Iqbal is the authoritative lead matchmaker with global operational visibility. System Admin role handles governance.
 4. **OPEN-003 (Candidate Intake):** Assisted & Self-Service Intake (Option C). Staff conducts assisted onboarding for walk-in and phone clients. Candidate families may submit self-service profiles online (`source: direct_web`); all self-service records strictly initialize in `pending_review` requiring Nadeem's verification and approval before becoming active.
 5. **OPEN-004 (Consent Proof):** Representative Legal Certification Checkbox (Option A). Wizard captures submitter relation and requires formal confirmation of candidate awareness and consent.
 6. **OPEN-014 (Data Region):** Middle East (`me-central-1`) or Singapore (`ap-southeast-1`) (Option A). Low latency (40–70 ms) to Pakistan with SOC 2 compliance.

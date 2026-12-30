@@ -19,7 +19,7 @@ const staffSession: AuthSession = {
   user: {
     id: 'usr-nadeem',
     email: 'nadeem@gulistan.pk',
-    displayName: 'Nadeem Ahmed',
+    displayName: 'Rao Nadeem Iqbal',
     role: 'nadeem',
     preferredLanguage: 'ur',
   },

@@ -118,7 +118,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <p className="text-sm sm:text-base text-[#252E2C] leading-relaxed font-normal">
               {language === 'ur'
                 ? 'ندیم صاحب اور ان کی ٹیم ہر خاندان سے تفصیلی رابطہ کر کے تعلیمی، خاندانی اور اخلاقی معیارات کا ذاتی طور پر جائزہ لیتے ہیں۔'
-                : 'Nadeem Ahmed and our experienced consultants personally review every profile, understanding nuance, family temperament, and spiritual harmony.'}
+                : 'Rao Nadeem Iqbal and our experienced consultants personally review every profile, understanding nuance, family temperament, and spiritual harmony.'}
             </p>
           </div>
 
@@ -177,7 +177,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   step: '03',
                   titleEn: 'Review Proposals',
                   titleUr: 'تجاویز کا جائزہ',
-                  descEn: 'Receive hand-selected proposals pre-screened by Nadeem Ahmed.',
+                  descEn: 'Receive hand-selected proposals pre-screened by Rao Nadeem Iqbal.',
                   descUr: 'ندیم صاحب کی جانب سے ذاتی طور پر منتخب کردہ موزوں تجاویز کا معائنہ فرمائیں۔',
                 },
                 {

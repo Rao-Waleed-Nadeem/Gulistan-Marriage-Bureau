@@ -75,7 +75,7 @@ The health endpoint distinctly evaluates 5 separate infrastructure subsystems:
    SET status = 'restricted' 
    WHERE id = 'TARGET_PROFILE_ID';
    ```
-4. **Notify Family & Lead Matchmaker:** Nadeem Ahmed directly contacts family representative to confirm containment.
+4. **Notify Family & Lead Matchmaker:** Rao Nadeem Iqbal directly contacts family representative to confirm containment.
 
 ---
 
@@ -117,6 +117,6 @@ The health endpoint distinctly evaluates 5 separate infrastructure subsystems:
 
 ### 4.2 Tabletop Exercise Outcomes (2026-12-18)
 - **Exercise 1 — Compromised Service-Role Key (Runbook 1):** Confirmed key-rotation path in Supabase Project Settings -> API, `audit_events` forensic window query, and `production-preflight.js` + `smoke-test.js` re-verification. *Outcome: Pass; incident owner = System Admin.*
-- **Exercise 2 — Suspected Photo Leak / Uncertified Grant (Runbook 2):** Verified `revoke_share_grant` RPC + `candidate_consents` withdrawal + private Storage object purge (`T-044` & `T-051` live tests). *Outcome: Pass; incident owner = Nadeem Ahmed (Lead Matchmaker).*
+- **Exercise 2 — Suspected Photo Leak / Uncertified Grant (Runbook 2):** Verified `revoke_share_grant` RPC + `candidate_consents` withdrawal + private Storage object purge (`T-044` & `T-051` live tests). *Outcome: Pass; incident owner = Rao Nadeem Iqbal (Lead Matchmaker).*
 - **Exercise 3 — Database & Media Restore (Runbook 3):** Referenced actual `T-049` isolated restore drill (`RPO = 0 s`, `RTO = 33.61 s`, `21/21` migration checksums, `0` resurrected withdrawn photos). *Outcome: Pass.*
 - **Alert Delivery Channel (`github_email`, Owner-Approved 2026-12-19):** Configured `ALERT_CHANNEL=github_email` in `monitoring-check.js` and scheduled `.github/workflows/production-health.yml` (`cron: '0 */6 * * *'`), routing failure alerts via GitHub Actions owner email notifications + Vercel/Supabase account email (zero-cost, no Discord/Slack webhook required). `dispatchAlert` also supports `ALERT_WEBHOOK_URL` if a webhook is added later.

@@ -464,7 +464,7 @@ export function generateAuthorizedWhatsAppDraft(
 
     lines.push('----------------------------------');
     lines.push('آپ کے خاندان کا وقار اور رازداری ہماری اولین ترجیح ہے۔ براہِ کرم تفصیلات کا جائزہ لے کر مطلع فرمائیں۔');
-    lines.push('نئے آغاز کے لیے نیک تمنائیں — ندیم احمد (گلستان میرج بیورو)');
+    lines.push('نئے آغاز کے لیے نیک تمنائیں — راؤ ندیم اقبال (گلستان میرج بیورو)');
 
     const messageText = lines.join('\n');
     const deepLinkUrl = `https://wa.me/?text=${encodeURIComponent(messageText)}`;
@@ -509,7 +509,7 @@ export function generateAuthorizedWhatsAppDraft(
 
   lines.push('----------------------------------');
   lines.push('Family dignity and candidate privacy remain our highest priority. Please review with family elders and inform us.');
-  lines.push('Warm regards for new beginnings — Nadeem Ahmed (Gulistan Marriage Bureau)');
+  lines.push('Warm regards for new beginnings — Rao Nadeem Iqbal (Gulistan Marriage Bureau)');
 
   const messageText = lines.join('\n');
   const deepLinkUrl = `https://wa.me/?text=${encodeURIComponent(messageText)}`;

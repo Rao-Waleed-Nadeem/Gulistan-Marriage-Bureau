@@ -2,7 +2,7 @@
 
 **Document ID:** GMB-REF-008  
 **Plan date:** 2026-12-06  
-**Owner:** Nadeem Ahmed  
+**Owner:** Rao Nadeem Iqbal  
 **Status:** Approved execution plan; completion is evidence-dependent  
 **Canonical task ledger:** backend/AGENT_TASK_QUEUE.md
 

@@ -603,7 +603,12 @@ export default function App() {
         {currentRole === 'nadeem' && (
           <>
             {isExternalPartner ? (
-              <ExternalPartnerDashboard session={session} language={language} />
+              <ExternalPartnerDashboard
+                session={session}
+                language={language}
+                openAddProfile={activeNav === 'create-profile'}
+                onCloseAddProfile={() => handleNavigate('dashboard')}
+              />
             ) : activeNav === 'create-profile' ? (
               <ProfileWizard
                 language={language}
@@ -662,7 +667,12 @@ export default function App() {
         {currentRole === 'customer' && (
           <>
             {isExternalPartner ? (
-              <ExternalPartnerDashboard session={session} language={language} />
+              <ExternalPartnerDashboard
+                session={session}
+                language={language}
+                openAddProfile={activeNav === 'create-profile'}
+                onCloseAddProfile={() => handleNavigate('dashboard')}
+              />
             ) : activeNav === 'create-profile' ? (
               <ProfileWizard
                 language={language}

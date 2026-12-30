@@ -20,6 +20,9 @@ import { NotificationInbox } from '../../components/notifications/NotificationIn
 import { PartnerDiscoveryView } from '../../components/partner/PartnerDiscoveryView';
 import { PartnerMatchRequestForm } from '../../components/partner/PartnerMatchRequestForm';
 import { PartnerApplicationsReviewPanel } from '../../components/partner/PartnerApplicationsReviewPanel';
+import { NadeemPartnerApprovalsPanel } from '../../components/partner/NadeemPartnerApprovalsPanel';
+import { NadeemExternalMatchmakersDirectoryPanel } from '../../components/partner/NadeemExternalMatchmakersDirectoryPanel';
+import { ShareOwnProfilesPanel } from '../../components/partner/ShareOwnProfilesPanel';
 import { PartnerDiscoveryProfile } from '../../lib/partnerDiscovery';
 import { getCurrentSession } from '../../lib/auth';
 import { matchRepository, profileRepository } from '../../lib/repositories';
@@ -107,8 +110,10 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   const activeTab = activeTabProp || internalTab;
 
-  // Embedded GMB-EMM panels (Notifications Inbox + Partner Applications Review + Discovery/Match Request)
-  const [emmPanel, setEmmPanel] = useState<'none' | 'notifications' | 'partners' | 'applications'>('none');
+  // Embedded GMB-EMM panels (Notifications Inbox + Partner Applications + Approvals + Directory + Share Own Profiles)
+  const [emmPanel, setEmmPanel] = useState<
+    'none' | 'notifications' | 'partners' | 'applications' | 'approvals' | 'directory' | 'share_own'
+  >('none');
   const [highlightedAppRef, setHighlightedAppRef] = useState<string | null>(null);
   const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
 
@@ -585,36 +590,110 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
               type="button"
               onClick={() => {
                 setSelectedNetworkProfile(null);
-                setEmmPanel((prev) => (prev === 'partners' ? 'none' : 'partners'));
+                setEmmPanel((prev) => (prev === 'approvals' ? 'none' : 'approvals'));
               }}
               className={`flex flex-col items-start p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all text-start group cursor-pointer ${
-                emmPanel === 'partners'
+                emmPanel === 'approvals'
                   ? 'bg-[#182848] border-[#182848] text-white'
                   : 'bg-white/70 hover:bg-white border-[#E7E2D8] hover:border-[#182848] text-[#252E2C]'
               }`}
             >
               <div
                 className={`flex h-11 w-11 items-center justify-center rounded-xl border mb-3 group-hover:scale-105 transition-transform ${
-                  emmPanel === 'partners'
+                  emmPanel === 'approvals'
+                    ? 'bg-white/15 text-white border-white/25'
+                    : 'bg-amber-50 text-amber-900 border-amber-200'
+                }`}
+              >
+                <CheckCircle2 className="w-5 h-5" />
+              </div>
+              <span
+                className={`font-bold text-sm sm:text-base leading-snug ${
+                  emmPanel === 'approvals' ? 'text-white' : 'text-[#182848]'
+                }`}
+              >
+                {isRTL ? 'پارٹنر منظوری' : 'Partner Approvals'}
+              </span>
+              <span
+                className={`text-[11px] mt-1 ${
+                  emmPanel === 'approvals' ? 'text-white/80' : 'text-[#68716D]'
+                }`}
+              >
+                {isRTL ? 'زیرِ جائزہ پارٹنر پروفائلز' : 'Pending profiles by partner'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNetworkProfile(null);
+                setEmmPanel((prev) => (prev === 'directory' ? 'none' : 'directory'));
+              }}
+              className={`flex flex-col items-start p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all text-start group cursor-pointer ${
+                emmPanel === 'directory'
+                  ? 'bg-[#182848] border-[#182848] text-white'
+                  : 'bg-white/70 hover:bg-white border-[#E7E2D8] hover:border-[#182848] text-[#252E2C]'
+              }`}
+            >
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl border mb-3 group-hover:scale-105 transition-transform ${
+                  emmPanel === 'directory'
                     ? 'bg-white/15 text-white border-white/25'
                     : 'bg-teal-50 text-teal-900 border-teal-200'
                 }`}
               >
-                <ShieldCheck className="w-5 h-5" />
+                <Users className="w-5 h-5" />
               </div>
               <span
                 className={`font-bold text-sm sm:text-base leading-snug ${
-                  emmPanel === 'partners' ? 'text-white' : 'text-[#182848]'
+                  emmPanel === 'directory' ? 'text-white' : 'text-[#182848]'
                 }`}
               >
-                {isRTL ? 'پارٹنر نیٹ ورک' : 'Partner Network'}
+                {isRTL ? 'بیرونی میچ میکرز' : 'External Matchmakers'}
               </span>
               <span
                 className={`text-[11px] mt-1 ${
-                  emmPanel === 'partners' ? 'text-white/80' : 'text-[#68716D]'
+                  emmPanel === 'directory' ? 'text-white/80' : 'text-[#68716D]'
                 }`}
               >
-                {isRTL ? 'محفوظ تلاش و درخواست' : 'Discovery & cross-match'}
+                {isRTL ? 'تفصیلات اور تمام پروفائلز' : 'Details & all profiles'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNetworkProfile(null);
+                setEmmPanel((prev) => (prev === 'share_own' ? 'none' : 'share_own'));
+              }}
+              className={`flex flex-col items-start p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all text-start group cursor-pointer ${
+                emmPanel === 'share_own'
+                  ? 'bg-[#182848] border-[#182848] text-white'
+                  : 'bg-white/70 hover:bg-white border-[#E7E2D8] hover:border-[#182848] text-[#252E2C]'
+              }`}
+            >
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl border mb-3 group-hover:scale-105 transition-transform ${
+                  emmPanel === 'share_own'
+                    ? 'bg-white/15 text-white border-white/25'
+                    : 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                }`}
+              >
+                <Share2 className="w-5 h-5" />
+              </div>
+              <span
+                className={`font-bold text-sm sm:text-base leading-snug ${
+                  emmPanel === 'share_own' ? 'text-white' : 'text-[#182848]'
+                }`}
+              >
+                {isRTL ? 'اپنی پروفائلز شیئر کریں' : 'Share to Partners'}
+              </span>
+              <span
+                className={`text-[11px] mt-1 ${
+                  emmPanel === 'share_own' ? 'text-white/80' : 'text-[#68716D]'
+                }`}
+              >
+                {isRTL ? 'فیلڈز منتخب کریں' : 'Control visible fields'}
               </span>
             </button>
           </div>
@@ -693,6 +772,48 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 language={language}
                 highlightedRef={highlightedAppRef}
               />
+            </div>
+          )}
+
+          {emmPanel === 'approvals' && (
+            <div className="space-y-3 animate-fadeIn">
+              <button
+                type="button"
+                onClick={() => setEmmPanel('none')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
+              </button>
+              <NadeemPartnerApprovalsPanel language={language} />
+            </div>
+          )}
+
+          {emmPanel === 'directory' && (
+            <div className="space-y-3 animate-fadeIn">
+              <button
+                type="button"
+                onClick={() => setEmmPanel('none')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
+              </button>
+              <NadeemExternalMatchmakersDirectoryPanel language={language} />
+            </div>
+          )}
+
+          {emmPanel === 'share_own' && (
+            <div className="space-y-3 animate-fadeIn">
+              <button
+                type="button"
+                onClick={() => setEmmPanel('none')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
+              </button>
+              <ShareOwnProfilesPanel language={language} />
             </div>
           )}
 

@@ -117,7 +117,7 @@ Implemented in `frontend/src/lib/finance.ts`, backed by database migrations `000
   - Check constraint `chk_financial_tx_reversal_status` guarantees reversals are always 'settled' and reference non-null `reversal_of`.
   - Atomic server RPC `record_financial_reversal(p_original_id, p_reason, p_recorded_by)` locks original transaction `FOR UPDATE`, checks for double-reversals, sets original `status = 'reversed'`, and appends reversal entry with canonical UUID linkage.
 - **Deterministic Reconciliation:** `reconcileLedger` and `calculatePartnerLedger` reconcile total pending liabilities, settled volume, and net balances across all partner agencies. Resolves reversals referencing either canonical database UUID or human reference code.
-- **Role-Based Access & Minimal Audit:** Ledger access is restricted to Lead Matchmaker (Nadeem Ahmed) and Admin (`canAccessFinance`). Every ledger write logs an audit event omitting customer PII (Section 3.7).
+- **Role-Based Access & Minimal Audit:** Ledger access is restricted to Lead Matchmaker (Rao Nadeem Iqbal) and Admin (`canAccessFinance`). Every ledger write logs an audit event omitting customer PII (Section 3.7).
 
 
 
@@ -128,7 +128,7 @@ Implemented in `frontend/src/lib/finance.ts`, backed by database migrations `000
 ## 4.8 Follow-ups and External Matchmaker Attribution (T-011)
 
 Implemented in `frontend/src/lib/followUps.ts`, integrated into `frontend/src/App.tsx`, and tested via `src/lib/followUps.test.ts` and `backend/tests/followups_crm.test.js`:
-- **Server-Side Access Scope (OPEN-002):** Follow-ups and external matchmaker directories are restricted to Lead Matchmaker (Nadeem Ahmed) and Admin (`canAccessCRM`). Customer and unauthenticated access fails closed (`UNAUTHORIZED`).
+- **Server-Side Access Scope (OPEN-002):** Follow-ups and external matchmaker directories are restricted to Lead Matchmaker (Rao Nadeem Iqbal) and Admin (`canAccessCRM`). Customer and unauthenticated access fails closed (`UNAUTHORIZED`).
 - **Input & Date Validation:** Validates profile references, contact names, valid phone numbers, ISO due dates, priorities (`high`, `medium`, `low`), and task types (`initial_consult`, `proposal_decision`, `meeting_arrangement`, `photo_request`, `payment_reminder`).
 - **Dynamic Overdue Calculation:** `computeFollowUpStatus` automatically evaluates calendar date boundaries to mark past-due pending tasks as `overdue`. Completed tasks permanently remain `completed`.
 - **Completion Tracking & Idempotency:** `completeFollowUp` records `completedAt` timestamp, `completedBy` email/actor ID, and completion notes. Calling completion on an already completed follow-up is safely idempotent.

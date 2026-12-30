@@ -239,8 +239,8 @@ export const SecurePhotoViewer: React.FC<SecurePhotoViewerProps> = ({
                     ? 'امیدوار کی جانب سے تصویر شیئر کرنے کی اجازت واپس لے لی گئی ہے۔'
                     : 'Candidate photo sharing consent has been withdrawn.'
                   : language === 'ur'
-                  ? 'غلط یا نامکمل لنک۔ براہِ کرم ندیم احمد صاحب یا بیورو کے دفتر سے رابطہ فرمائیں۔'
-                  : 'Invalid or missing link. Please contact Nadeem Ahmed or Gulistan Marriage Bureau concierge.'}
+                  ? 'غلط یا نامکمل لنک۔ براہِ کرم راؤ ندیم اقبال صاحب یا بیورو کے دفتر سے رابطہ فرمائیں۔'
+                  : 'Invalid or missing link. Please contact Rao Nadeem Iqbal or Gulistan Marriage Bureau concierge.'}
               </p>
             </div>
 

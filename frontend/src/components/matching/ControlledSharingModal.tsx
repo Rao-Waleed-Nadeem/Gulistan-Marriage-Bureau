@@ -44,7 +44,7 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
     includeFamilySummary: true,
     includePropertySummary: true,
     includeContactNumber: false, // Discretionary: default off
-    customNote: 'Recommended by Nadeem Ahmed (Gulistan Marriage Bureau). Please review with elders.',
+    customNote: 'Recommended by Rao Nadeem Iqbal (Gulistan Marriage Bureau). Please review with elders.',
   });
 
   const [messageLang, setMessageLang] = useState<'ur' | 'en'>(language === 'ur' ? 'ur' : 'en');
@@ -63,7 +63,7 @@ export const ControlledSharingModal: React.FC<ControlledSharingModalProps> = ({
   const staffSession = (session && session.isAuthenticated && (session.role === 'nadeem' || session.role === 'admin'))
     ? session
     : (isLiveBackend ? null : {
-        user: { id: 'usr-nadeem', email: 'nadeem@gulistan.pk', displayName: 'Nadeem Ahmed', role: 'nadeem' as const, preferredLanguage: language },
+        user: { id: 'usr-nadeem', email: 'nadeem@gulistan.pk', displayName: 'Rao Nadeem Iqbal', role: 'nadeem' as const, preferredLanguage: language },
         role: 'nadeem' as const,
         token: 'demo-staff-token',
         expiresAt: Date.now() + 3600000,

@@ -3,7 +3,7 @@
  * 
  * ARCHITECTURAL SPECIFICATION (Section 4.8 & OPEN-002):
  * 1. Access Scope: Follow-ups and external matchmaker records are restricted to staff
- *    (Lead Matchmaker Nadeem Ahmed and Admin). Customer access fails closed.
+ *    (Lead Matchmaker Rao Nadeem Iqbal and Admin). Customer access fails closed.
  * 2. Date & Timezone Validation: Due dates are stored in standard ISO format;
  *    automatic overdue calculation is performed against the reference date.
  * 3. Completion Validation: Completed tasks record actor, timestamp, and optional

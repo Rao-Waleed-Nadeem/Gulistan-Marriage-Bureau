@@ -1492,7 +1492,7 @@ export async function createProfile(
     status: 'pending_review', // Always starts in pending_review
     source: profileData.source || 'walk_in',
     assignedMatchmakerId: session?.user?.id,
-    assignedMatchmakerName: session?.user?.displayName || 'Nadeem Ahmed',
+    assignedMatchmakerName: session?.user?.displayName || 'Rao Nadeem Iqbal',
     contactPerson: profileData.contactPerson!.trim(),
     contactPhone: profileData.contactPhone!.trim(),
     contactEmail: profileData.contactEmail?.trim(),

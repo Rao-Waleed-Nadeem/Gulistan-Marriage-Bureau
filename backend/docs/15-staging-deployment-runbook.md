@@ -151,7 +151,7 @@ Verify build finishes with 0 TypeScript errors and output directory is set to `d
 
 ## 6. Post-Deployment Verification Checklist
 
-- [ ] Matchmaker login with staff credentials (Nadeem Ahmed) functions properly.
+- [ ] Matchmaker login with staff credentials (Rao Nadeem Iqbal) functions properly.
 - [ ] Role switcher correctly enforces fail-closed behavior when unauthenticated.
 - [ ] Candidate intake wizard saves `pending_review` profile.
 - [ ] Photo upload generates high-entropy private storage key and displays via 48-hour signed URL.

@@ -1,7 +1,7 @@
 # Owner Approval and Antigravity Execution Mandate
 
 **Document ID:** GMB-REF-007  
-**Approved by:** Nadeem Ahmed, Product Owner  
+**Approved by:** Rao Nadeem Iqbal, Product Owner  
 **Approval date:** 2026-12-06  
 **Status:** APPROVED — IMPLEMENTATION AUTHORIZED
 

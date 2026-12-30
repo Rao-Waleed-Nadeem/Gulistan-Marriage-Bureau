@@ -190,7 +190,7 @@ export function buildPartnerDecisionEmailHtml(params: {
       `<p>Assalam-o-Alaikum <strong>${escapeHtml(params.applicantName)}</strong>,</p>
        <p>We are pleased to inform you that your partner application (<span style="font-family:monospace;font-weight:700;">${escapeHtml(params.referenceCode)}</span>) has been <strong>approved</strong> by Gulistan Marriage Bureau, and your partner account is now ready.</p>
        ${credentialsBlock}
-       <p style="margin-top:16px;">Warm regards,<br/><strong>Nadeem Ahmed</strong><br/>Gulistan Marriage Bureau</p>`
+       <p style="margin-top:16px;">Warm regards,<br/><strong>Rao Nadeem Iqbal</strong><br/>Gulistan Marriage Bureau</p>`
     );
   }
 
@@ -200,6 +200,6 @@ export function buildPartnerDecisionEmailHtml(params: {
      <p>Thank you for your interest in joining the Gulistan Marriage Bureau partner network.</p>
      <p>After careful review, we are unable to approve your partner application (<span style="font-family:monospace;font-weight:700;">${escapeHtml(params.referenceCode)}</span>) at this time.</p>
      <p>If you believe additional details may help or would like to discuss this decision, please feel free to contact Gulistan Marriage Bureau directly.</p>
-     <p style="margin-top:16px;">Warm regards,<br/><strong>Nadeem Ahmed</strong><br/>Gulistan Marriage Bureau</p>`
+     <p style="margin-top:16px;">Warm regards,<br/><strong>Rao Nadeem Iqbal</strong><br/>Gulistan Marriage Bureau</p>`
   );
 }

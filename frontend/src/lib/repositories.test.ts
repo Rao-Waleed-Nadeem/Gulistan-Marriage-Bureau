@@ -29,7 +29,7 @@ const staffSession: AuthSession = {
   user: {
     id: 'usr-nadeem',
     email: 'nadeem@gulistan.pk',
-    displayName: 'Nadeem Ahmed',
+    displayName: 'Rao Nadeem Iqbal',
     role: 'nadeem',
     preferredLanguage: 'ur',
   },
@@ -1318,7 +1318,7 @@ test('ProfileRepository (T-045 / GMB-PROF-02): enforces verified staff UUID assi
     setSupabaseClientForTesting(mockBackendClient);
 
     const backendStaffSession: AuthSession = {
-      user: { id: staffUuid, email: 'nadeem@example.invalid', displayName: 'Nadeem Ahmed', role: 'nadeem', preferredLanguage: 'ur' },
+      user: { id: staffUuid, email: 'nadeem@example.invalid', displayName: 'Rao Nadeem Iqbal', role: 'nadeem', preferredLanguage: 'ur' },
       role: 'nadeem',
       token: 'jwt-staff',
       expiresAt: Date.now() + 3600000,
@@ -1418,7 +1418,7 @@ test('ProfileRepository: updateProfileDetails maps internalNotes to internal_not
   assert.match(repoSrc, /patch\.internal_notes\s*=/, 'repositories.ts must map internalNotes to patch.internal_notes');
 
   const backendStaffSession: AuthSession = {
-    user: { id: staffUuid, email: 'nadeem@example.invalid', displayName: 'Nadeem Ahmed', role: 'nadeem', preferredLanguage: 'ur' },
+    user: { id: staffUuid, email: 'nadeem@example.invalid', displayName: 'Rao Nadeem Iqbal', role: 'nadeem', preferredLanguage: 'ur' },
     role: 'nadeem',
     token: 'jwt-staff',
     expiresAt: Date.now() + 3600000,

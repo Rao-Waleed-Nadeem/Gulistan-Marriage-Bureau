@@ -173,12 +173,67 @@ export const PartnerDiscoveryView: React.FC<PartnerDiscoveryViewProps> = ({
                   </span>
                 </div>
                 <p className="text-sm text-slate-700">
-                  {profile.gender === 'female' ? (isUrdu ? 'خاتون' : 'Female') : isUrdu ? 'مرد' : 'Male'} ·{' '}
-                  {profile.age} {isUrdu ? 'سال' : 'yrs'} · {profile.currentCity}
+                  {[
+                    profile.gender ? (profile.gender === 'female' ? (isUrdu ? 'خاتون' : 'Female') : isUrdu ? 'مرد' : 'Male') : null,
+                    profile.age !== undefined ? `${profile.age} ${isUrdu ? 'سال' : 'yrs'}` : null,
+                    profile.heightDisplay || null,
+                    profile.currentCity || null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
                 </p>
-                <p className="text-xs text-slate-500">
-                  {profile.educationLevel} · {profile.occupation}
-                </p>
+                {(profile.educationLevel || profile.occupation || profile.jobTitle) && (
+                  <p className="text-xs text-slate-600">
+                    {[profile.educationLevel, profile.educationField, profile.occupation, profile.jobTitle]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                )}
+                {(profile.maritalStatus ||
+                  profile.religion ||
+                  profile.aqeedah ||
+                  profile.caste ||
+                  profile.subCaste ||
+                  profile.companyOrSector ||
+                  profile.hometown ||
+                  profile.residenceArea ||
+                  profile.monthlyIncomePKR !== undefined) && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5 text-[11px] text-slate-600">
+                    {profile.maritalStatus && (
+                      <span className="rounded-md bg-[#F7F3EA] px-2 py-0.5 capitalize">
+                        {profile.maritalStatus.replace(/_/g, ' ')}
+                      </span>
+                    )}
+                    {profile.religion && (
+                      <span className="rounded-md bg-[#F7F3EA] px-2 py-0.5">{profile.religion}</span>
+                    )}
+                    {profile.aqeedah && (
+                      <span className="rounded-md bg-[#F7F3EA] px-2 py-0.5">{profile.aqeedah}</span>
+                    )}
+                    {profile.caste && (
+                      <span className="rounded-md bg-[#F7F3EA] px-2 py-0.5">
+                        {profile.caste}
+                        {profile.subCaste ? ` (${profile.subCaste})` : ''}
+                      </span>
+                    )}
+                    {profile.companyOrSector && (
+                      <span className="rounded-md bg-[#F7F3EA] px-2 py-0.5">{profile.companyOrSector}</span>
+                    )}
+                    {profile.hometown && (
+                      <span className="rounded-md bg-[#F7F3EA] px-2 py-0.5">
+                        {isUrdu ? 'آبائی:' : 'From:'} {profile.hometown}
+                      </span>
+                    )}
+                    {profile.residenceArea && (
+                      <span className="rounded-md bg-[#F7F3EA] px-2 py-0.5">{profile.residenceArea}</span>
+                    )}
+                    {profile.monthlyIncomePKR !== undefined && (
+                      <span className="rounded-md bg-emerald-50 px-2 py-0.5 text-emerald-800">
+                        PKR {profile.monthlyIncomePKR.toLocaleString()}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               {onRequestMatch && (
