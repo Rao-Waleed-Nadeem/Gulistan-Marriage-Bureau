@@ -101,17 +101,53 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   }
 
   const applicantName = cleanText(body.applicantName, 150);
-  const agencyName = cleanText(body.agencyName, 180);
+  const agencyName = cleanText(body.agencyName, 180) || null;
   const phone = cleanText(body.phone, 40);
   const phoneDigits = phone.replace(/[^0-9]/g, '');
   const city = cleanText(body.city, 100);
   const email = cleanText(body.email, 255) || null;
   const experienceSummary = cleanText(body.experienceSummary, 1000) || null;
 
-  if (!applicantName || !agencyName || !city || phoneDigits.length < 7 || phoneDigits.length > 15) {
+  const hasLetter = (s: string) => /\p{L}/u.test(s);
+  const isValidName = (s: string) => hasLetter(s) && /^[\p{L}\p{M}\s.'-]+$/u.test(s);
+  const isValidPhone = /^\+?[0-9]+(?: [0-9]+)?$/.test(phone) && phoneDigits.length >= 7 && phoneDigits.length <= 15;
+
+  if (!applicantName || !isValidName(applicantName)) {
     res.status(400).json({
-      error: 'VALIDATION_FAILED',
-      message: 'Please provide your name, agency name, city, and a valid phone number (7-15 digits).',
+      error: 'INVALID_NAME',
+      message: 'Please provide a valid full name (letters and spaces only, no numbers).',
+    });
+    return;
+  }
+
+  if (agencyName && !hasLetter(agencyName)) {
+    res.status(400).json({
+      error: 'INVALID_AGENCY',
+      message: 'Agency/bureau name must contain valid letters.',
+    });
+    return;
+  }
+
+  if (!isValidPhone) {
+    res.status(400).json({
+      error: 'INVALID_PHONE',
+      message: 'Phone number must contain 7-15 digits (optional leading + and at most one space).',
+    });
+    return;
+  }
+
+  if (!city || !hasLetter(city)) {
+    res.status(400).json({
+      error: 'INVALID_CITY',
+      message: 'Please provide a valid city name.',
+    });
+    return;
+  }
+
+  if (experienceSummary && !hasLetter(experienceSummary)) {
+    res.status(400).json({
+      error: 'INVALID_EXPERIENCE',
+      message: 'Experience summary must contain valid text.',
     });
     return;
   }

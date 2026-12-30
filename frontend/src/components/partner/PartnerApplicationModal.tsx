@@ -4,9 +4,11 @@ import { AlertCircle, CheckCircle2, Send, ShieldCheck, X } from 'lucide-react';
 import { Language } from '../../types';
 import {
   PartnerApplicationResult,
+  sanitizePartnerPhoneInput,
   submitPublicPartnerApplication,
   validatePartnerApplication,
 } from '../../lib/partnerApplication';
+import { toTitleCaseInput } from '../../lib/profiles';
 
 interface PartnerApplicationModalProps {
   isOpen: boolean;
@@ -176,21 +178,20 @@ export const PartnerApplicationModal: React.FC<PartnerApplicationModalProps> = (
                 required
                 maxLength={150}
                 value={applicantName}
-                onChange={(e) => setApplicantName(e.target.value)}
+                onChange={(e) => setApplicantName(toTitleCaseInput(e.target.value))}
                 className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
               />
             </label>
 
             <label className="block space-y-1">
               <span className="text-sm font-medium text-slate-700">
-                {isUrdu ? 'ایجنسی / بیورو کا نام *' : 'Agency / Bureau Name *'}
+                {isUrdu ? 'ایجنسی / بیورو کا نام (اختیاری)' : 'Agency / Bureau Name (Optional)'}
               </span>
               <input
                 type="text"
-                required
                 maxLength={180}
                 value={agencyName}
-                onChange={(e) => setAgencyName(e.target.value)}
+                onChange={(e) => setAgencyName(toTitleCaseInput(e.target.value))}
                 className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
               />
             </label>
@@ -203,10 +204,10 @@ export const PartnerApplicationModal: React.FC<PartnerApplicationModalProps> = (
                 <input
                   type="tel"
                   required
-                  maxLength={40}
-                  placeholder="+92 300 1234567"
+                  maxLength={20}
+                  placeholder="+92 3001234567"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => setPhone(sanitizePartnerPhoneInput(e.target.value))}
                   className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
                 />
               </label>
@@ -220,7 +221,7 @@ export const PartnerApplicationModal: React.FC<PartnerApplicationModalProps> = (
                   required
                   maxLength={100}
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
+                  onChange={(e) => setCity(toTitleCaseInput(e.target.value))}
                   className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
                 />
               </label>

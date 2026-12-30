@@ -18,7 +18,7 @@ export interface PartnerApplicationRecord {
   id: string;
   reference_code: string;
   applicant_name: string;
-  agency_name: string;
+  agency_name: string | null;
   phone: string;
   email: string | null;
   city: string;
@@ -56,7 +56,12 @@ export const PartnerApplicationsReviewPanel: React.FC<PartnerApplicationsReviewP
 }) => {
   const isUrdu = language === 'ur';
   const [items, setItems] = useState<PartnerApplicationRecord[]>([]);
+  const [showAll, setShowAll] = useState(!highlightedRef);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setShowAll(!highlightedRef);
+  }, [highlightedRef]);
   const [actingId, setActingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -203,7 +208,28 @@ export const PartnerApplicationsReviewPanel: React.FC<PartnerApplicationsReviewP
         </p>
       ) : (
         <div className="space-y-3">
-          {items.map((app) => {
+          {highlightedRef && !showAll && (
+            <div className="flex items-center justify-between rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-900">
+              <span>
+                {isUrdu
+                  ? `صرف منتخب درخواست دکھائی جا رہی ہے: ${highlightedRef}`
+                  : `Showing selected application only: ${highlightedRef}`}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="font-semibold underline hover:text-blue-700"
+              >
+                {isUrdu ? 'تمام درخواستیں دکھائیں' : 'Show all'}
+              </button>
+            </div>
+          )}
+          {(highlightedRef && !showAll
+            ? items.filter(
+                (a) => a.reference_code.toLowerCase() === highlightedRef.trim().toLowerCase()
+              )
+            : items
+          ).map((app) => {
             const isHighlighted =
               Boolean(highlightedRef) &&
               app.reference_code.toLowerCase() === highlightedRef?.trim().toLowerCase();
@@ -226,7 +252,9 @@ export const PartnerApplicationsReviewPanel: React.FC<PartnerApplicationsReviewP
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="text-base font-bold text-slate-900">{app.applicant_name}</h3>
-                    <p className="text-sm font-medium text-slate-600">{app.agency_name}</p>
+                    {app.agency_name && app.agency_name.trim() !== '' && (
+                      <p className="text-sm font-medium text-slate-600">{app.agency_name}</p>
+                    )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeClass}`}>
@@ -298,16 +326,6 @@ export const PartnerApplicationsReviewPanel: React.FC<PartnerApplicationsReviewP
 
                   {canDecide && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {app.status === 'submitted' && (
-                        <button
-                          type="button"
-                          disabled={actingId === app.id}
-                          onClick={() => void handleAction(app, 'start_review')}
-                          className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-                        >
-                          {isUrdu ? 'جائزہ شروع کریں' : 'Start Review'}
-                        </button>
-                      )}
                       <button
                         type="button"
                         disabled={actingId === app.id}

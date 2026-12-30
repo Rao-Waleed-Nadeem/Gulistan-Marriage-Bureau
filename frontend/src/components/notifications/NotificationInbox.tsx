@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bell, Check, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { Bell, Check, ChevronLeft, ChevronRight, RefreshCw, Trash2 } from 'lucide-react';
 import { Language } from '../../types';
 import { AuthSession } from '../../lib/auth';
 import {
+  deleteMyNotification,
   listMyNotifications,
   markNotificationRead,
   NotificationItem,
@@ -32,6 +33,7 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(false);
   const [markingId, setMarkingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
@@ -90,6 +92,34 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
       );
     } finally {
       setMarkingId(null);
+    }
+  };
+
+  const handleDelete = async (item: NotificationItem) => {
+    if (!session || deletingId) return;
+    setDeletingId(item.id);
+    setError(null);
+    try {
+      await deleteMyNotification(session, item.id);
+      setItems((prev) => prev.filter((n) => n.id !== item.id));
+      setTotalCount((prev) => Math.max(prev - 1, 0));
+      if (!item.readAt) {
+        setUnreadCount((prev) => Math.max(prev - 1, 0));
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message === 'DELETE_NOT_ALLOWED_PENDING_REVIEW') {
+        setError(
+          isUrdu
+            ? 'اطلاع صرف درخواست منظور یا مسترد ہونے کے بعد ہی حذف کی جا سکتی ہے۔'
+            : 'This notification can only be deleted after the application is approved or rejected.'
+        );
+      } else {
+        setError(
+          isUrdu ? 'اطلاع حذف نہیں کی جا سکی۔' : 'Could not delete notification.'
+        );
+      }
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -216,6 +246,20 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
                       {isUrdu ? 'پڑھ لیا' : 'Mark read'}
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => void handleDelete(item)}
+                    disabled={deletingId === item.id}
+                    aria-label={isUrdu ? 'اطلاع حذف کریں' : 'Delete notification'}
+                    title={
+                      isUrdu
+                        ? 'منظور یا مسترد کرنے کے بعد حذف کریں'
+                        : 'Delete after approve or reject'
+                    }
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
                 </div>
               </li>
             );

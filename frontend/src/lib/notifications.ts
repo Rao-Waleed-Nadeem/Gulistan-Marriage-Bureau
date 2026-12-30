@@ -216,3 +216,44 @@ export async function markNotificationRead(
     readAt: result.read_at,
   };
 }
+
+export async function deleteMyNotification(
+  session: AuthSession | null,
+  notificationId: string
+): Promise<{ id: string; deleted: boolean }> {
+  const validation = validateSession(session);
+  if (!validation.valid || !session?.user) {
+    throw new Error('UNAUTHENTICATED: Active authenticated session required to delete notifications.');
+  }
+
+  if (!isCanonicalNotificationId(notificationId)) {
+    throw new Error('INVALID_INPUT: notificationId must be a valid UUID.');
+  }
+
+  const config = getClientConfig();
+  if (config.mode !== 'backend') {
+    return { id: notificationId, deleted: true };
+  }
+
+  const client = getSupabaseClient();
+  if (!client) {
+    throw new Error('BACKEND_NOT_CONFIGURED');
+  }
+
+  const { data, error } = await client.rpc('delete_my_notification', {
+    p_notification_id: notificationId,
+  });
+
+  if (error || !data) {
+    if (error?.message?.includes('DELETE_NOT_ALLOWED_PENDING_REVIEW')) {
+      throw new Error('DELETE_NOT_ALLOWED_PENDING_REVIEW');
+    }
+    throw new Error(`NOTIFICATION_DELETE_FAILED: ${error?.message || 'Unknown error'}`);
+  }
+
+  const result = data as { id: string; deleted: boolean };
+  return {
+    id: result.id,
+    deleted: Boolean(result.deleted),
+  };
+}

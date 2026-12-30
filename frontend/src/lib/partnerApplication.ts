@@ -2,14 +2,21 @@
  * Public External Matchmaker Application Client — GMB-EMM Option B
  * Posts exclusively to the rate-limited serverless endpoint `/api/partner-application`.
  * Never accesses Supabase directly as `anon`.
+ * Reuses the exact Profile form field validators from `./profiles`.
  */
+
+import {
+  isValidGeneralNotesText,
+  isValidPersonName,
+  isValidTaxonomyText,
+} from './profiles';
 
 export interface PartnerApplicationInput {
   applicantName: string;
-  agencyName: string;
+  agencyName?: string;
   phone: string;
   city: string;
-  email?: string;
+  email: string;
   experienceSummary?: string;
   /** Honeypot anti-bot field — must remain empty for legitimate submissions */
   website?: string;
@@ -19,6 +26,18 @@ export interface PartnerApplicationResult {
   referenceCode: string;
   status: string;
   submittedAt: string;
+}
+
+/** Matches profile form phone rule (digits, optional leading +, at most one space). */
+export const PARTNER_PHONE_REGEX = /^\+?[0-9]+(?: [0-9]+)?$/;
+
+export function sanitizePartnerPhoneInput(value: string): string {
+  const cleaned = value.replace(/[^\d+ ]/g, '');
+  const hasLeadingPlus = cleaned.startsWith('+');
+  const withoutPluses = cleaned.replace(/\+/g, '');
+  const parts = withoutPluses.split(' ');
+  const singleSpace = parts.length > 1 ? `${parts[0]} ${parts.slice(1).join('')}` : parts[0];
+  return (hasLeadingPlus ? `+${singleSpace}` : singleSpace).slice(0, 20);
 }
 
 export function validatePartnerApplication(input: PartnerApplicationInput): {
@@ -34,32 +53,32 @@ export function validatePartnerApplication(input: PartnerApplicationInput): {
   const email = (input.email || '').trim();
   const exp = (input.experienceSummary || '').trim();
 
-  if (!name || name.length > 150) {
+  if (!name || name.length > 150 || !isValidPersonName(name)) {
     return {
       valid: false,
-      errorEn: 'Please enter your full name (max 150 characters).',
-      errorUr: 'براہ کرم اپنا پورا نام درج کریں (زیادہ سے زیادہ 150 حروف)۔',
+      errorEn: 'Please enter a valid full name (letters and spaces only, no numbers).',
+      errorUr: 'براہ کرم درست پورا نام درج کریں (صرف حروف اور خالی جگہ، ہندسے نہیں)۔',
     };
   }
-  if (!agency || agency.length > 180) {
+  if (agency && (agency.length > 180 || !isValidTaxonomyText(agency))) {
     return {
       valid: false,
-      errorEn: 'Please enter your bureau or agency name.',
-      errorUr: 'براہ کرم اپنی ایجنسی یا بیورو کا نام درج کریں۔',
+      errorEn: 'Please enter a valid agency/bureau name (must contain letters, balanced brackets).',
+      errorUr: 'براہ کرم درست ایجنسی یا بیورو کا نام درج کریں۔',
     };
   }
-  if (digits.length < 7 || digits.length > 15) {
+  if (!PARTNER_PHONE_REGEX.test(phone) || digits.length < 7 || digits.length > 15) {
     return {
       valid: false,
-      errorEn: 'Please enter a valid contact phone number (7-15 digits).',
-      errorUr: 'براہ کرم درست رابطہ نمبر درج کریں (7 سے 15 ہندسے)۔',
+      errorEn: 'Phone number must contain 7-15 digits (optional leading + and at most one space).',
+      errorUr: 'فون نمبر 7 سے 15 ہندسوں پر مشتمل ہونا چاہیے (شروع میں اختیاری + اور صرف ایک اسپیس)۔',
     };
   }
-  if (!city || city.length > 100) {
+  if (!city || city.length > 100 || !isValidTaxonomyText(city)) {
     return {
       valid: false,
-      errorEn: 'Please enter your city.',
-      errorUr: 'براہ کرم اپنا شہر درج کریں۔',
+      errorEn: 'Please enter a valid city name (letters required, no punctuation-only values).',
+      errorUr: 'براہ کرم درست شہر کا نام درج کریں۔',
     };
   }
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -69,11 +88,11 @@ export function validatePartnerApplication(input: PartnerApplicationInput): {
       errorUr: 'براہ کرم درست ای میل پتہ درج کریں (منظوری اور لاگ اِن دعوت نامے کے لیے ضروری ہے)۔',
     };
   }
-  if (exp.length > 1000) {
+  if (exp && (exp.length > 1000 || !/\p{L}/u.test(exp) || !isValidGeneralNotesText(exp))) {
     return {
       valid: false,
-      errorEn: 'Experience summary must be at most 1000 characters.',
-      errorUr: 'تجربے کی تفصیل زیادہ سے زیادہ 1000 حروف ہونی چاہیے۔',
+      errorEn: 'Experience summary must contain valid text (max 1000 characters, not punctuation-only).',
+      errorUr: 'تجربے کی تفصیل درست عبارت ہونی چاہیے (زیادہ سے زیادہ 1000 حروف)۔',
     };
   }
   return { valid: true };
@@ -92,10 +111,10 @@ export async function submitPublicPartnerApplication(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       applicantName: input.applicantName.trim(),
-      agencyName: input.agencyName.trim(),
+      agencyName: input.agencyName?.trim() || '',
       phone: input.phone.trim(),
       city: input.city.trim(),
-      email: input.email?.trim() || '',
+      email: input.email.trim(),
       experienceSummary: input.experienceSummary?.trim() || '',
       website: input.website || '',
     }),
