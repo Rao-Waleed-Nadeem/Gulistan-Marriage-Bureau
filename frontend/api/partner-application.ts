@@ -195,6 +195,77 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
 
   const action = cleanText(body.action, 40) || 'send_otp';
 
+  // Check if email is already used (approved, rejected, suspended, or currently in review)
+  // before sending OTP or submitting a duplicate application.
+  const supabaseCheck = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  const { data: existingApp } = await supabaseCheck
+    .from('external_matchmaker_applications')
+    .select('status')
+    .ilike('email', email)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (existingApp?.status) {
+    const st = String(existingApp.status);
+    if (st === 'active' || st === 'approved_activation_pending') {
+      res.status(409).json({
+        error: 'EMAIL_ALREADY_APPROVED',
+        message: 'This email is already approved as a Gulistan partner. Please sign in to your account instead.',
+      });
+      return;
+    }
+    if (st === 'rejected' || st === 'revoked') {
+      res.status(409).json({
+        error: 'EMAIL_ALREADY_REJECTED',
+        message: 'An application with this email was previously rejected. Please contact Gulistan Marriage Bureau directly for any questions.',
+      });
+      return;
+    }
+    if (st === 'suspended') {
+      res.status(409).json({
+        error: 'EMAIL_ACCOUNT_SUSPENDED',
+        message: 'The partner account for this email is currently suspended. Please contact Gulistan Marriage Bureau directly.',
+      });
+      return;
+    }
+    if (st === 'submitted' || st === 'under_review' || st === 'more_information_required') {
+      res.status(409).json({
+        error: 'EMAIL_UNDER_REVIEW',
+        message: 'An application with this email has already been submitted and is currently under review. Please wait for our decision email.',
+      });
+      return;
+    }
+  }
+
+  const { data: existingPartner } = await supabaseCheck
+    .from('external_matchmakers')
+    .select('status')
+    .ilike('email', email)
+    .limit(1)
+    .maybeSingle();
+
+  if (existingPartner?.status) {
+    const pStatus = String(existingPartner.status);
+    if (pStatus === 'active') {
+      res.status(409).json({
+        error: 'EMAIL_ALREADY_APPROVED',
+        message: 'This email is already registered and approved as a Gulistan partner. Please sign in to your account.',
+      });
+      return;
+    }
+    if (pStatus === 'suspended') {
+      res.status(409).json({
+        error: 'EMAIL_ACCOUNT_SUSPENDED',
+        message: 'The partner account for this email is currently suspended. Please contact Gulistan Marriage Bureau directly.',
+      });
+      return;
+    }
+  }
+
   // STEP 1: Send 6-digit OTP to applicant email
   if (action === 'send_otp') {
     if (!isEmailProviderConfigured()) {
