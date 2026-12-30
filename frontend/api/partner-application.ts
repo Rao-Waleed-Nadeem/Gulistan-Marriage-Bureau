@@ -116,10 +116,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     res.status(400).json({
       error: 'INVALID_EMAIL',
-      message: 'Please provide a valid email address.',
+      message: 'A valid email address is required so Gulistan Bureau can send approval updates and your login invite.',
     });
     return;
   }

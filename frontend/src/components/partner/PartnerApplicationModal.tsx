@@ -228,15 +228,22 @@ export const PartnerApplicationModal: React.FC<PartnerApplicationModalProps> = (
 
             <label className="block space-y-1">
               <span className="text-sm font-medium text-slate-700">
-                {isUrdu ? 'ای میل (اختیاری)' : 'Email (Optional)'}
+                {isUrdu ? 'ای میل *' : 'Email *'}
               </span>
               <input
                 type="email"
+                required
                 maxLength={255}
+                placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
               />
+              <span className="block text-[11px] text-slate-500">
+                {isUrdu
+                  ? 'منظوری کا پیغام اور لاگ اِن دعوت نامہ اسی ای میل پر بھیجا جائے گا۔'
+                  : 'Required for approval notifications and your login invite.'}
+              </span>
             </label>
 
             <label className="block space-y-1">

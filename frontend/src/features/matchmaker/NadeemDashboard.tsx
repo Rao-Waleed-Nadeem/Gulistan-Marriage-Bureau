@@ -19,6 +19,7 @@ import { ControlledSharingModal } from '../../components/matching/ControlledShar
 import { NotificationInbox } from '../../components/notifications/NotificationInbox';
 import { PartnerDiscoveryView } from '../../components/partner/PartnerDiscoveryView';
 import { PartnerMatchRequestForm } from '../../components/partner/PartnerMatchRequestForm';
+import { PartnerApplicationsReviewPanel } from '../../components/partner/PartnerApplicationsReviewPanel';
 import { PartnerDiscoveryProfile } from '../../lib/partnerDiscovery';
 import { getCurrentSession } from '../../lib/auth';
 import { matchRepository, profileRepository } from '../../lib/repositories';
@@ -106,12 +107,14 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   const activeTab = activeTabProp || internalTab;
 
-  // Embedded GMB-EMM panels (Notifications Inbox + Partner Network Discovery & Match Request)
-  const [emmPanel, setEmmPanel] = useState<'none' | 'notifications' | 'partners'>('none');
+  // Embedded GMB-EMM panels (Notifications Inbox + Partner Applications Review + Discovery/Match Request)
+  const [emmPanel, setEmmPanel] = useState<'none' | 'notifications' | 'partners' | 'applications'>('none');
+  const [highlightedAppRef, setHighlightedAppRef] = useState<string | null>(null);
   const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
 
   const setActiveTab = (tab: 'overview' | 'profiles' | 'search' | 'followups' | 'finances') => {
     setEmmPanel('none');
+    setHighlightedAppRef(null);
     setSelectedNetworkProfile(null);
     setInternalTab(tab);
     if (onTabChange) {
@@ -618,22 +621,77 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
           {emmPanel === 'notifications' && (
             <div className="space-y-3 animate-fadeIn">
-              <button
-                type="button"
-                onClick={() => setEmmPanel('none')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEmmPanel('none')}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightedAppRef(null);
+                    setEmmPanel('applications');
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 text-sm font-medium text-blue-900 hover:bg-blue-100 cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  {isRTL ? 'تمام پارٹنر درخواستیں' : 'View Partner Applications'}
+                </button>
+              </div>
               <NotificationInbox
                 session={getCurrentSession()}
                 language={language}
                 onNavigate={(target) => {
-                  setEmmPanel('none');
-                  if (target.section === 'follow_ups') setActiveTab('followups');
-                  else if (target.section === 'profiles') setActiveTab('profiles');
+                  if (target.section === 'emm_applications') {
+                    setHighlightedAppRef(target.resourceId);
+                    setEmmPanel('applications');
+                  } else if (target.section === 'follow_ups') {
+                    setEmmPanel('none');
+                    setActiveTab('followups');
+                  } else if (target.section === 'profiles') {
+                    setEmmPanel('none');
+                    setActiveTab('profiles');
+                  } else if (target.section === 'emm_match_requests') {
+                    setEmmPanel('partners');
+                  }
                 }}
+              />
+            </div>
+          )}
+
+          {emmPanel === 'applications' && (
+            <div className="space-y-3 animate-fadeIn">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightedAppRef(null);
+                    setEmmPanel('notifications');
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  {isRTL ? 'واپس اطلاعات' : 'Back to Notifications'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightedAppRef(null);
+                    setEmmPanel('none');
+                  }}
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  {isRTL ? 'ڈیش بورڈ' : 'Dashboard'}
+                </button>
+              </div>
+              <PartnerApplicationsReviewPanel
+                session={getCurrentSession()}
+                language={language}
+                highlightedRef={highlightedAppRef}
               />
             </div>
           )}

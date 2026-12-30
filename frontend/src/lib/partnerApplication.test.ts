@@ -29,6 +29,15 @@ test('Option B: validatePartnerApplication rejects missing fields, bad phone, ba
       agencyName: 'B',
       phone: '+92 300 5551234',
       city: 'Lahore',
+    }).valid,
+    false
+  );
+  assert.equal(
+    validatePartnerApplication({
+      applicantName: 'A',
+      agencyName: 'B',
+      phone: '+92 300 5551234',
+      city: 'Lahore',
       email: 'not-an-email',
     }).valid,
     false
@@ -39,6 +48,7 @@ test('Option B: validatePartnerApplication rejects missing fields, bad phone, ba
       agencyName: 'B',
       phone: '+92 300 5551234',
       city: 'Lahore',
+      email: 'a@example.invalid',
       experienceSummary: 'x'.repeat(1001),
     }).valid,
     false

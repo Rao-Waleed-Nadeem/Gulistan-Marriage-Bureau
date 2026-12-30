@@ -62,11 +62,11 @@ export function validatePartnerApplication(input: PartnerApplicationInput): {
       errorUr: 'براہ کرم اپنا شہر درج کریں۔',
     };
   }
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return {
       valid: false,
-      errorEn: 'Please enter a valid email address.',
-      errorUr: 'براہ کرم درست ای میل پتہ درج کریں۔',
+      errorEn: 'Please enter a valid email address (required for approval updates and login invite).',
+      errorUr: 'براہ کرم درست ای میل پتہ درج کریں (منظوری اور لاگ اِن دعوت نامے کے لیے ضروری ہے)۔',
     };
   }
   if (exp.length > 1000) {
