@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Info, RefreshCw, Users } from 'lucide-react';
+import { ArrowLeft, Ban, CheckCircle2, Info, RefreshCw, Trash2, Users } from 'lucide-react';
 import { Language } from '../../types';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import {
@@ -22,6 +22,8 @@ export const NadeemExternalMatchmakersDirectoryPanel: React.FC<
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'none' | 'details' | 'profiles'>('none');
   const [selectedProfileId, setSelectedProfileId] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   const loadDirectory = useCallback(async () => {
     const client = getSupabaseClient();
@@ -58,6 +60,78 @@ export const NadeemExternalMatchmakersDirectoryPanel: React.FC<
     [selectedMatchmaker, selectedProfileId]
   );
 
+  const handleSetPartnerStatus = async (mm: DirectoryMatchmakerRecord, nextStatus: 'active' | 'suspended' | 'inactive') => {
+    const label =
+      nextStatus === 'suspended'
+        ? 'Restrict / Suspend'
+        : nextStatus === 'inactive'
+          ? 'Deactivate'
+          : 'Reactivate';
+    if (!window.confirm(`${label} external matchmaker "${mm.contact_person}" (${mm.code})?`)) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    setActionBusy(true);
+    setFeedback(null);
+    try {
+      const { error: rpcErr } = await client.rpc('set_external_matchmaker_status', {
+        p_matchmaker_id: mm.id,
+        p_status: nextStatus,
+      });
+      if (rpcErr) throw new Error(rpcErr.message);
+      setFeedback({
+        kind: 'ok',
+        text: isUrdu
+          ? `${mm.contact_person} کی حیثیت ${nextStatus} کر دی گئی۔`
+          : `Updated ${mm.contact_person} status to ${nextStatus}.`,
+      });
+      await loadDirectory();
+    } catch (err: unknown) {
+      setFeedback({ kind: 'err', text: err instanceof Error ? err.message : 'Status update failed.' });
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleRemovePartner = async (mm: DirectoryMatchmakerRecord) => {
+    if (
+      !window.confirm(
+        isUrdu
+          ? `کیا آپ واقعی "${mm.contact_person}" کی رسائی ختم/حذف کرنا چاہتے ہیں؟`
+          : `Remove "${mm.contact_person}" (${mm.code}) and revoke their login access? If they have submitted profiles, their account will be permanently suspended.`
+      )
+    )
+      return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    setActionBusy(true);
+    setFeedback(null);
+    try {
+      const { data, error: rpcErr } = await client.rpc('remove_external_matchmaker', {
+        p_matchmaker_id: mm.id,
+      });
+      if (rpcErr) throw new Error(rpcErr.message);
+      const mode = (data as { mode?: string })?.mode;
+      setSelectedId(null);
+      setViewMode('none');
+      setFeedback({
+        kind: 'ok',
+        text:
+          mode === 'deleted'
+            ? isUrdu
+              ? 'بیرونی میچ میکر کو ہٹا دیا گیا۔'
+              : 'External matchmaker removed and login deleted.'
+            : isUrdu
+              ? 'لاگ اِن رسائی منسوخ کر دی گئی اور میچ میکر معطل کر دیا گیا (موجودہ پروفائلز محفوظ ہیں)۔'
+              : 'Login access revoked and partner suspended (existing profiles preserved).',
+      });
+      await loadDirectory();
+    } catch (err: unknown) {
+      setFeedback({ kind: 'err', text: err instanceof Error ? err.message : 'Removal failed.' });
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   return (
     <section
       dir={isUrdu ? 'rtl' : 'ltr'}
@@ -93,6 +167,17 @@ export const NadeemExternalMatchmakersDirectoryPanel: React.FC<
       {error && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
           {error}
+        </div>
+      )}
+      {feedback && (
+        <div
+          className={`rounded-xl border px-4 py-3 text-sm ${
+            feedback.kind === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {feedback.text}
         </div>
       )}
 
@@ -171,33 +256,68 @@ export const NadeemExternalMatchmakersDirectoryPanel: React.FC<
           </div>
 
           {viewMode === 'details' && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                [isUrdu ? 'نام' : 'Contact Person', selectedMatchmaker.contact_person],
-                [isUrdu ? 'کوڈ' : 'Partner Code', selectedMatchmaker.code],
-                [isUrdu ? 'ایجنسی / بیورو' : 'Agency / Bureau', selectedMatchmaker.agency_name],
-                [isUrdu ? 'شہر' : 'City', selectedMatchmaker.city],
-                [isUrdu ? 'حیثیت' : 'Status', selectedMatchmaker.status],
-                [isUrdu ? 'فون' : 'Phone', selectedMatchmaker.phone],
-                [isUrdu ? 'ای میل' : 'Email', selectedMatchmaker.email || '—'],
-                [
-                  isUrdu ? 'کمیشن ماڈل' : 'Commission Model',
-                  selectedMatchmaker.commission_model || '—',
-                ],
-                [isUrdu ? 'شمولیت کی تاریخ' : 'Joined At', formatDirectoryTimestamp(selectedMatchmaker.joined_at)],
-                [isUrdu ? 'آخری اپ ڈیٹ' : 'Last Updated', formatDirectoryTimestamp(selectedMatchmaker.updated_at)],
-                [isUrdu ? 'کل پروفائلز' : 'Total Profiles', String(selectedMatchmaker.profiles.length)],
-                [isUrdu ? 'منظور شدہ' : 'Approved', String(selectedMatchmaker.approved_count)],
-                [isUrdu ? 'زیرِ جائزہ' : 'Pending Review', String(selectedMatchmaker.pending_count)],
-                [isUrdu ? 'مسترد / غیر فعال' : 'Rejected / Inactive', String(selectedMatchmaker.rejected_count)],
-              ].map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-[#E7E2D8] bg-[#F7F3EA]/40 p-3">
-                  <span className="block text-[11px] font-medium text-[#68716D]">{label}</span>
-                  <span className="mt-0.5 block break-words text-sm font-semibold text-[#182848]">
-                    {value}
-                  </span>
-                </div>
-              ))}
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  [isUrdu ? 'نام' : 'Contact Person', selectedMatchmaker.contact_person],
+                  [isUrdu ? 'کوڈ' : 'Partner Code', selectedMatchmaker.code],
+                  [isUrdu ? 'ایجنسی / بیورو' : 'Agency / Bureau', selectedMatchmaker.agency_name],
+                  [isUrdu ? 'شہر' : 'City', selectedMatchmaker.city],
+                  [isUrdu ? 'حیثیت' : 'Status', selectedMatchmaker.status],
+                  [isUrdu ? 'فون' : 'Phone', selectedMatchmaker.phone],
+                  [isUrdu ? 'ای میل' : 'Email', selectedMatchmaker.email || '—'],
+                  [
+                    isUrdu ? 'کمیشن ماڈل' : 'Commission Model',
+                    selectedMatchmaker.commission_model || '—',
+                  ],
+                  [isUrdu ? 'شمولیت کی تاریخ' : 'Joined At', formatDirectoryTimestamp(selectedMatchmaker.joined_at)],
+                  [isUrdu ? 'آخری اپ ڈیٹ' : 'Last Updated', formatDirectoryTimestamp(selectedMatchmaker.updated_at)],
+                  [isUrdu ? 'کل پروفائلز' : 'Total Profiles', String(selectedMatchmaker.profiles.length)],
+                  [isUrdu ? 'منظور شدہ' : 'Approved', String(selectedMatchmaker.approved_count)],
+                  [isUrdu ? 'زیرِ جائزہ' : 'Pending Review', String(selectedMatchmaker.pending_count)],
+                  [isUrdu ? 'مسترد / غیر فعال' : 'Rejected / Inactive', String(selectedMatchmaker.rejected_count)],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-[#E7E2D8] bg-[#F7F3EA]/40 p-3">
+                    <span className="block text-[11px] font-medium text-[#68716D]">{label}</span>
+                    <span className="mt-0.5 block break-words text-sm font-semibold text-[#182848]">
+                      {value}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#E7E2D8] bg-slate-50 p-4">
+                {selectedMatchmaker.status === 'active' ? (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => void handleSetPartnerStatus(selectedMatchmaker, 'suspended')}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Ban className="h-4 w-4" />
+                    <span>{isUrdu ? 'محدود / معطل کریں' : 'Restrict / Suspend Partner'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={() => void handleSetPartnerStatus(selectedMatchmaker, 'active')}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 text-xs font-bold text-emerald-900 hover:bg-emerald-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>{isUrdu ? 'دوبارہ فعال کریں' : 'Reactivate Partner'}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={actionBusy}
+                  onClick={() => void handleRemovePartner(selectedMatchmaker)}
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-4 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  <span>{isUrdu ? 'رسائی ختم / ہٹائیں' : 'Remove / Revoke Access'}</span>
+                </button>
+              </div>
             </div>
           )}
 

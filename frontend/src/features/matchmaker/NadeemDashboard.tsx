@@ -26,6 +26,7 @@ import { ShareOwnProfilesPanel } from '../../components/partner/ShareOwnProfiles
 import { PartnerDiscoveryProfile } from '../../lib/partnerDiscovery';
 import { getCurrentSession } from '../../lib/auth';
 import { matchRepository, profileRepository } from '../../lib/repositories';
+import { getSupabaseClient } from '../../lib/supabaseClient';
 import { useDialogHistory } from '../../hooks/useDialogHistory';
 import { MatchReview } from './MatchReview';
 import { FollowUpsView } from './FollowUpsView';
@@ -1468,6 +1469,30 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 }
               : undefined
           }
+          onArchiveProfile={async (prof) => {
+            const client = getSupabaseClient();
+            if (!client) return;
+            const { error } = await client.rpc('archive_profile_secure', {
+              p_profile_id: prof.databaseId || prof.id,
+            });
+            if (error) {
+              alert(error.message);
+              return;
+            }
+            window.location.reload();
+          }}
+          onDeleteProfile={async (prof) => {
+            const client = getSupabaseClient();
+            if (!client) return;
+            const { error } = await client.rpc('delete_profile_secure', {
+              p_profile_id: prof.databaseId || prof.id,
+            });
+            if (error) {
+              alert(error.message);
+              return;
+            }
+            window.location.reload();
+          }}
         />
       )}
 

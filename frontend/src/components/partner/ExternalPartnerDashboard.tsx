@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bell, CheckCircle2, Clock, FileText, LayoutGrid, Search, Settings, ShieldCheck, UserPlus, Users, XCircle } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, CheckCircle2, Clock, FileText, LayoutGrid, Search, Settings, ShieldCheck, Trash2, UserPlus, Users, XCircle } from 'lucide-react';
 import { Language, ProfileRecord } from '../../types';
 import { AuthSession } from '../../lib/auth';
 import { getSupabaseClient } from '../../lib/supabaseClient';
@@ -183,6 +183,50 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
         text: isUrdu ? 'درخواست واپس نہیں لی جا سکی۔' : 'Could not withdraw request.',
       });
     }
+  };
+
+  const handleArchiveOwnProfile = async (profileId: string) => {
+    const ok = window.confirm(
+      isUrdu
+        ? 'کیا آپ واقعی اس پروفائل کو آرکائیو کرنا چاہتے ہیں؟'
+        : 'Archive this profile? It will be moved to Rejected / In Review as inactive.'
+    );
+    if (!ok) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { error } = await client.rpc('archive_profile_secure', { p_profile_id: profileId });
+    if (error) {
+      setFeedback({ kind: 'err', text: error.message });
+      return;
+    }
+    setSelectedOwnProfile(null);
+    setFeedback({
+      kind: 'ok',
+      text: isUrdu ? 'پروفائل آرکائیو کر دی گئی۔' : 'Profile archived.',
+    });
+    await loadPartnerData();
+  };
+
+  const handleDeleteOwnProfile = async (profileId: string) => {
+    const ok = window.confirm(
+      isUrdu
+        ? 'کیا آپ واقعی اس پروفائل کو مستقل حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکتا۔'
+        : 'Permanently delete this profile? This action cannot be undone.'
+    );
+    if (!ok) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { error } = await client.rpc('delete_profile_secure', { p_profile_id: profileId });
+    if (error) {
+      setFeedback({ kind: 'err', text: error.message });
+      return;
+    }
+    setSelectedOwnProfile(null);
+    setFeedback({
+      kind: 'ok',
+      text: isUrdu ? 'پروفائل حذف کر دی گئی۔' : 'Profile deleted permanently.',
+    });
+    await loadPartnerData();
   };
 
   const handleSaveWizardProfile = async (record: ProfileRecord) => {
@@ -519,12 +563,32 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
                 <span>{isUrdu ? 'واپس میری پروفائلز' : 'Back to My Profiles'}</span>
               </button>
 
-              <div className="rounded-2xl border border-[#B69A62]/50 bg-[#F7F3EA] p-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-2xl border border-[#B69A62]/50 bg-[#F7F3EA] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <span className="font-mono text-xs font-bold text-[#68716D]">{selectedOwnProfile.reference_code}</span>
                   <h3 className="text-lg font-bold text-[#182848]">{selectedOwnProfile.display_name}</h3>
                 </div>
-                {renderStatusBadge(selectedOwnProfile.status)}
+                <div className="flex flex-wrap items-center gap-2">
+                  {renderStatusBadge(selectedOwnProfile.status)}
+                  {selectedOwnProfile.status !== 'inactive' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleArchiveOwnProfile(selectedOwnProfile.id)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                      <span>{isUrdu ? 'آرکائیو' : 'Archive'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteOwnProfile(selectedOwnProfile.id)}
+                    className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{isUrdu ? 'حذف کریں' : 'Delete'}</span>
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

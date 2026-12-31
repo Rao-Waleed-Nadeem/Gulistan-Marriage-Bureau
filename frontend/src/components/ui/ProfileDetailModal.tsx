@@ -26,7 +26,9 @@ import {
   Heart, 
   FileText,
   Calendar,
-  Sparkles
+  Sparkles,
+  Archive,
+  Trash2
 } from 'lucide-react';
 import { formatPKR } from '../../utils/finance';
 import { convertMarlaToKanal } from '../../utils/units';
@@ -41,6 +43,8 @@ interface ProfileDetailModalProps {
   showInternalNotes?: boolean;
   onToggleIncomeDisclosure?: (profile: ProfileRecord, nextDisclosed: boolean) => Promise<void> | void;
   onUpdateStatus?: (profile: ProfileRecord, nextStatus: ProfileStatus) => Promise<void> | void;
+  onArchiveProfile?: (profile: ProfileRecord) => Promise<void> | void;
+  onDeleteProfile?: (profile: ProfileRecord) => Promise<void> | void;
 }
 
 export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
@@ -53,6 +57,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
   showInternalNotes = false,
   onToggleIncomeDisclosure,
   onUpdateStatus,
+  onArchiveProfile,
+  onDeleteProfile,
 }) => {
   const [disclosureDraft, setDisclosureDraft] = React.useState<DisclosureDraftState>(INITIAL_DISCLOSURE_DRAFT);
   const [pendingStatus, setPendingStatus] = React.useState<ProfileStatus | null>(null);
@@ -667,7 +673,57 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onArchiveProfile && profile.status !== 'inactive' && (
+              <button
+                type="button"
+                disabled={isSavingAny}
+                onClick={async () => {
+                  const ok = window.confirm(
+                    isRTL
+                      ? 'کیا آپ واقعی اس پروفائل کو آرکائیو کرنا چاہتے ہیں؟'
+                      : 'Archive this profile? It will be marked inactive and can be reviewed later.'
+                  );
+                  if (!ok) return;
+                  setIsUpdatingStatus(true);
+                  try {
+                    await onArchiveProfile(profile);
+                    onClose();
+                  } finally {
+                    setIsUpdatingStatus(false);
+                  }
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-200 cursor-pointer disabled:opacity-50"
+              >
+                <Archive className="h-3.5 w-3.5" />
+                <span>{isRTL ? 'آرکائیو' : 'Archive'}</span>
+              </button>
+            )}
+            {onDeleteProfile && (
+              <button
+                type="button"
+                disabled={isSavingAny}
+                onClick={async () => {
+                  const ok = window.confirm(
+                    isRTL
+                      ? 'کیا آپ واقعی اس پروفائل کو مستقل حذف کرنا چاہتے ہیں؟ یہ عمل واپس نہیں ہو سکتا۔'
+                      : 'Permanently delete this profile? This action cannot be undone.'
+                  );
+                  if (!ok) return;
+                  setIsUpdatingStatus(true);
+                  try {
+                    await onDeleteProfile(profile);
+                    onClose();
+                  } finally {
+                    setIsUpdatingStatus(false);
+                  }
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{isRTL ? 'حذف کریں' : 'Delete'}</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={!hasPendingChanges || isSavingAny}
