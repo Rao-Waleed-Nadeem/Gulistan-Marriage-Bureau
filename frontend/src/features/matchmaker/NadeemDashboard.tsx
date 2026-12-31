@@ -22,6 +22,7 @@ import { PartnerMatchRequestForm } from '../../components/partner/PartnerMatchRe
 import { PartnerApplicationsReviewPanel } from '../../components/partner/PartnerApplicationsReviewPanel';
 import { NadeemPartnerApprovalsPanel } from '../../components/partner/NadeemPartnerApprovalsPanel';
 import { NadeemExternalMatchmakersDirectoryPanel } from '../../components/partner/NadeemExternalMatchmakersDirectoryPanel';
+import { NadeemMatchRequestsPanel } from '../../components/partner/NadeemMatchRequestsPanel';
 import { ShareOwnProfilesPanel } from '../../components/partner/ShareOwnProfilesPanel';
 import { PartnerDiscoveryProfile } from '../../lib/partnerDiscovery';
 import { getCurrentSession } from '../../lib/auth';
@@ -111,9 +112,9 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   const activeTab = activeTabProp || internalTab;
 
-  // Embedded GMB-EMM panels (Notifications Inbox + Partner Applications + Approvals + Directory + Share Own Profiles)
+  // Embedded GMB-EMM panels (Notifications Inbox + Partner Applications + Approvals + Directory + Match Requests + Share Own Profiles)
   const [emmPanel, setEmmPanel] = useState<
-    'none' | 'notifications' | 'partners' | 'applications' | 'approvals' | 'directory' | 'share_own'
+    'none' | 'notifications' | 'partners' | 'applications' | 'approvals' | 'directory' | 'match_requests' | 'share_own'
   >('none');
   const [highlightedAppRef, setHighlightedAppRef] = useState<string | null>(null);
   const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
@@ -688,6 +689,43 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
               type="button"
               onClick={() => {
                 setSelectedNetworkProfile(null);
+                setEmmPanel((prev) => (prev === 'match_requests' ? 'none' : 'match_requests'));
+              }}
+              className={`flex flex-col items-start p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all text-start group cursor-pointer ${
+                emmPanel === 'match_requests'
+                  ? 'bg-[#182848] border-[#182848] text-white'
+                  : 'bg-white/70 hover:bg-white border-[#E7E2D8] hover:border-[#182848] text-[#252E2C]'
+              }`}
+            >
+              <div
+                className={`flex h-11 w-11 items-center justify-center rounded-xl border mb-3 group-hover:scale-105 transition-transform ${
+                  emmPanel === 'match_requests'
+                    ? 'bg-white/15 text-white border-white/25'
+                    : 'bg-purple-50 text-purple-900 border-purple-200'
+                }`}
+              >
+                <Sparkles className="w-5 h-5" />
+              </div>
+              <span
+                className={`font-bold text-sm sm:text-base leading-snug ${
+                  emmPanel === 'match_requests' ? 'text-white' : 'text-[#182848]'
+                }`}
+              >
+                {isRTL ? 'میچ درخواستیں' : 'Match Requests'}
+              </span>
+              <span
+                className={`text-[11px] mt-1 ${
+                  emmPanel === 'match_requests' ? 'text-white/80' : 'text-[#68716D]'
+                }`}
+              >
+                {isRTL ? 'پارٹنر کراس میچ جائزہ' : 'Cross-match queue'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedNetworkProfile(null);
                 setEmmPanel((prev) => (prev === 'share_own' ? 'none' : 'share_own'));
               }}
               className={`flex flex-col items-start p-4 sm:p-5 rounded-2xl border shadow-xs hover:shadow-md transition-all text-start group cursor-pointer ${
@@ -761,7 +799,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                     setEmmPanel('none');
                     setActiveTab('profiles');
                   } else if (target.section === 'emm_match_requests') {
-                    setEmmPanel('partners');
+                    setEmmPanel('match_requests');
                   }
                 }}
               />
@@ -826,6 +864,20 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
               </button>
               <NadeemExternalMatchmakersDirectoryPanel language={language} />
+            </div>
+          )}
+
+          {emmPanel === 'match_requests' && (
+            <div className="space-y-3 animate-fadeIn">
+              <button
+                type="button"
+                onClick={() => setEmmPanel('none')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#E7E2D8] bg-white px-4 text-sm font-medium text-[#182848] hover:bg-slate-50 cursor-pointer"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                {isRTL ? 'واپس ڈیش بورڈ' : 'Back to Dashboard'}
+              </button>
+              <NadeemMatchRequestsPanel language={language} />
             </div>
           )}
 

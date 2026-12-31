@@ -226,6 +226,87 @@ export const PartnerProfileLifecycleControls: React.FC<{
     }
   };
 
+  const handleReviewAction = async (action: 'approve' | 'reject') => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { error } = await client.rpc('review_partner_profile', {
+        p_profile_id: profile.id,
+        p_action: action,
+        p_safe_note: null,
+        p_internal_note: null,
+      });
+      if (error) throw new Error(error.message);
+      setMsg({
+        kind: 'ok',
+        text:
+          action === 'approve'
+            ? isUrdu
+              ? 'پروفائل منظور کر لی گئی۔ پارٹنر کو اطلاع بھیج دی گئی۔'
+              : 'Profile approved. Partner notified.'
+            : isUrdu
+              ? 'پروفائل مسترد کر دی گئی (اب صرف پڑھنے کے قابل ہے)۔'
+              : 'Profile rejected and marked Restricted (read-only).',
+      });
+      await onChanged();
+    } catch (err: unknown) {
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Action failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Restricted profiles are strictly READ-ONLY (no status-change controls allowed)
+  if (profile.status === 'restricted') {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
+        {isUrdu
+          ? 'یہ پروفائل مسترد / محدود (Restricted) ہے۔ یہ صرف پڑھنے کے لیے ہے اور اس کی حیثیت تبدیل نہیں کی جا سکتی۔'
+          : 'This profile is Restricted — Read-only. Status cannot be changed.'}
+      </div>
+    );
+  }
+
+  // Pending-review profiles MUST be Approved or Rejected first before Active/Inactive toggling
+  if (profile.status === 'pending_review') {
+    return (
+      <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+        <p className="text-xs font-bold text-amber-950">
+          {isUrdu
+            ? 'یہ پروفائل زیرِ جائزہ ہے — پہلے منظور یا مسترد کریں:'
+            : 'Pending Review — Approve or Reject this profile first:'}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleReviewAction('approve')}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+            <span>{isUrdu ? 'منظور کریں' : 'Approve'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleReviewAction('reject')}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-rose-700 px-5 text-xs font-bold text-white hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
+          >
+            <XCircle className="h-4 w-4" />
+            <span>{isUrdu ? 'مسترد کریں' : 'Reject'}</span>
+          </button>
+        </div>
+        {msg && (
+          <div className={`rounded-xl border px-3 py-2 text-xs ${msg.kind === 'ok' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`}>
+            {msg.text}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3 rounded-2xl border border-[#E7E2D8] bg-[#F7F3EA]/70 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">

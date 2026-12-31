@@ -198,7 +198,12 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
     if (!client) return;
     const { error } = await client.rpc('archive_profile_secure', { p_profile_id: profileId });
     if (error) {
-      setFeedback({ kind: 'err', text: error.message });
+      const friendly = error.message.includes('ACTIVE_MATCH_REQUEST_EXISTS')
+        ? isUrdu
+          ? 'اس پروفائل کے لیے فعال میچ درخواست موجود ہے۔ آرکائیو کرنے سے پہلے میچ درخواست واپس لیں۔'
+          : 'An active match request exists for this profile. Please withdraw the match request first before archiving.'
+        : error.message;
+      setFeedback({ kind: 'err', text: friendly });
       return;
     }
     setSelectedOwnProfile(null);
@@ -220,7 +225,12 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
     if (!client) return;
     const { data, error } = await client.rpc('restore_archived_profile_secure', { p_profile_id: profileId });
     if (error) {
-      setFeedback({ kind: 'err', text: error.message });
+      const friendly = error.message.includes('ACTIVE_MATCH_REQUEST_EXISTS')
+        ? isUrdu
+          ? 'اس پروفائل کے لیے فعال میچ درخواست موجود ہے۔ آرکائیو کرنے سے پہلے میچ درخواست واپس لیں۔'
+          : 'An active match request exists for this profile. Please withdraw the match request first before archiving.'
+        : error.message;
+      setFeedback({ kind: 'err', text: friendly });
       return;
     }
     const restoredStatus = String((data as { status?: string })?.status || 'active');
@@ -250,7 +260,12 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
     if (!client) return;
     const { error } = await client.rpc('delete_profile_secure', { p_profile_id: profileId });
     if (error) {
-      setFeedback({ kind: 'err', text: error.message });
+      const friendly = error.message.includes('ACTIVE_MATCH_REQUEST_EXISTS')
+        ? isUrdu
+          ? 'اس پروفائل کے لیے فعال میچ درخواست موجود ہے۔ آرکائیو کرنے سے پہلے میچ درخواست واپس لیں۔'
+          : 'An active match request exists for this profile. Please withdraw the match request first before archiving.'
+        : error.message;
+      setFeedback({ kind: 'err', text: friendly });
       return;
     }
     setSelectedOwnProfile(null);
