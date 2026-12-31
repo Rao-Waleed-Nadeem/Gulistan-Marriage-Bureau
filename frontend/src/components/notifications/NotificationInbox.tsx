@@ -227,16 +227,23 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
       ) : (
         <ul className="divide-y divide-slate-200">
           {items.map((item) => {
-            const routeTarget = session?.user
-              ? resolveNotificationRoute(item, session.user.role)
-              : null;
-            const isUnread = !item.readAt;
+            const isProfileUnavailable = item.profileAvailable === false;
+            const routeTarget =
+              !isProfileUnavailable && session?.user
+                ? resolveNotificationRoute(item, session.user.role)
+                : null;
+            const isUnread = !item.readAt && !isProfileUnavailable;
 
             return (
               <li
                 key={item.id}
+                aria-disabled={isProfileUnavailable || undefined}
                 className={`flex flex-col gap-2 py-3 sm:flex-row sm:items-start sm:justify-between ${
-                  isUnread ? 'bg-blue-50/50 -mx-2 rounded-xl px-2' : ''
+                  isProfileUnavailable
+                    ? 'cursor-not-allowed select-none opacity-60 bg-slate-50 -mx-2 rounded-xl px-2'
+                    : isUnread
+                      ? 'bg-blue-50/50 -mx-2 rounded-xl px-2'
+                      : ''
                 }`}
               >
                 <div className="min-w-0 flex-1">
@@ -251,14 +258,22 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
                       {item.safeTitle}
                     </p>
                   </div>
-                  <p className="mt-1 text-sm text-slate-600">{item.safeBody}</p>
+                  {isProfileUnavailable ? (
+                    <p className="mt-1 text-sm font-medium italic text-slate-500">
+                      {isUrdu
+                        ? 'یہ پروفائل فی الحال دستیاب نہیں ہے۔'
+                        : 'This profile is currently not available.'}
+                    </p>
+                  ) : (
+                    <p className="mt-1 text-sm text-slate-600">{item.safeBody}</p>
+                  )}
                   <p className="mt-1 text-xs text-slate-400">
                     {new Date(item.createdAt).toLocaleString(isUrdu ? 'ur-PK' : 'en-PK')}
                   </p>
                 </div>
 
                 <div className="flex shrink-0 items-center gap-2">
-                  {routeTarget && onNavigate && (
+                  {routeTarget && onNavigate && !isProfileUnavailable && (
                     <button
                       type="button"
                       onClick={() => handleOpen(item)}
@@ -267,7 +282,7 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
                       {isUrdu ? 'دیکھیں' : 'Open'}
                     </button>
                   )}
-                  {isUnread && (
+                  {isUnread && !isProfileUnavailable && (
                     <button
                       type="button"
                       onClick={() => void handleMarkRead(item)}

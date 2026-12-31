@@ -1494,30 +1494,40 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 }
               : undefined
           }
-          onArchiveProfile={async (prof) => {
-            const client = getSupabaseClient();
-            if (!client) return;
-            const { error } = await client.rpc('archive_profile_secure', {
-              p_profile_id: prof.databaseId || prof.id,
-            });
-            if (error) {
-              alert(error.message);
-              return;
-            }
-            window.location.reload();
-          }}
-          onDeleteProfile={async (prof) => {
-            const client = getSupabaseClient();
-            if (!client) return;
-            const { error } = await client.rpc('delete_profile_secure', {
-              p_profile_id: prof.databaseId || prof.id,
-            });
-            if (error) {
-              alert(error.message);
-              return;
-            }
-            window.location.reload();
-          }}
+          onArchiveProfile={
+            selectedProfileForDetails.source === 'walk_in' ||
+            selectedProfileForDetails.source === 'phone_referral'
+              ? async (prof) => {
+                  const client = getSupabaseClient();
+                  if (!client) return;
+                  const { error } = await client.rpc('archive_profile_secure', {
+                    p_profile_id: prof.databaseId || prof.id,
+                  });
+                  if (error) {
+                    alert(error.message);
+                    return;
+                  }
+                  window.location.reload();
+                }
+              : undefined
+          }
+          onDeleteProfile={
+            selectedProfileForDetails.source === 'walk_in' ||
+            selectedProfileForDetails.source === 'phone_referral'
+              ? async (prof) => {
+                  const client = getSupabaseClient();
+                  if (!client) return;
+                  const { error } = await client.rpc('delete_profile_secure', {
+                    p_profile_id: prof.databaseId || prof.id,
+                  });
+                  if (error) {
+                    alert(error.message);
+                    return;
+                  }
+                  window.location.reload();
+                }
+              : undefined
+          }
         />
       )}
 

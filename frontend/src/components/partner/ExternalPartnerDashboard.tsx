@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, ArrowLeft, Bell, CheckCircle2, Clock, FileText, LayoutGrid, Search, Settings, ShieldCheck, Trash2, UserPlus, Users, XCircle } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, CheckCircle2, Clock, FileText, LayoutGrid, RotateCcw, Search, Settings, ShieldCheck, Trash2, UserPlus, Users, XCircle } from 'lucide-react';
 import { Language, ProfileRecord } from '../../types';
 import { AuthSession } from '../../lib/auth';
 import { getSupabaseClient } from '../../lib/supabaseClient';
@@ -207,6 +207,36 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       text: isUrdu ? 'پروفائل آرکائیو کر دی گئی۔' : 'Profile archived.',
     });
     await loadPartnerData();
+  };
+
+  const handleRestoreOwnProfile = async (profileId: string) => {
+    const ok = window.confirm(
+      isUrdu
+        ? 'کیا آپ اس آرکائیو پروفائل کو دوبارہ اس کی پچھلی حالت میں فعال کرنا چاہتے ہیں؟'
+        : 'Restore this archived profile back to its exact previous status?'
+    );
+    if (!ok) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    const { data, error } = await client.rpc('restore_archived_profile_secure', { p_profile_id: profileId });
+    if (error) {
+      setFeedback({ kind: 'err', text: error.message });
+      return;
+    }
+    const restoredStatus = String((data as { status?: string })?.status || 'active');
+    setSelectedOwnProfile(null);
+    setFeedback({
+      kind: 'ok',
+      text: isUrdu
+        ? `پروفائل کامیابی سے بحال کر دی گئی (حیثیت: ${restoredStatus})۔`
+        : `Profile restored to its previous status (${restoredStatus.replace(/_/g, ' ')}).`,
+    });
+    await loadPartnerData();
+    if (restoredStatus === 'pending_review') {
+      setProfileBucket('in_review');
+    } else if (restoredStatus === 'approved' || restoredStatus === 'active' || restoredStatus === 'introduction_authorized') {
+      setProfileBucket('approved');
+    }
   };
 
   const handleDeleteOwnProfile = async (profileId: string) => {
@@ -595,6 +625,16 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {renderStatusBadge(selectedOwnProfile.status)}
+                  {selectedOwnProfile.status === 'inactive' && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRestoreOwnProfile(selectedOwnProfile.id)}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      <span>{isUrdu ? 'دوبارہ بحال کریں' : 'Restore Profile'}</span>
+                    </button>
+                  )}
                   {selectedOwnProfile.status !== 'inactive' && (
                     <button
                       type="button"

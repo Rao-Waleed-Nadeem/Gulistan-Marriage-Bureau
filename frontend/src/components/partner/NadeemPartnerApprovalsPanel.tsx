@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck, Trash2, User, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck, User, XCircle } from 'lucide-react';
 import { Language } from '../../types';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 
@@ -182,8 +182,8 @@ export const PartnerProfileLifecycleControls: React.FC<{
   profile: DirectoryProfileRecord;
   isUrdu: boolean;
   onChanged: () => Promise<void> | void;
-  onDeleted: () => Promise<void> | void;
-}> = ({ profile, isUrdu, onChanged, onDeleted }) => {
+  onDeleted?: () => Promise<void> | void;
+}> = ({ profile, isUrdu, onChanged }) => {
   const [stagedStatus, setStagedStatus] = useState<'active' | 'inactive' | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -215,34 +215,12 @@ export const PartnerProfileLifecycleControls: React.FC<{
       setMsg({
         kind: 'ok',
         text: isUrdu
-          ? `پروفائل اب ${stagedStatus === 'active' ? 'فعال' : 'غیر فعال'} ہے۔`
+          ? `پروفائل اب ${stagedStatus === 'active' ? 'فعال' : 'غیر فعال'} ہے۔ پارٹنر کو اطلاع بھیج دی گئی۔`
           : `Profile is now ${stagedStatus}. Partner notified.`,
       });
       await onChanged();
     } catch (err: unknown) {
       setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Update failed.' });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleDelete = async () => {
-    const ok = window.confirm(
-      isUrdu
-        ? 'کیا آپ واقعی اس پروفائل کو ڈیٹا بیس سے مستقل حذف کرنا چاہتے ہیں؟'
-        : `Permanently delete ${profile.reference_code} from the database? This cannot be undone.`
-    );
-    if (!ok) return;
-    const client = getSupabaseClient();
-    if (!client) return;
-    setBusy(true);
-    setMsg(null);
-    try {
-      const { error } = await client.rpc('delete_profile_secure', { p_profile_id: profile.id });
-      if (error) throw new Error(error.message);
-      await onDeleted();
-    } catch (err: unknown) {
-      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Delete failed.' });
     } finally {
       setBusy(false);
     }
@@ -267,15 +245,11 @@ export const PartnerProfileLifecycleControls: React.FC<{
           </span>
         </div>
 
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void handleDelete()}
-          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-          <span>{isUrdu ? 'حذف کریں' : 'Delete from DB'}</span>
-        </button>
+        <span className="text-[11px] text-[#68716D]">
+          {isUrdu
+            ? 'آرکائیو/حذف صرف متعلقہ پارٹنر کر سکتا ہے۔'
+            : 'Archive/Delete restricted to owning partner'}
+        </span>
       </div>
 
       <p className="text-[11px] text-[#68716D]">

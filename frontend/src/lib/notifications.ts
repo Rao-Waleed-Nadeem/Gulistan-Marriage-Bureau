@@ -25,6 +25,7 @@ export interface NotificationItem {
   resourceId: string | null;
   createdAt: string;
   readAt: string | null;
+  profileAvailable?: boolean;
 }
 
 export interface NotificationPage {
@@ -102,6 +103,7 @@ interface RawNotificationRow {
   resource_id: string | null;
   created_at: string;
   read_at: string | null;
+  profile_available?: boolean | null;
 }
 
 interface RawNotificationPage {
@@ -123,6 +125,7 @@ function mapRawNotification(row: RawNotificationRow): NotificationItem {
     resourceId: row.resource_id,
     createdAt: row.created_at,
     readAt: row.read_at,
+    profileAvailable: row.profile_available === undefined || row.profile_available === null ? true : Boolean(row.profile_available),
   };
 }
 
