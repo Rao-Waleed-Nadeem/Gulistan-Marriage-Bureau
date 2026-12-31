@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckSquare, Eye, EyeOff, RefreshCw, SlidersHorizontal, Square } from 'lucide-react';
+import { CheckSquare, Eye, RefreshCw, SlidersHorizontal, Square } from 'lucide-react';
 import { Language } from '../../types';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 import {
@@ -294,15 +294,6 @@ export const ShareOwnProfilesPanel: React.FC<ShareOwnProfilesPanelProps> = ({ la
           >
             <Eye className="h-4 w-4" />
             <span>{isUrdu ? 'منتخب پروفائلز دکھائیں' : 'Share Selected'}</span>
-          </button>
-          <button
-            type="button"
-            disabled={saving || selectedIds.size === 0}
-            onClick={() => void handleSaveVisibility(false)}
-            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-40 cursor-pointer"
-          >
-            <EyeOff className="h-4 w-4" />
-            <span>{isUrdu ? 'منتخب چھپائیں' : 'Hide Selected'}</span>
           </button>
         </div>
       </div>

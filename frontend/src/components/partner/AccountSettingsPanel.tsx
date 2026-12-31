@@ -142,9 +142,9 @@ export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({
           type="button"
           onClick={() => setShowPasswords((v) => !v)}
           aria-label={showPasswords ? 'Hide passwords' : 'Show passwords'}
-          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50"
+          className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer"
         >
-          {showPasswords ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          {showPasswords ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
         </button>
       </div>
 
@@ -159,6 +159,10 @@ export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({
             autoComplete="current-password"
             value={currentPassword}
             onChange={(e) => setCurrentPassword(e.target.value)}
+            onCopy={(e) => e.preventDefault()}
+            onCut={(e) => e.preventDefault()}
+            onPaste={(e) => e.preventDefault()}
+            onDrop={(e) => e.preventDefault()}
             className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
           />
         </label>
@@ -173,6 +177,10 @@ export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({
             autoComplete="new-password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
+            onCopy={(e) => e.preventDefault()}
+            onCut={(e) => e.preventDefault()}
+            onPaste={(e) => e.preventDefault()}
+            onDrop={(e) => e.preventDefault()}
             className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
           />
         </label>
@@ -187,6 +195,10 @@ export const AccountSettingsPanel: React.FC<AccountSettingsPanelProps> = ({
             autoComplete="new-password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
+            onCopy={(e) => e.preventDefault()}
+            onCut={(e) => e.preventDefault()}
+            onPaste={(e) => e.preventDefault()}
+            onDrop={(e) => e.preventDefault()}
             className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm text-slate-900"
           />
         </label>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCircle2, Clock, FileText, LayoutGrid, Search, Settings, ShieldCheck, UserPlus, Users, XCircle } from 'lucide-react';
+import { ArrowLeft, Bell, CheckCircle2, Clock, FileText, LayoutGrid, Search, Settings, ShieldCheck, UserPlus, Users, XCircle } from 'lucide-react';
 import { Language, ProfileRecord } from '../../types';
 import { AuthSession } from '../../lib/auth';
 import { getSupabaseClient } from '../../lib/supabaseClient';
@@ -102,6 +102,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
   const [tab, setTab] = useState<PartnerTab>('discovery');
   const [profileBucket, setProfileBucket] = useState<ProfileBucket>('approved');
   const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
+  const [selectedOwnProfile, setSelectedOwnProfile] = useState<OwnProfileRow | null>(null);
   const [showAddProfileForm, setShowAddProfileForm] = useState(false);
   const [submittingProfile, setSubmittingProfile] = useState(false);
   const [ownProfiles, setOwnProfiles] = useState<OwnProfileRow[]>([]);
@@ -264,6 +265,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
       type="button"
       onClick={() => {
         setSelectedNetworkProfile(null);
+        setSelectedOwnProfile(null);
         closeWizard();
         setFeedback(null);
         setTab(key);
@@ -471,7 +473,10 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
           <div className="flex flex-wrap gap-2 border-b border-[#E7E2D8] pb-3">
             <button
               type="button"
-              onClick={() => setProfileBucket('approved')}
+              onClick={() => {
+                setSelectedOwnProfile(null);
+                setProfileBucket('approved');
+              }}
               className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-sm font-semibold transition cursor-pointer ${
                 profileBucket === 'approved'
                   ? 'bg-emerald-700 text-white shadow-sm'
@@ -485,7 +490,10 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
 
             <button
               type="button"
-              onClick={() => setProfileBucket('in_review_or_rejected')}
+              onClick={() => {
+                setSelectedOwnProfile(null);
+                setProfileBucket('in_review_or_rejected');
+              }}
               className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-sm font-semibold transition cursor-pointer ${
                 profileBucket === 'in_review_or_rejected'
                   ? 'bg-amber-600 text-white shadow-sm'
@@ -500,7 +508,51 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
             </button>
           </div>
 
-          {displayedProfiles.length === 0 ? (
+          {selectedOwnProfile ? (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() => setSelectedOwnProfile(null)}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#E7E2D8] bg-white px-3 text-xs font-semibold text-[#182848] hover:bg-[#F7F3EA] cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                <span>{isUrdu ? 'واپس میری پروفائلز' : 'Back to My Profiles'}</span>
+              </button>
+
+              <div className="rounded-2xl border border-[#B69A62]/50 bg-[#F7F3EA] p-4 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="font-mono text-xs font-bold text-[#68716D]">{selectedOwnProfile.reference_code}</span>
+                  <h3 className="text-lg font-bold text-[#182848]">{selectedOwnProfile.display_name}</h3>
+                </div>
+                {renderStatusBadge(selectedOwnProfile.status)}
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  [isUrdu ? 'ریفرنس کوڈ' : 'Reference Code', selectedOwnProfile.reference_code],
+                  [isUrdu ? 'نام' : 'Display Name', selectedOwnProfile.display_name || '—'],
+                  [isUrdu ? 'حیثیت' : 'Status', selectedOwnProfile.status.replace(/_/g, ' ')],
+                  [isUrdu ? 'صنف' : 'Gender', selectedOwnProfile.gender || '—'],
+                  [isUrdu ? 'عمر' : 'Age', `${selectedOwnProfile.age} ${isUrdu ? 'سال' : 'yrs'}`],
+                  [isUrdu ? 'قد' : 'Height', selectedOwnProfile.height_display || '—'],
+                  [isUrdu ? 'ازدواجی حیثیت' : 'Marital Status', (selectedOwnProfile.marital_status || '—').replace(/_/g, ' ')],
+                  [isUrdu ? 'مذہب' : 'Religion', selectedOwnProfile.religion || '—'],
+                  [isUrdu ? 'عقیدہ / مسلک' : 'Aqeedah / Sect', selectedOwnProfile.aqeedah || '—'],
+                  [isUrdu ? 'ذات' : 'Caste', selectedOwnProfile.caste || '—'],
+                  [isUrdu ? 'تعلیم' : 'Education Level', selectedOwnProfile.education_level || '—'],
+                  [isUrdu ? 'پیشہ' : 'Occupation', selectedOwnProfile.occupation || '—'],
+                  [isUrdu ? 'موجودہ شہر' : 'Current City', selectedOwnProfile.current_city || '—'],
+                  [isUrdu ? 'جمع شدہ تاریخ' : 'Submitted At', formatDateTime(selectedOwnProfile.created_at)],
+                  [isUrdu ? 'آخری اپ ڈیٹ' : 'Last Updated', formatDateTime(selectedOwnProfile.updated_at)],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-[#E7E2D8] bg-white p-3">
+                    <span className="block text-[11px] font-medium text-[#68716D]">{label}</span>
+                    <span className="mt-0.5 block break-words text-sm font-semibold text-[#182848]">{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : displayedProfiles.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[#B69A62]/60 bg-[#F7F3EA]/70 py-10 px-4 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#182848] text-[#B69A62] shadow-sm">
                 <UserPlus className="h-6 w-6" aria-hidden="true" />
@@ -529,7 +581,12 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {displayedProfiles.map((p) => (
-                <div key={p.id} className="rounded-xl border border-[#E7E2D8] bg-white p-4 text-sm shadow-xs">
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setSelectedOwnProfile(p)}
+                  className="w-full rounded-xl border border-[#E7E2D8] bg-white p-4 text-start text-sm shadow-xs transition hover:border-[#182848] hover:shadow-md cursor-pointer"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono font-semibold text-[#182848]">{p.reference_code}</span>
                     {renderStatusBadge(p.status)}
@@ -551,7 +608,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
                       {isUrdu ? 'آخری اپ ڈیٹ:' : 'Updated:'} {formatDateTime(p.updated_at)}
                     </span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           )}
