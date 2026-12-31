@@ -124,7 +124,8 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       badge: 'bg-rose-100 text-rose-900 border-rose-300',
     },
   };
-  const statusConfig = statusConfigMap[pendingStatus ?? profile.status] ?? statusConfigMap.pending_review;
+  const displayedStatus = pendingStatus ?? profile.status;
+  const statusConfig = statusConfigMap[displayedStatus] ?? statusConfigMap.pending_review;
   const effectiveIncomeDisclosed =
     disclosureDraft.pendingValue !== null
       ? disclosureDraft.pendingValue
@@ -176,8 +177,9 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
     onClose();
   };
 
+  // Transition buttons reflect the staged status immediately before Save
   const permittedTransitions = onUpdateStatus
-    ? (PERMITTED_STATUS_TRANSITIONS[profile.status] ?? [])
+    ? (PERMITTED_STATUS_TRANSITIONS[displayedStatus] ?? [])
     : [];
 
   const transitionActionMeta: Record<
@@ -205,21 +207,21 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
       className: 'bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300',
     },
     inactive: {
-      labelEn: 'Mark Inactive',
-      labelUr: 'غیر فعال کریں',
+      labelEn: 'Archive / Inactive',
+      labelUr: 'آرکائیو / غیر فعال',
       className: 'bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300',
     },
     restricted: {
-      labelEn: profile.status === 'pending_review' ? 'Decline / Restrict' : 'Restrict Profile',
-      labelUr: profile.status === 'pending_review' ? 'مسترد / محدود کریں' : 'پروفائل محدود کریں',
+      labelEn: displayedStatus === 'pending_review' ? 'Decline / Restrict' : 'Restrict Profile',
+      labelUr: displayedStatus === 'pending_review' ? 'مسترد / محدود کریں' : 'پروفائل محدود کریں',
       className: 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-300',
     },
   };
 
-  // Stage status locally only; database write happens when closing via the cross (X) icon
+  // Stage status locally only; database write happens ONLY on Save; Cancel/Escape discards
   const handleStatusTransition = (nextStatus: ProfileStatus) => {
     if (!onUpdateStatus || isUpdatingStatus) return;
-    setPendingStatus((prev) => (prev === nextStatus ? null : nextStatus));
+    setPendingStatus(nextStatus === profile.status ? null : nextStatus);
   };
 
   const modalContent = (
@@ -241,6 +243,11 @@ export const ProfileDetailModal: React.FC<ProfileDetailModalProps> = ({
             </span>
             <span className={`px-3 py-0.5 rounded-full text-xs font-semibold border ${statusConfig.badge}`}>
               {statusConfig.label}
+              {hasPendingStatusChange && (
+                <span className="ms-1.5 text-[10px] font-bold uppercase opacity-80">
+                  ({isRTL ? 'غیر محفوظ' : 'Unsaved'})
+                </span>
+              )}
             </span>
           </div>
 

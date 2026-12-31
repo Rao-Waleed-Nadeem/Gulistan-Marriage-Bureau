@@ -17,7 +17,7 @@ import {
 } from '../../lib/partnerMatchRequests';
 
 type PartnerTab = 'discovery' | 'requests' | 'profiles' | 'notifications' | 'settings';
-type ProfileBucket = 'in_review_or_rejected' | 'approved';
+type ProfileBucket = 'approved' | 'in_review' | 'archive';
 
 interface ExternalPartnerDashboardProps {
   session: AuthSession | null;
@@ -161,11 +161,13 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
     [ownProfiles]
   );
 
-  const pendingOrRejectedProfiles = useMemo(
-    () =>
-      ownProfiles.filter(
-        (p) => p.status === 'pending_review' || p.status === 'restricted' || p.status === 'inactive'
-      ),
+  const inReviewProfiles = useMemo(
+    () => ownProfiles.filter((p) => p.status === 'pending_review'),
+    [ownProfiles]
+  );
+
+  const archivedOrRestrictedProfiles = useMemo(
+    () => ownProfiles.filter((p) => p.status === 'inactive' || p.status === 'restricted'),
     [ownProfiles]
   );
 
@@ -253,12 +255,12 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
 
       closeWizard();
       setTab('profiles');
-      setProfileBucket('in_review_or_rejected');
+      setProfileBucket('in_review');
       setFeedback({
         kind: 'ok',
         text: isUrdu
-          ? 'پروفائل راؤ ندیم اقبال کو منظوری کے لیے بھیج دی گئی ہے اور اب "زیرِ جائزہ / مسترد" سیکشن میں موجود ہے۔'
-          : 'Profile submitted to Rao Nadeem Iqbal for approval. It is now listed under Pending Review / Rejected.',
+          ? 'پروفائل راؤ ندیم اقبال کو منظوری کے لیے بھیج دی گئی ہے اور اب "زیرِ جائزہ" فولڈر میں موجود ہے۔'
+          : 'Profile submitted to Rao Nadeem Iqbal for approval. It is now listed under In Review.',
       });
       await loadPartnerData();
     } catch (err: unknown) {
@@ -356,7 +358,11 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
   }
 
   const displayedProfiles =
-    profileBucket === 'approved' ? approvedProfiles : pendingOrRejectedProfiles;
+    profileBucket === 'approved'
+      ? approvedProfiles
+      : profileBucket === 'in_review'
+        ? inReviewProfiles
+        : archivedOrRestrictedProfiles;
 
   return (
     <div dir={isUrdu ? 'rtl' : 'ltr'} className="mx-auto max-w-6xl space-y-5 px-4 pb-16 pt-28 sm:px-6 sm:pt-36">
@@ -513,7 +519,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
             </button>
           </div>
 
-          {/* Separated Sections: Approved vs Rejected / In Review */}
+          {/* Separated Folders: Approved | In Review | Archive / Restricted */}
           <div className="flex flex-wrap gap-2 border-b border-[#E7E2D8] pb-3">
             <button
               type="button"
@@ -528,7 +534,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
               }`}
             >
               <CheckCircle2 className="h-4 w-4" />
-              <span>{isUrdu ? 'منظور شدہ پروفائلز' : 'Approved Profiles'}</span>
+              <span>{isUrdu ? 'منظور شدہ' : 'Approved'}</span>
               <span className="rounded-full bg-black/15 px-2 py-0.5 text-xs">{approvedProfiles.length}</span>
             </button>
 
@@ -536,18 +542,37 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
               type="button"
               onClick={() => {
                 setSelectedOwnProfile(null);
-                setProfileBucket('in_review_or_rejected');
+                setProfileBucket('in_review');
               }}
               className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-sm font-semibold transition cursor-pointer ${
-                profileBucket === 'in_review_or_rejected'
+                profileBucket === 'in_review'
                   ? 'bg-amber-600 text-white shadow-sm'
                   : 'border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100'
               }`}
             >
               <Clock className="h-4 w-4" />
-              <span>{isUrdu ? 'مسترد / زیرِ جائزہ پروفائلز' : 'Rejected / In Review'}</span>
+              <span>{isUrdu ? 'زیرِ جائزہ' : 'In Review'}</span>
               <span className="rounded-full bg-black/15 px-2 py-0.5 text-xs">
-                {pendingOrRejectedProfiles.length}
+                {inReviewProfiles.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedOwnProfile(null);
+                setProfileBucket('archive');
+              }}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl px-4 text-sm font-semibold transition cursor-pointer ${
+                profileBucket === 'archive'
+                  ? 'bg-slate-800 text-white shadow-sm'
+                  : 'border border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200'
+              }`}
+            >
+              <Archive className="h-4 w-4" />
+              <span>{isUrdu ? 'آرکائیو / محدود' : 'Archive / Restricted'}</span>
+              <span className="rounded-full bg-black/15 px-2 py-0.5 text-xs">
+                {archivedOrRestrictedProfiles.length}
               </span>
             </button>
           </div>

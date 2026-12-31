@@ -78,6 +78,10 @@ export function resolveNotificationRoute(
       return isStaff ? { section: 'emm_applications', resourceId: safeId } : null;
     case 'emm_match_request':
       return isStaff ? { section: 'emm_match_requests', resourceId: safeId } : null;
+    case 'emm_partner_profile':
+      return isStaff
+        ? { section: 'emm_approvals', resourceId: safeId }
+        : { section: 'profiles', resourceId: safeId };
     case 'profile':
       return isStaff ? { section: 'profiles', resourceId: safeId } : null;
     case 'crm_follow_up':

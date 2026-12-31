@@ -201,9 +201,19 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
 
   // Filter profiles for profiles directory
   const filteredProfiles = profiles.filter((p) => {
-    // Restricted profiles are hidden unless Nadeem explicitly selects the 'restricted' filter
-    if (statusFilter === 'all' && p.status === 'restricted') {
-      return false;
+    // Restricted and archived (inactive) profiles never appear outside their dedicated filter tabs
+    if (statusFilter === 'all') {
+      if (p.status === 'restricted' || p.status === 'inactive') {
+        return false;
+      }
+      // External matchmaker profiles appear in Nadeem's main portal ONLY after activation
+      if (
+        p.source === 'external_matchmaker' &&
+        p.status !== 'active' &&
+        p.status !== 'introduction_authorized'
+      ) {
+        return false;
+      }
     }
 
     const matchesSearch =
@@ -221,9 +231,22 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
     return matchesSearch && matchesGender && matchesStatus && matchesCity && matchesCaste;
   });
 
-  const nonRestrictedProfiles = profiles.filter((p) => p.status !== 'restricted');
+  const nonRestrictedProfiles = profiles.filter((p) => {
+    if (p.status === 'restricted' || p.status === 'inactive') return false;
+    if (
+      p.source === 'external_matchmaker' &&
+      p.status !== 'active' &&
+      p.status !== 'introduction_authorized'
+    ) {
+      return false;
+    }
+    return true;
+  });
   const restrictedProfilesCount = profiles.filter((p) => p.status === 'restricted').length;
-  const pendingReviewProfiles = profiles.filter((p) => p.status === 'pending_review');
+  const archivedProfilesCount = profiles.filter((p) => p.status === 'inactive').length;
+  const pendingReviewProfiles = profiles.filter(
+    (p) => p.status === 'pending_review' && p.source !== 'external_matchmaker'
+  );
 
   // Keep open detail modal's status/updatedAt synced with authoritative profiles state
   useEffect(() => {
@@ -729,6 +752,8 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                   if (target.section === 'emm_applications') {
                     setHighlightedAppRef(target.resourceId);
                     setEmmPanel('applications');
+                  } else if (target.section === 'emm_approvals') {
+                    setEmmPanel('approvals');
                   } else if (target.section === 'follow_ups') {
                     setEmmPanel('none');
                     setActiveTab('followups');
@@ -1121,8 +1146,8 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                 { value: 'approved', labelEn: 'Approved', labelUr: 'منظور شدہ', count: profiles.filter((p) => p.status === 'approved').length },
                 { value: 'active', labelEn: 'Active', labelUr: 'فعال', count: profiles.filter((p) => p.status === 'active').length },
                 { value: 'introduction_authorized', labelEn: 'Intro Authorized', labelUr: 'تعارف کی اجازت', count: profiles.filter((p) => p.status === 'introduction_authorized').length },
+                { value: 'inactive', labelEn: 'Archive', labelUr: 'آرکائیو', count: archivedProfilesCount },
                 { value: 'restricted', labelEn: 'Restricted', labelUr: 'محدود', count: restrictedProfilesCount },
-                { value: 'inactive', labelEn: 'Inactive', labelUr: 'غیر فعال', count: profiles.filter((p) => p.status === 'inactive').length },
               ] as Array<{ value: 'all' | ProfileStatus; labelEn: string; labelUr: string; count: number }>).map((opt) => {
                 const isActive = statusFilter === opt.value;
                 return (

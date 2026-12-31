@@ -6,6 +6,7 @@ import {
   DirectoryMatchmakerRecord,
   formatDirectoryTimestamp,
   FullProfileFieldsGrid,
+  PartnerProfileLifecycleControls,
 } from './NadeemPartnerApprovalsPanel';
 
 interface NadeemExternalMatchmakersDirectoryPanelProps {
@@ -203,6 +204,15 @@ export const NadeemExternalMatchmakersDirectoryPanel: React.FC<
             profile={selectedProfile}
             matchmaker={selectedMatchmaker}
             isUrdu={isUrdu}
+          />
+          <PartnerProfileLifecycleControls
+            profile={selectedProfile}
+            isUrdu={isUrdu}
+            onChanged={() => loadDirectory()}
+            onDeleted={async () => {
+              setSelectedProfileId(null);
+              await loadDirectory();
+            }}
           />
         </div>
       ) : selectedMatchmaker && viewMode !== 'none' ? (

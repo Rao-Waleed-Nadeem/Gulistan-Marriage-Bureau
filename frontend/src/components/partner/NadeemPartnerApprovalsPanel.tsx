@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck, User, XCircle } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Clock, RefreshCw, ShieldCheck, Trash2, User, XCircle } from 'lucide-react';
 import { Language } from '../../types';
 import { getSupabaseClient } from '../../lib/supabaseClient';
 
@@ -178,6 +178,175 @@ export const FullProfileFieldsGrid: React.FC<{
   );
 };
 
+export const PartnerProfileLifecycleControls: React.FC<{
+  profile: DirectoryProfileRecord;
+  isUrdu: boolean;
+  onChanged: () => Promise<void> | void;
+  onDeleted: () => Promise<void> | void;
+}> = ({ profile, isUrdu, onChanged, onDeleted }) => {
+  const [stagedStatus, setStagedStatus] = useState<'active' | 'inactive' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    setStagedStatus(null);
+    setMsg(null);
+  }, [profile.id, profile.status]);
+
+  const displayedStatus = stagedStatus ?? profile.status;
+  const isDirty = stagedStatus !== null && stagedStatus !== profile.status;
+
+  const handleSave = async () => {
+    if (!isDirty || !stagedStatus) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const action = stagedStatus === 'active' ? 'activate' : 'deactivate';
+      const { error } = await client.rpc('review_partner_profile', {
+        p_profile_id: profile.id,
+        p_action: action,
+        p_safe_note: null,
+        p_internal_note: null,
+      });
+      if (error) throw new Error(error.message);
+      setStagedStatus(null);
+      setMsg({
+        kind: 'ok',
+        text: isUrdu
+          ? `پروفائل اب ${stagedStatus === 'active' ? 'فعال' : 'غیر فعال'} ہے۔`
+          : `Profile is now ${stagedStatus}. Partner notified.`,
+      });
+      await onChanged();
+    } catch (err: unknown) {
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Update failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    const ok = window.confirm(
+      isUrdu
+        ? 'کیا آپ واقعی اس پروفائل کو ڈیٹا بیس سے مستقل حذف کرنا چاہتے ہیں؟'
+        : `Permanently delete ${profile.reference_code} from the database? This cannot be undone.`
+    );
+    if (!ok) return;
+    const client = getSupabaseClient();
+    if (!client) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const { error } = await client.rpc('delete_profile_secure', { p_profile_id: profile.id });
+      if (error) throw new Error(error.message);
+      await onDeleted();
+    } catch (err: unknown) {
+      setMsg({ kind: 'err', text: err instanceof Error ? err.message : 'Delete failed.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-[#E7E2D8] bg-[#F7F3EA]/70 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-bold text-[#182848]">
+          <span>{isUrdu ? 'پروفائل کی حیثیت:' : 'Portal Status:'}</span>
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold capitalize ${
+              displayedStatus === 'active'
+                ? 'bg-emerald-100 text-emerald-900'
+                : displayedStatus === 'inactive'
+                  ? 'bg-slate-200 text-slate-800'
+                  : 'bg-amber-100 text-amber-900'
+            }`}
+          >
+            {displayedStatus.replace(/_/g, ' ')}
+            {isDirty ? (isUrdu ? ' (غیر محفوظ)' : ' (Unsaved)') : ''}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleDelete()}
+          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          <span>{isUrdu ? 'حذف کریں' : 'Delete from DB'}</span>
+        </button>
+      </div>
+
+      <p className="text-[11px] text-[#68716D]">
+        {isUrdu
+          ? 'فعال کرنے پر یہ پروفائل آپ کے مین پورٹل اور میچنگ میں نظر آئے گی۔ تبدیلی محفوظ کریں یا منسوخ کریں۔'
+          : 'Only Active partner profiles appear in your main portal and matching pool. Click Active/Inactive to preview, then Save or Cancel.'}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          disabled={busy || displayedStatus === 'active'}
+          onClick={() => setStagedStatus('active')}
+          className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
+            displayedStatus === 'active'
+              ? 'border border-emerald-200 bg-emerald-100 text-emerald-800 cursor-not-allowed opacity-70'
+              : 'bg-emerald-700 text-white hover:bg-emerald-800 cursor-pointer'
+          }`}
+        >
+          <CheckCircle2 className="h-4 w-4" />
+          <span>{isUrdu ? 'فعال (Active)' : 'Active'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={busy || displayedStatus === 'inactive'}
+          onClick={() => setStagedStatus('inactive')}
+          className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition ${
+            displayedStatus === 'inactive'
+              ? 'border border-slate-300 bg-slate-200 text-slate-600 cursor-not-allowed opacity-70'
+              : 'border border-slate-400 bg-white text-slate-900 hover:bg-slate-100 cursor-pointer'
+          }`}
+        >
+          <XCircle className="h-4 w-4" />
+          <span>{isUrdu ? 'غیر فعال (Inactive)' : 'Inactive'}</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={busy || !isDirty}
+          onClick={() => void handleSave()}
+          className="ms-auto min-h-[42px] rounded-xl bg-[#182848] px-5 text-xs font-bold text-white hover:bg-[#283848] disabled:opacity-40 cursor-pointer"
+        >
+          {busy ? (isUrdu ? 'محفوظ ہو رہا ہے...' : 'Saving...') : isUrdu ? 'محفوظ کریں' : 'Save'}
+        </button>
+
+        <button
+          type="button"
+          disabled={busy || !isDirty}
+          onClick={() => setStagedStatus(null)}
+          className="min-h-[42px] rounded-xl border border-[#E7E2D8] bg-white px-4 text-xs font-semibold text-[#182848] hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+        >
+          {isUrdu ? 'منسوخ کریں' : 'Cancel'}
+        </button>
+      </div>
+
+      {msg && (
+        <div
+          className={`rounded-xl border px-3 py-2 text-xs ${
+            msg.kind === 'ok'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          {msg.text}
+        </div>
+      )}
+    </div>
+  );
+};
+
 interface NadeemPartnerApprovalsPanelProps {
   language: Language;
   onProfileReviewed?: () => void;
@@ -266,11 +435,11 @@ export const NadeemPartnerApprovalsPanel: React.FC<NadeemPartnerApprovalsPanelPr
         text:
           action === 'approve'
             ? isUrdu
-              ? 'پروفائل کامیابی سے منظور کر لی گئی۔'
-              : 'Profile approved successfully.'
+              ? 'پروفائل منظور کر لی گئی۔ اب "بیرونی میچ میکرز" ڈائریکٹری سے جب چاہیں اسے Active کر سکتے ہیں۔'
+              : 'Profile approved! You can now mark it Active inside External Matchmakers → All Profiles whenever ready for matching.'
             : isUrdu
-              ? 'پروفائل مسترد کر دی گئی۔'
-              : 'Profile rejected.',
+              ? 'پروفائل مسترد کر کے آرکائیو/محدود فولڈر میں منتقل کر دی گئی۔'
+              : 'Profile rejected and moved to Archive / Restricted.',
       });
       await loadDirectory();
       if (onProfileReviewed) onProfileReviewed();
