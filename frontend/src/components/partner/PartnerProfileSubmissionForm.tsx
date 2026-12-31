@@ -3,7 +3,6 @@ import { AlertCircle, ArrowLeft, CheckCircle2, UserPlus } from 'lucide-react';
 import { Language } from '../../types';
 import { AuthSession } from '../../lib/auth';
 import { getSupabaseClient } from '../../lib/supabaseClient';
-import { sanitizePartnerPhoneInput } from '../../lib/partnerApplication';
 import { toTitleCaseInput } from '../../lib/profiles';
 
 interface PartnerProfileSubmissionFormProps {
@@ -32,14 +31,10 @@ export const PartnerProfileSubmissionForm: React.FC<PartnerProfileSubmissionForm
   const [educationLevel, setEducationLevel] = useState('');
   const [educationField, setEducationField] = useState('');
   const [occupation, setOccupation] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
   const [monthlyIncome, setMonthlyIncome] = useState('');
   const [hometown, setHometown] = useState('');
   const [currentCity, setCurrentCity] = useState('');
   const [residenceArea, setResidenceArea] = useState('');
-  const [contactPerson, setContactPerson] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
   const [consentCertified, setConsentCertified] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -100,14 +95,11 @@ export const PartnerProfileSubmissionForm: React.FC<PartnerProfileSubmissionForm
           education_level: educationLevel.trim(),
           education_field: educationField.trim(),
           occupation: occupation.trim(),
-          job_title: jobTitle.trim(),
+          job_title: occupation.trim(),
           monthly_income_pkr: monthlyIncome.trim() || null,
           hometown: hometown.trim(),
           current_city: currentCity.trim(),
           residence_area: residenceArea.trim(),
-          contact_person: contactPerson.trim(),
-          contact_phone: contactPhone.trim(),
-          contact_email: contactEmail.trim() || null,
         },
         p_collection_consent_certified: true,
       });
@@ -262,11 +254,6 @@ export const PartnerProfileSubmissionForm: React.FC<PartnerProfileSubmissionForm
         </label>
 
         <label className="block space-y-1">
-          <span className={labelCls}>{isUrdu ? 'عہدہ *' : 'Job Title *'}</span>
-          <input required value={jobTitle} onChange={(e) => setJobTitle(e.target.value)} className={inputCls} />
-        </label>
-
-        <label className="block space-y-1">
           <span className={labelCls}>{isUrdu ? 'ماہانہ آمدنی (PKR، اختیاری)' : 'Monthly Income PKR (Optional)'}</span>
           <input type="number" min={0} value={monthlyIncome} onChange={(e) => setMonthlyIncome(e.target.value)} className={inputCls} />
         </label>
@@ -285,28 +272,12 @@ export const PartnerProfileSubmissionForm: React.FC<PartnerProfileSubmissionForm
           <span className={labelCls}>{isUrdu ? 'علاقہ / محلہ *' : 'Residence Area *'}</span>
           <input required value={residenceArea} onChange={(e) => setResidenceArea(e.target.value)} className={inputCls} />
         </label>
+      </div>
 
-        <label className="block space-y-1">
-          <span className={labelCls}>{isUrdu ? 'رابطہ کرنے والا *' : 'Contact Person *'}</span>
-          <input required value={contactPerson} onChange={(e) => setContactPerson(toTitleCaseInput(e.target.value))} className={inputCls} />
-        </label>
-
-        <label className="block space-y-1">
-          <span className={labelCls}>{isUrdu ? 'فون نمبر *' : 'Contact Phone *'}</span>
-          <input
-            required
-            type="tel"
-            maxLength={20}
-            value={contactPhone}
-            onChange={(e) => setContactPhone(sanitizePartnerPhoneInput(e.target.value))}
-            className={inputCls}
-          />
-        </label>
-
-        <label className="block space-y-1">
-          <span className={labelCls}>{isUrdu ? 'ای میل (اختیاری)' : 'Contact Email (Optional)'}</span>
-          <input type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} className={inputCls} />
-        </label>
+      <div className="rounded-xl border border-[#B69A62]/40 bg-[#F7F3EA] p-3 text-xs text-[#182848]">
+        {isUrdu
+          ? 'شفافیت اور دیانتداری کے لیے امیدوار/سرپرست کا نام اور رابطہ نمبر یہاں نہیں لیا جاتا۔ راؤ ندیم اقبال براہِ راست آپ سے رابطہ کریں گے۔'
+          : 'For honesty and transparency, candidate/guardian contact details are not required here. Rao Nadeem Iqbal will coordinate exclusively through you.'}
       </div>
 
       <label className="flex items-start gap-2.5 rounded-xl border border-[#E7E2D8] bg-[#F7F3EA] p-3 text-xs text-slate-800">

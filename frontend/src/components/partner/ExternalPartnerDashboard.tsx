@@ -71,7 +71,7 @@ function mapProfileRecordToPartnerPayload(record: ProfileRecord) {
     education_level: record.educationLevel?.trim() || record.education?.trim() || 'Not specified',
     education_field: record.educationField?.trim() || record.education?.trim() || 'General',
     occupation: record.occupation?.trim() || 'Not specified',
-    job_title: record.jobTitle?.trim() || record.occupation?.trim() || 'Not specified',
+    job_title: record.occupation?.trim() || 'Not specified',
     company_or_sector: null,
     monthly_income_pkr:
       typeof record.monthlyIncomePKR === 'number' && Number.isFinite(record.monthlyIncomePKR) && record.monthlyIncomePKR >= 0
@@ -80,8 +80,7 @@ function mapProfileRecordToPartnerPayload(record: ProfileRecord) {
     hometown: record.hometown?.trim() || record.currentCity?.trim() || '',
     current_city: record.currentCity?.trim() || '',
     residence_area: record.residenceArea?.trim() || record.currentCity?.trim() || 'City area',
-    contact_person: record.contactPerson?.trim() || record.fullName?.trim() || '',
-    contact_phone: record.contactPhone?.trim() || '',
+    // Direct guardian contact intentionally omitted; server attributes contact to the partner
     contact_email: null,
   };
 }
@@ -302,6 +301,7 @@ export const ExternalPartnerDashboard: React.FC<ExternalPartnerDashboardProps> =
         <ProfileWizard
           language={language}
           session={session}
+          isExternalPartner={true}
           onSaveProfile={(record) => void handleSaveWizardProfile(record)}
           onCancel={closeWizard}
         />

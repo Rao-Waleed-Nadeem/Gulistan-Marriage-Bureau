@@ -92,7 +92,6 @@ export const FullProfileFieldsGrid: React.FC<{
     [isUrdu ? 'تعلیمی سطح' : 'Education Level', profile.education_level || '—'],
     [isUrdu ? 'تعلیمی شعبہ' : 'Education Field', profile.education_field || '—'],
     [isUrdu ? 'پیشہ' : 'Occupation', profile.occupation || '—'],
-    [isUrdu ? 'عہدہ' : 'Job Title', profile.job_title || '—'],
     [isUrdu ? 'ادارہ / کمپنی' : 'Company / Sector', profile.company_or_sector || '—'],
     [
       isUrdu ? 'ماہانہ آمدنی' : 'Monthly Income (PKR)',
@@ -103,9 +102,14 @@ export const FullProfileFieldsGrid: React.FC<{
     [isUrdu ? 'آبائی شہر' : 'Hometown', profile.hometown || '—'],
     [isUrdu ? 'موجودہ شہر' : 'Current City', profile.current_city || '—'],
     [isUrdu ? 'رہائشی علاقہ' : 'Residence Area', profile.residence_area || '—'],
-    [isUrdu ? 'رابطہ کار' : 'Contact Person', profile.contact_person || '—'],
-    [isUrdu ? 'رابطہ فون' : 'Contact Phone', profile.contact_phone || '—'],
-    [isUrdu ? 'رابطہ ای میل' : 'Contact Email', profile.contact_email || '—'],
+    [
+      isUrdu ? 'رابطہ' : 'Contact',
+      profile.source_partner_id
+        ? isUrdu
+          ? 'صرف بیرونی میچ میکر کے ذریعے'
+          : 'Via External Matchmaker Only'
+        : profile.contact_person || '—',
+    ],
     [isUrdu ? 'پسندیدہ رابطہ طریقہ' : 'Preferred Contact', profile.preferred_contact_method || '—'],
     [
       isUrdu ? 'تصویر کی اجازت' : 'Photo Consent',

@@ -51,7 +51,6 @@ export const DISCOVERY_FIELD_META: Array<{
   { key: 'education_level', labelEn: 'Education Level', labelUr: 'تعلیم' },
   { key: 'education_field', labelEn: 'Education Field', labelUr: 'تعلیمی شعبہ' },
   { key: 'occupation', labelEn: 'Occupation', labelUr: 'پیشہ' },
-  { key: 'job_title', labelEn: 'Job Title', labelUr: 'عہدہ' },
   { key: 'company_or_sector', labelEn: 'Company / Sector', labelUr: 'ادارہ / شعبہ' },
   { key: 'hometown', labelEn: 'Hometown', labelUr: 'آبائی شہر' },
   { key: 'current_city', labelEn: 'Current City', labelUr: 'موجودہ شہر' },

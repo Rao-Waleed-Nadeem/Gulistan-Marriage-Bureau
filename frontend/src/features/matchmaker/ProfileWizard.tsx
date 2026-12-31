@@ -46,6 +46,7 @@ import {
 interface ProfileWizardProps {
   language: Language;
   session?: AuthSession | null;
+  isExternalPartner?: boolean;
   onSaveProfile: (profile: ProfileRecord, photoFiles?: File[]) => void;
   onCancel: () => void;
 }
@@ -53,6 +54,7 @@ interface ProfileWizardProps {
 export const ProfileWizard: React.FC<ProfileWizardProps> = ({
   language,
   session = null,
+  isExternalPartner = false,
   onSaveProfile,
   onCancel,
 }) => {
@@ -286,10 +288,6 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
         setValidationError(language === 'ur' ? 'براہ کرم درست موجودہ پیشہ درج فرمائیں۔' : 'Please enter a valid occupation.');
         return false;
       }
-      if (!formData.jobTitle || formData.jobTitle.trim().length < 2 || !isValidCareerEduText(formData.jobTitle)) {
-        setValidationError(language === 'ur' ? 'براہ کرم درست عہدہ / ملازمت کا عنوان درج فرمائیں۔' : 'Please enter a valid job title.');
-        return false;
-      }
       if (formData.monthlyIncomePKR === undefined || formData.monthlyIncomePKR === null || isNaN(formData.monthlyIncomePKR) || formData.monthlyIncomePKR < 0) {
         setValidationError(
           language === 'ur'
@@ -354,13 +352,15 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
           }
         }
       }
-      if (!formData.contactPerson || formData.contactPerson.trim().length < 2 || !isValidPersonName(formData.contactPerson)) {
-        setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ کار کا نام درج فرمائیں (صرف حروف)۔' : 'Please enter a valid contact person name (letters only).');
-        return false;
-      }
-      if (!formData.contactPhone || !/^\+?[0-9]+( [0-9]+)?$/.test(formData.contactPhone.trim()) || formData.contactPhone.replace(/\D/g, '').length < 7 || formData.contactPhone.replace(/\D/g, '').length > 15) {
-        setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ فون نمبر درج فرمائیں (کم از کم ۷ ہندسے)۔' : 'Please enter a valid contact phone number (at least 7 digits).');
-        return false;
+      if (!isExternalPartner) {
+        if (!formData.contactPerson || formData.contactPerson.trim().length < 2 || !isValidPersonName(formData.contactPerson)) {
+          setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ کار کا نام درج فرمائیں (صرف حروف)۔' : 'Please enter a valid contact person name (letters only).');
+          return false;
+        }
+        if (!formData.contactPhone || !/^\+?[0-9]+( [0-9]+)?$/.test(formData.contactPhone.trim()) || formData.contactPhone.replace(/\D/g, '').length < 7 || formData.contactPhone.replace(/\D/g, '').length > 15) {
+          setValidationError(language === 'ur' ? 'براہ کرم درست رابطہ فون نمبر درج فرمائیں (کم از کم ۷ ہندسے)۔' : 'Please enter a valid contact phone number (at least 7 digits).');
+          return false;
+        }
       }
     } else if (step === 5) {
       if (selectedPhotos.length > 0 && (!formData.photoPermissionGranted || !formData.representativeConsentCertified)) {
@@ -557,7 +557,7 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
       education: formData.education?.trim() || '',
       educationField: formData.educationField?.trim() || '',
       occupation: formData.occupation?.trim() || '',
-      jobTitle: formData.jobTitle?.trim() || '',
+      jobTitle: formData.occupation?.trim() || '',
       monthlyIncomePKR: formData.monthlyIncomePKR !== undefined ? formData.monthlyIncomePKR : 0,
       monthlyIncomeDisclosed: formData.monthlyIncomeDisclosed === true,
       hometown: formData.hometown?.trim() || '',
@@ -976,24 +976,13 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
                 />
               </div>
 
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block font-semibold text-[#182848] mb-1">{t.occupation} *</label>
                 <input
                   type="text"
                   value={formData.occupation}
-                  onChange={(e) => setFormData({ ...formData, occupation: toTitleCaseInput(e.target.value) })}
-                  placeholder="e.g. Physician / Software Architect"
-                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">{t.jobTitle} *</label>
-                <input
-                  type="text"
-                  value={formData.jobTitle}
-                  onChange={(e) => setFormData({ ...formData, jobTitle: toTitleCaseInput(e.target.value) })}
-                  placeholder="e.g. Senior Resident / Lead Consultant"
+                  onChange={(e) => setFormData({ ...formData, occupation: toTitleCaseInput(e.target.value), jobTitle: toTitleCaseInput(e.target.value) })}
+                  placeholder="e.g. Physician / Senior Resident / Software Architect"
                   className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm focus:border-[#182848] focus:outline-none"
                 />
               </div>
@@ -1236,44 +1225,52 @@ export const ProfileWizard: React.FC<ProfileWizardProps> = ({
               />
             </div>
 
-            {/* Contact Person & Phone (Required for intake verification) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm bg-white/40 p-4 rounded-2xl border border-[#E7E2D8]">
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">
-                  {language === 'ur' ? 'رابطہ کار / سرپرست کا نام *' : 'Contact Person / Guardian Name *'}
-                </label>
-                <input
-                  type="text"
-                  value={formData.contactPerson || ''}
-                  onChange={(e) => setFormData({ ...formData, contactPerson: toTitleCaseInput(e.target.value) })}
-                  placeholder="e.g. Tariq Mahmood (Father)"
-                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
-                />
+            {/* Contact Person & Phone — hidden for external matchmakers to prevent direct bypass contact */}
+            {isExternalPartner ? (
+              <div className="rounded-2xl border border-[#B69A62]/40 bg-[#F7F3EA] p-4 text-xs text-[#182848]">
+                {language === 'ur'
+                  ? 'شفافیت اور دیانتداری کے لیے امیدوار/سرپرست کا نام اور فون نمبر یہاں نہیں لیا جاتا۔ راؤ ندیم اقبال براہِ راست آپ کے ذریعے رابطہ کریں گے۔'
+                  : 'For honesty and transparency, candidate/guardian contact details are not collected from external matchmakers. Rao Nadeem Iqbal will coordinate exclusively through you.'}
               </div>
-              <div>
-                <label className="block font-semibold text-[#182848] mb-1">
-                  {language === 'ur' ? 'رابطہ فون / واٹس ایپ نمبر *' : 'Contact Phone / WhatsApp *'}
-                </label>
-                <input
-                  type="tel"
-                  dir="ltr"
-                  value={formData.contactPhone || ''}
-                  onChange={(e) => {
-                    let cleaned = e.target.value.replace(/[^0-9+ ]/g, '');
-                    const hasLeadingPlus = cleaned.startsWith('+');
-                    cleaned = cleaned.replace(/\+/g, '');
-                    if (hasLeadingPlus) cleaned = `+${cleaned}`;
-                    const firstSpace = cleaned.indexOf(' ');
-                    if (firstSpace !== -1) {
-                      cleaned = cleaned.slice(0, firstSpace + 1) + cleaned.slice(firstSpace + 1).replace(/ /g, '');
-                    }
-                    setFormData({ ...formData, contactPhone: cleaned });
-                  }}
-                  placeholder="+92 300 1234567"
-                  className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
-                />
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm bg-white/40 p-4 rounded-2xl border border-[#E7E2D8]">
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {language === 'ur' ? 'رابطہ کار / سرپرست کا نام *' : 'Contact Person / Guardian Name *'}
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.contactPerson || ''}
+                    onChange={(e) => setFormData({ ...formData, contactPerson: toTitleCaseInput(e.target.value) })}
+                    placeholder="e.g. Tariq Mahmood (Father)"
+                    className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#182848] mb-1">
+                    {language === 'ur' ? 'رابطہ فون / واٹس ایپ نمبر *' : 'Contact Phone / WhatsApp *'}
+                  </label>
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={formData.contactPhone || ''}
+                    onChange={(e) => {
+                      let cleaned = e.target.value.replace(/[^0-9+ ]/g, '');
+                      const hasLeadingPlus = cleaned.startsWith('+');
+                      cleaned = cleaned.replace(/\+/g, '');
+                      if (hasLeadingPlus) cleaned = `+${cleaned}`;
+                      const firstSpace = cleaned.indexOf(' ');
+                      if (firstSpace !== -1) {
+                        cleaned = cleaned.slice(0, firstSpace + 1) + cleaned.slice(firstSpace + 1).replace(/ /g, '');
+                      }
+                      setFormData({ ...formData, contactPhone: cleaned });
+                    }}
+                    placeholder="+92 300 1234567"
+                    className="w-full rounded-xl border border-[#E7E2D8] p-3 text-sm bg-white focus:border-[#182848] focus:outline-none"
+                  />
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
