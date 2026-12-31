@@ -118,6 +118,28 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
   >('none');
   const [highlightedAppRef, setHighlightedAppRef] = useState<string | null>(null);
   const [selectedNetworkProfile, setSelectedNetworkProfile] = useState<PartnerDiscoveryProfile | null>(null);
+  const [partnerNamesByProfileId, setPartnerNamesByProfileId] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    const client = getSupabaseClient();
+    if (!client) return;
+    void client.rpc('list_external_matchmakers_directory').then(({ data, error }) => {
+      if (!active || error || !data) return;
+      const items = ((data as { items?: Array<{ contact_person: string; profiles?: Array<{ id: string; reference_code: string }> }> })?.items) || [];
+      const map: Record<string, string> = {};
+      for (const mm of items) {
+        for (const p of mm.profiles || []) {
+          if (p.id) map[p.id] = mm.contact_person;
+          if (p.reference_code) map[p.reference_code] = mm.contact_person;
+        }
+      }
+      setPartnerNamesByProfileId(map);
+    });
+    return () => {
+      active = false;
+    };
+  }, [profiles.length]);
 
   const setActiveTab = (tab: 'overview' | 'profiles' | 'search' | 'followups' | 'finances') => {
     setEmmPanel('none');
@@ -1050,6 +1072,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                       profile={prof}
                       language={language}
                       showInternalNotes={true}
+                      partnerName={partnerNamesByProfileId[prof.databaseId || prof.id] || partnerNamesByProfileId[prof.id]}
                       onFindMatch={() => handleLaunchMatchReview(prof)}
                       onShareWhatsApp={() => setSelectedProfileForSharing({ candidate: prof })}
                       onViewDetails={() => handleOpenProfileDetails(prof)}
@@ -1070,6 +1093,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
           profiles={profiles}
           recommendations={recommendations}
           language={language}
+          partnerNamesByProfileId={partnerNamesByProfileId}
           onLaunchMatchReview={handleLaunchMatchReview}
           onShareWhatsApp={(prof) => setSelectedProfileForSharing({ candidate: prof })}
           onViewDetails={(prof) => handleOpenProfileDetails(prof)}
@@ -1258,6 +1282,7 @@ export const NadeemDashboard: React.FC<NadeemDashboardProps> = ({
                   profile={prof}
                   language={language}
                   showInternalNotes={true}
+                  partnerName={partnerNamesByProfileId[prof.databaseId || prof.id] || partnerNamesByProfileId[prof.id]}
                   onFindMatch={() => handleLaunchMatchReview(prof)}
                   onShareWhatsApp={() => setSelectedProfileForSharing({ candidate: prof })}
                   onViewDetails={() => handleOpenProfileDetails(prof)}

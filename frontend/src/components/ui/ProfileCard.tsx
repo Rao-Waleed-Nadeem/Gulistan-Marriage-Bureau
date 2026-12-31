@@ -26,6 +26,7 @@ interface ProfileCardProps {
   onShareWhatsApp?: (profile: ProfileRecord) => void;
   showInternalNotes?: boolean;
   matchScore?: number;
+  partnerName?: string;
 }
 
 export const ProfileCard: React.FC<ProfileCardProps> = ({
@@ -36,6 +37,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   onShareWhatsApp,
   showInternalNotes = false,
   matchScore,
+  partnerName,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const t = translations[language];
@@ -85,6 +87,15 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
           <span className="text-[10px] text-[#68716D] uppercase tracking-wider hidden sm:inline">
             {profile.gender === 'female' ? (language === 'ur' ? 'خاتون امید وار' : 'Bride Candidate') : (language === 'ur' ? 'مرد امید وار' : 'Groom Candidate')}
           </span>
+          {profile.source === 'external_matchmaker' && (
+            <span className="inline-flex items-center rounded-full border border-[#B69A62]/60 bg-[#F7F3EA] px-2 py-0.5 text-[10px] font-bold text-[#182848]">
+              {partnerName
+                ? `${language === 'ur' ? 'پارٹنر:' : 'Partner:'} ${partnerName}`
+                : language === 'ur'
+                  ? 'بیرونی میچ میکر'
+                  : 'External Matchmaker'}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

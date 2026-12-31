@@ -31,6 +31,7 @@ interface BestMatchViewProps {
   onShareWhatsApp: (profile: ProfileRecord) => void;
   onViewDetails: (profile: ProfileRecord) => void;
   onBackToDashboard?: () => void;
+  partnerNamesByProfileId?: Record<string, string>;
 }
 
 export const BestMatchView: React.FC<BestMatchViewProps> = ({
@@ -41,6 +42,7 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
   onShareWhatsApp,
   onViewDetails,
   onBackToDashboard,
+  partnerNamesByProfileId = {},
 }) => {
   const t = translations[language];
   const isRTL = language === 'ur';
@@ -530,6 +532,7 @@ export const BestMatchView: React.FC<BestMatchViewProps> = ({
                 language={language}
                 showInternalNotes={true}
                 matchScore={rec?.matchScore}
+                partnerName={partnerNamesByProfileId[candidate.databaseId || candidate.id] || partnerNamesByProfileId[candidate.id]}
                 onFindMatch={() => onLaunchMatchReview(candidate)}
                 onShareWhatsApp={() => onShareWhatsApp(candidate)}
                 onViewDetails={() => onViewDetails(candidate)}
